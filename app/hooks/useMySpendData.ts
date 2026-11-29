@@ -25,9 +25,9 @@ export type MySpendChartDatum = {
      *  distinct days had spending there. */
     firstDate?: string
     days?: number
-    /** Category view: a quiet second line under the label (the leftover
-     *  cash row's local amounts, e.g. "¥13,500 left"). */
-    sublabel?: string
+    /** Category view: the same amount in local currency, shown under the
+     *  USD (the leftover-cash row, e.g. "¥13,500"; several joined by " · "). */
+    localAmount?: string
 }
 
 /** An expense paired with the selected person's share of it. */
@@ -207,9 +207,9 @@ export function useMySpendData() {
             .map(([name, value]) => ({
                 key: name,
                 label: dimension === 'category' && exchangeNames.has(name) ? 'Leftover cash' : name,
-                sublabel:
+                localAmount:
                     dimension === 'category' && exchangeNames.has(name) && leftoverText
-                        ? `${leftoverText} left`
+                        ? leftoverText
                         : undefined,
                 value,
                 color:

@@ -38,6 +38,10 @@ const SAFE_BOTTOM = '5.2px'
 const GROW = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
 const VALUE_TRANSITION = `width 320ms ${GROW}, opacity 0.15s`
 
+// Category rows: a fixed height (was paddingY 0.85 around a 13px line, ~33px)
+// so a two-line amount (USD over local currency) fits without growing its row
+const ROW_HEIGHT = 36
+
 const pct = (value: number, total: number) =>
     total > 0 ? Math.round((value / total) * 100) : 0
 
@@ -90,24 +94,20 @@ export function CategoryBreakdown({ data, selectedKey, onSelect }: ViewProps) {
                                 alignItems: 'center',
                                 gap: 1,
                                 paddingX: 1.5,
-                                paddingY: 0.85,
+                                // Fixed height, not padding: a row whose amount
+                                // stacks a local-currency line stays as tall as
+                                // the single-line rows
+                                height: ROW_HEIGHT,
                                 borderBottom: i < data.length - 1 ? RULE : 'none',
                                 cursor: 'pointer',
                                 backgroundColor: selected ? `${colors.primaryYellow}40` : 'transparent',
                                 opacity: selectedKey && !selected ? 0.45 : 1,
                             }}>
-                            <Box sx={{ width: '36%', flexShrink: 0, minWidth: 0 }}>
-                                <Typography noWrap sx={{ fontSize: 13, fontWeight: selected ? 700 : 500 }}>
-                                    {d.label}
-                                </Typography>
-                                {d.sublabel && (
-                                    <Typography
-                                        noWrap
-                                        sx={{ fontSize: 11, lineHeight: 1.2, color: colors.primaryBrown, fontVariantNumeric: 'tabular-nums' }}>
-                                        {d.sublabel}
-                                    </Typography>
-                                )}
-                            </Box>
+                            <Typography
+                                noWrap
+                                sx={{ width: '36%', flexShrink: 0, fontSize: 13, fontWeight: selected ? 700 : 500 }}>
+                                {d.label}
+                            </Typography>
                             <Box
                                 sx={{
                                     flex: 1,
@@ -131,10 +131,30 @@ export function CategoryBreakdown({ data, selectedKey, onSelect }: ViewProps) {
                                 sx={{ width: 32, textAlign: 'right', fontSize: 11.5, color: colors.primaryBrown, fontVariantNumeric: 'tabular-nums' }}>
                                 {share}%
                             </Typography>
-                            <Typography
-                                sx={{ minWidth: 54, textAlign: 'right', fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                                {formatUsd(d.value)}
-                            </Typography>
+                            {d.localAmount ? (
+                                // USD on top, the same money in local currency
+                                // under it — split within the row's height
+                                // Line height 1 + a set gap, nudged up 1px: the
+                                // "$" rises above the caps and the comma dips
+                                // below the line, so a box-centred pair reads
+                                // low — this centres the ink itself
+                                <Box sx={{ minWidth: 54, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px', position: 'relative', top: '-1px' }}>
+                                    <Typography
+                                        sx={{ fontSize: 13, fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                                        {formatUsd(d.value)}
+                                    </Typography>
+                                    <Typography
+                                        noWrap
+                                        sx={{ fontSize: 10.5, lineHeight: 1, color: colors.primaryBrown, fontVariantNumeric: 'tabular-nums' }}>
+                                        {d.localAmount}
+                                    </Typography>
+                                </Box>
+                            ) : (
+                                <Typography
+                                    sx={{ minWidth: 54, textAlign: 'right', fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                                    {formatUsd(d.value)}
+                                </Typography>
+                            )}
                         </Box>
                     )
                 })}
