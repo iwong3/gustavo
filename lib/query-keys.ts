@@ -44,6 +44,10 @@ export const queryKeys = {
         list: () => ['expense-categories', 'list'] as const,
         listWithMeta: () => ['expense-categories', 'list-with-meta'] as const,
     },
+    /** Tax-free company names in use across all trips (the form's dropdown). */
+    taxRefundCompanies: {
+        list: () => ['tax-refund-companies', 'list'] as const,
+    },
     users: {
         all: ['users'] as const,
         me: ['users', 'me'] as const,

@@ -82,6 +82,20 @@ const exchangeWithFee = makeExpense({
     exchangeFeeLocal: 220,
 })
 
+/** Tax free (00049): the split is on the NET, so the people column sums to
+ *  NET ($180), not TOTAL ($200). */
+const taxFree = makeExpense({
+    name: 'Bic Camera — camera',
+    categoryName: 'Shopping',
+    categorySlug: 'shopping',
+    costOriginal: 200,
+    costConvertedUsd: 200,
+    paidBy: ivan,
+    splitBetween: [ivan, jenny],
+    taxRefundCompany: 'Global Blue',
+    taxRefundUsd: 20,
+})
+
 /** Mirrors the form's ordering: usage desc, "Other" last. Includes a
  *  deliberately long custom name — categories are user-editable. */
 const pickerCategories = [
@@ -204,6 +218,18 @@ export default function ExpenseDetailGallery() {
                         expenseIndex={2}
                         totalExpenses={32}
                         dayNumber={3}
+                        totalDays={12}
+                    />
+                </Specimen>
+                <Specimen label="tax free — company, refund, NET; split on the net ($90 each)">
+                    <DrawerReceipt
+                        expense={taxFree}
+                        costUsd={200}
+                        currentUserId={currentUserId}
+                        tripParticipantCount={participants.length}
+                        expenseIndex={4}
+                        totalExpenses={32}
+                        dayNumber={2}
                         totalDays={12}
                     />
                 </Specimen>

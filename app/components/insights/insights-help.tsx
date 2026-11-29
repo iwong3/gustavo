@@ -158,6 +158,10 @@ export function InsightsHelp() {
                 </Box>
             </PageInfoSection>
 
+            <PageInfoNote>
+                Totals are what was paid at the register. Tax-free refunds
+                show on their own line, with the net after them.
+            </PageInfoNote>
             <PageInfoNote>Tap an expense to open it.</PageInfoNote>
         </>
     )

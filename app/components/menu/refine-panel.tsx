@@ -5,6 +5,7 @@ import {
     IconCalendarEvent,
     IconChevronDown,
     IconCurrencyDollar,
+    IconReceiptTax,
 } from '@tabler/icons-react'
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -15,10 +16,11 @@ import {
     useFilterPaidByStore,
     useFilterSpendTypeStore,
     useFilterSplitBetweenStore,
+    useFilterTaxRefundStore,
     type FilterStore,
 } from 'components/menu/filter/filter-stores'
 import {
-    SORT_FIELDS,
+    availableSortFields,
     sortSpec,
     useSortStore,
     type SortField,
@@ -26,6 +28,7 @@ import {
 import {
     expensesForOption,
     selectedOptions,
+    taxRefundOptionLabel,
     type FacetKey,
     type FilterMaps,
 } from 'utils/expense-filters'
@@ -68,6 +71,8 @@ const FACETS: Facet[] = [
     { key: 'split', label: 'Split between', store: useFilterSplitBetweenStore, kind: 'person' },
     { key: 'spendType', label: 'Category', store: useFilterSpendTypeStore, kind: 'category' },
     { key: 'location', label: 'Location', store: useFilterLocationStore, kind: 'place' },
+    // Only appears once something on the trip is tax free (no options ⇒ hidden)
+    { key: 'taxRefund', label: 'Tax refund', store: useFilterTaxRefundStore, kind: 'place' },
 ]
 
 type Props = {
@@ -166,10 +171,11 @@ const RefineBody = memo(function RefineBody({
     const split = useFilterSplitBetweenStore((s) => s.filters)
     const spendType = useFilterSpendTypeStore((s) => s.filters)
     const location = useFilterLocationStore((s) => s.filters)
+    const taxRefund = useFilterTaxRefundStore((s) => s.filters)
 
     const maps: FilterMaps = useMemo(
-        () => ({ paidBy, split, spendType, location }),
-        [paidBy, split, spendType, location]
+        () => ({ paidBy, split, spendType, location, taxRefund }),
+        [paidBy, split, spendType, location, taxRefund]
     )
 
     const sortField = useSortStore((s) => s.field)
@@ -290,7 +296,7 @@ const RefineBody = memo(function RefineBody({
                     </Typography>
                 </Box>
                 <Box sx={{ paddingTop: '2px' }}>
-                    <SortGlyphs />
+                    <SortGlyphs hasTaxFree={taxRefund.size > 0} />
                 </Box>
             </Box>
 
@@ -402,6 +408,7 @@ function Section({
 const SORT_GLYPH: Record<SortField, React.ReactNode> = {
     date: <IconCalendarEvent size={15} />,
     amount: <IconCurrencyDollar size={15} />,
+    company: <IconReceiptTax size={15} />,
     name: (
         <Box
             component="span"
@@ -417,14 +424,14 @@ const SORT_GLYPH: Record<SortField, React.ReactNode> = {
     ),
 }
 
-function SortGlyphs() {
+function SortGlyphs({ hasTaxFree }: { hasTaxFree: boolean }) {
     const field = useSortStore((s) => s.field)
     const dir = useSortStore((s) => s.dir)
     const pick = useSortStore((s) => s.pick)
 
     return (
         <Box sx={{ display: 'flex', gap: 1 }}>
-            {SORT_FIELDS.map((f) => {
+            {availableSortFields(hasTaxFree).map((f) => {
                 const active = f.field === field
                 return (
                     <Box
@@ -468,7 +475,7 @@ function SortGlyphs() {
                             but the ink rides high in the taller box, so the word
                             reads as lifted off the icon. */}
                         <Typography
-                            sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1 }}>
+                            sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1, whiteSpace: 'nowrap' }}>
                             {f.label}
                         </Typography>
                         {active && (
@@ -524,7 +531,11 @@ function FacetSection({
     const options = Array.from(filters.keys())
     const chosen = selectedOptions(filters)
     const labelOf = (option: string) =>
-        facet.kind === 'person' ? (personLabel.get(option) ?? option) : option
+        facet.kind === 'person'
+            ? (personLabel.get(option) ?? option)
+            : facet.key === 'taxRefund'
+              ? taxRefundOptionLabel(option)
+              : option
     const summary = chosen.length
         ? `${labelOf(chosen[0])}${chosen.length > 1 ? ` +${chosen.length - 1}` : ''}`
         : 'All'

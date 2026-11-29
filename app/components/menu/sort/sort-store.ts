@@ -13,7 +13,7 @@
 
 import { create } from 'zustand'
 
-export type SortField = 'date' | 'amount' | 'name'
+export type SortField = 'date' | 'amount' | 'name' | 'company'
 export type SortDir = 'asc' | 'desc'
 
 export type SortFieldSpec = {
@@ -50,7 +50,21 @@ export const SORT_FIELDS: SortFieldSpec[] = [
         hint: { asc: 'A–Z', desc: 'Z–A' },
         groupsByDate: false,
     },
+    // Tax-free company (00049). Only offered on trips with a tax-free expense
+    // (see availableSortFields); expenses without one always sort last.
+    {
+        field: 'company',
+        // Short: four sort buttons share a phone-width row
+        label: 'Refund',
+        defaultDir: 'asc',
+        hint: { asc: 'company A–Z', desc: 'company Z–A' },
+        groupsByDate: false,
+    },
 ]
+
+/** The sort options worth showing: Tax free only when something is. */
+export const availableSortFields = (hasTaxFree: boolean): SortFieldSpec[] =>
+    hasTaxFree ? SORT_FIELDS : SORT_FIELDS.filter((f) => f.field !== 'company')
 
 export const DEFAULT_SORT: { field: SortField; dir: SortDir } = {
     field: 'date',

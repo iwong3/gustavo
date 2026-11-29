@@ -22,6 +22,12 @@ trusting the math, so every screen here is built to be checkable.
 
 ## The math (lib/debt-proof.ts)
 
+- **Tax refunds split net** (00049). `expenseShares` splits
+  `shareableUsd` = USD value − `taxRefundUsd`, so every debt view (map, proof,
+  pair detail, receipt "each") uses the net cost. Spend totals stay gross —
+  Insights reads the gross share and shows the refund part on its own line
+  (`hooks/useMySpendData.ts` `refundShare`).
+
 - **Two plans.** `fewest` = `simplifyDebts` (greedy: biggest payer pays
   biggest receiver, repeat — may route money through a third person).
   `direct` = "Pay who you owe": each pair's net with loops cancelled

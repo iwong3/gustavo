@@ -74,6 +74,7 @@ function useGalleryRows(sort: MySpendSort): MySpendRow[] {
                         expense,
                         usdTotal,
                         share: expenseShareForUser(expense, ivan.id, usdTotal, participants.length),
+                        refundShare: 0,
                     }
                 })
                 .filter((r) => r.share > 0.005)

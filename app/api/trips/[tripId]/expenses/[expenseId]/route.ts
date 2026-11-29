@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { loadTripExpenses } from '@/lib/expense-rows'
+import { parseTaxRefundInput, TaxRefundError } from '@/lib/tax-refund'
+import { canonicalTaxRefundCompany } from '@/lib/tax-refund-db'
 import { withAuditUser } from '@/lib/db-audit'
 import { isValidExchangeFee } from '@/lib/spend'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
@@ -33,6 +35,8 @@ type UpdateExpenseBody = PlaceUpsertBody & ExpensePeopleInput & {
     local_currency_received?: number | null
     /** Currency exchanges only: the refunded ATM fee inside local_currency_received. */
     exchange_fee_local?: number | null
+    tax_refund_company?: string | null
+    tax_refund_usd?: number | null
     /** ISO timestamp the client read; if mismatch, server returns 409. Optional during rollout. */
     expectedUpdatedAt?: string
 }
@@ -68,6 +72,15 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body: UpdateExpenseBody = await request.json()
     if (!isValidExchangeFee(body.exchange_fee_local, body.local_currency_received)) {
         return NextResponse.json({ error: 'ATM fee must be at least 0 and less than the amount charged' }, { status: 400 })
+    }
+    let taxRefund: ReturnType<typeof parseTaxRefundInput>
+    try {
+        taxRefund = parseTaxRefundInput(body)
+    } catch (err) {
+        if (err instanceof TaxRefundError) {
+            return NextResponse.json({ error: err.message }, { status: 400 })
+        }
+        throw err
     }
 
     try {
@@ -124,6 +137,18 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
             if (body.exchange_fee_local !== undefined || body.local_currency_received === null) {
                 sets.push(`exchange_fee_local = $${idx++}`)
                 values.push(body.local_currency_received === null ? null : (body.exchange_fee_local ?? null))
+            }
+            if (taxRefund.company !== undefined) {
+                sets.push(`tax_refund_company = $${idx++}`)
+                values.push(await canonicalTaxRefundCompany(client, taxRefund.company))
+                // No company ⇒ not tax free: don't leave an orphaned refund
+                if (taxRefund.company === null && taxRefund.usd === undefined) {
+                    sets.push('tax_refund_usd = NULL')
+                }
+            }
+            if (taxRefund.usd !== undefined) {
+                sets.push(`tax_refund_usd = $${idx++}`)
+                values.push(taxRefund.usd)
             }
 
             // Payer, split and covered — only ever people on this trip

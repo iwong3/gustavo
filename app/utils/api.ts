@@ -149,6 +149,10 @@ export type AddExpenseData = {
     local_currency_received?: number | null
     /** Currency exchanges only: the (refunded) ATM fee inside local_currency_received. */
     exchange_fee_local?: number | null
+    /** Set = tax free; null clears both refund fields on update. */
+    tax_refund_company?: string | null
+    /** USD only; needs a company. */
+    tax_refund_usd?: number | null
     google_place_id?: string | null // null clears the place on update
     google_place_name?: string
     google_place_address?: string
@@ -308,6 +312,12 @@ export const fetchExpenseCategories = async (): Promise<ExpenseCategory[]> => {
 export const fetchExpenseCategoriesWithMeta = async (): Promise<ExpenseCategoryWithMeta[]> => {
     const res = await fetch('/api/expense-categories?includeCount=true')
     if (!res.ok) throw new Error(`Failed to fetch categories: ${res.status}`)
+    return res.json()
+}
+
+export const fetchTaxRefundCompanies = async (): Promise<string[]> => {
+    const res = await fetch('/api/tax-refund-companies')
+    if (!res.ok) throw new Error(`Failed to fetch tax-free companies: ${res.status}`)
     return res.json()
 }
 

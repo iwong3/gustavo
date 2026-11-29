@@ -1,6 +1,7 @@
 'use client'
 
 import { Box, Typography } from '@mui/material'
+import { IconReceiptTax } from '@tabler/icons-react'
 import dayjs from 'dayjs'
 import { useRouter } from 'next/navigation'
 import { useCallback, useDeferredValue } from 'react'
@@ -51,6 +52,7 @@ export default function MySpendPage() {
         toggleChartKey,
         sortedRows,
         totalShare,
+        totalRefund,
         overallTotal,
         tripDays,
         expenseCount,
@@ -198,9 +200,37 @@ export default function MySpendPage() {
                         sx={{ fontFamily: 'var(--font-serif)', fontSize: 28, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
                         <RollingUsd value={totalShare} />
                     </Typography>
-                    <Typography sx={{ fontSize: 12, color: colors.primaryBrown, marginTop: 0.25, marginBottom: 1.25 }}>
+                    <Typography
+                        sx={{
+                            fontSize: 12,
+                            color: colors.primaryBrown,
+                            marginTop: 0.25,
+                            marginBottom: totalRefund > 0.005 ? 0.25 : 1.25,
+                        }}>
                         {summaryLine}
                     </Typography>
+                    {/* Spending stays gross; refunds (what comes back to the
+                        card) get their own line, only when there are any */}
+                    {totalRefund > 0.005 && (
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.5,
+                                marginBottom: 1.25,
+                                fontSize: 12,
+                                color: colors.primaryBrown,
+                            }}>
+                            <IconReceiptTax size={13} style={{ flexShrink: 0 }} />
+                            <Typography sx={{ fontSize: 12, color: colors.primaryBrown }}>
+                                Tax refunds{' '}
+                                <Box component="span" sx={{ fontWeight: 700, color: colors.primaryBlack }}>
+                                    −{formatUsd(totalRefund, 2)}
+                                </Box>{' '}
+                                · net {formatUsd(totalShare - totalRefund)}
+                            </Typography>
+                        </Box>
+                    )}
                 </Box>
                 {/* Height eases between views; the new view fades in. Same
                     view + new person/filter keeps the element, so its bars

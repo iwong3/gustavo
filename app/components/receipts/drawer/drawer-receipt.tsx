@@ -5,7 +5,9 @@ import { IconAlertTriangle, IconGift } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
 import { colors } from '@/lib/colors'
+import { shareableUsd } from '@/lib/expense-shares'
 import { expenseShareForUser } from '@/lib/spend'
+import { isTaxFree, taxRefundUsd } from '@/lib/tax-refund'
 import { FormattedMoney } from 'utils/currency'
 import { InitialsIcon } from 'utils/icons'
 
@@ -338,7 +340,12 @@ export const DrawerReceipt = ({
     const splitCount = expense.isEveryone
         ? tripParticipantCount
         : expense.splitBetween.length
-    const splitCost = splitCount > 0 ? costUsd / splitCount : 0
+    // Tax free (00049): shares split the cost NET of the refund, so the
+    // people column sums to NET, not TOTAL
+    const taxFree = isTaxFree(expense)
+    const refundUsd = taxRefundUsd(expense)
+    const netUsd = shareableUsd(expense, costUsd)
+    const splitCost = splitCount > 0 ? netUsd / splitCount : 0
     const payerInSplit = splitIds.has(String(expense.paidBy.id))
     const amountFor = (user: UserSummary) =>
         expenseShareForUser(expense, user.id, costUsd, tripParticipantCount)
@@ -454,6 +461,19 @@ export const DrawerReceipt = ({
                                 )}
                             </b>
                             {` cash · ${FormattedMoney(expense.currency, 0).format(exchangeFee)} ATM fee refunded`}
+                        </HeroSubline>
+                    )}
+                    {/* Tax free: who files the refund, how much comes back,
+                        and the net the split below is based on */}
+                    {taxFree && (
+                        <HeroSubline>
+                            Tax free · <b>{expense.taxRefundCompany}</b>
+                        </HeroSubline>
+                    )}
+                    {taxFree && refundUsd > 0 && (
+                        <HeroSubline>
+                            <b>−{FormattedMoney('USD').format(refundUsd)}</b> refund ·{' '}
+                            <b>{FormattedMoney('USD').format(netUsd)}</b> net
                         </HeroSubline>
                     )}
                     {showBoba && (

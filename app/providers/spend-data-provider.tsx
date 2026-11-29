@@ -8,6 +8,7 @@ import {
     useFilterPaidByStore,
     useFilterSpendTypeStore,
     useFilterSplitBetweenStore,
+    useFilterTaxRefundStore,
 } from 'components/menu/filter/filter-stores'
 import { useSearchBarStore } from 'components/menu/search/search-bar'
 import { useSortStore, type SortDir, type SortField } from 'components/menu/sort/sort-store'
@@ -98,6 +99,20 @@ function applySorting(
             return sorted.sort((a, b) =>
                 asc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
             )
+        case 'company':
+            // Tax-free company A–Z (or Z–A); not tax free always last. Within
+            // a company, latest first — the order you'd file them in.
+            return sorted.sort((a, b) => {
+                const ac = a.taxRefundCompany ?? null
+                const bc = b.taxRefundCompany ?? null
+                if (!ac !== !bc) return ac ? -1 : 1
+                if (ac && bc && ac !== bc) {
+                    const cmp = ac.localeCompare(bc)
+                    return asc ? cmp : -cmp
+                }
+                if (a.date !== b.date) return a.date < b.date ? 1 : -1
+                return Number(b.id) - Number(a.id)
+            })
         case 'date':
         default:
             return sorted.sort((a, b) => {
@@ -208,6 +223,7 @@ export function SpendDataProvider({ children }: { children: React.ReactNode }) {
     const paidByFilters = useDeferredValue(useFilterPaidByStore((s) => s.filters))
     const spendTypeFilters = useDeferredValue(useFilterSpendTypeStore((s) => s.filters))
     const locationFilters = useDeferredValue(useFilterLocationStore((s) => s.filters))
+    const taxRefundFilters = useDeferredValue(useFilterTaxRefundStore((s) => s.filters))
     const sortField = useDeferredValue(useSortStore((s) => s.field))
     const sortDir = useDeferredValue(useSortStore((s) => s.dir))
     const searchInput = useDeferredValue(useSearchBarStore((s) => s.searchInput))
@@ -232,8 +248,9 @@ export function SpendDataProvider({ children }: { children: React.ReactNode }) {
             paidBy: paidByFilters,
             spendType: spendTypeFilters,
             location: locationFilters,
+            taxRefund: taxRefundFilters,
         }),
-        [splitBetweenFilters, paidByFilters, spendTypeFilters, locationFilters]
+        [splitBetweenFilters, paidByFilters, spendTypeFilters, locationFilters, taxRefundFilters]
     )
 
     const filteredExpenses = useMemo(() => {

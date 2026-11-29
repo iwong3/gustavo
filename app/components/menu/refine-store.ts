@@ -15,6 +15,7 @@ import {
     useFilterPaidByStore,
     useFilterSpendTypeStore,
     useFilterSplitBetweenStore,
+    useFilterTaxRefundStore,
 } from 'components/menu/filter/filter-stores'
 import { useSortStore } from 'components/menu/sort/sort-store'
 import { countActive } from 'utils/expense-filters'
@@ -43,6 +44,7 @@ export const useRefineCount = () =>
     useFilterSplitBetweenStore((s) => countActive(s.filters)) +
     useFilterSpendTypeStore((s) => countActive(s.filters)) +
     useFilterLocationStore((s) => countActive(s.filters)) +
+    useFilterTaxRefundStore((s) => countActive(s.filters)) +
     (useSortStore((s) => s.isDefault()) ? 0 : 1)
 
 /** Back to square one: no filters, default sort. */

@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00048**. When you add a migration, update this doc in the same change.
+> Current through migration **00049**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -95,6 +95,8 @@ expenses
   exchange_fee_local NUMERIC(12,2)      -- only for currency exchange expenses (00048): the ATM fee inside local_currency_received,
                                         -- in local currency; NULL = none. Cash received = charged − fee. Banks refund it, so its
                                         -- USD value is excluded from spend (rate stays charged / USD paid ⇒ debts unaffected)
+  tax_refund_company TEXT (nullable) -- set = tax free; free text, the form's dropdown offers names used on any trip (00049)
+  tax_refund_usd NUMERIC(12,2) (nullable, >= 0) -- refund amount, USD only (refunds land on a card); debts split on net cost, spend totals stay gross (00049)
   created_at, updated_at, deleted_at
 
   -- USD VALUE of an expense (spend totals, debts, the trips map): never just read

@@ -10,6 +10,7 @@ import { syncAllFilterStores } from 'components/menu/filter/filter-stores'
 import { useRefineCount, useRefineStore } from 'components/menu/refine-store'
 import { SearchBar } from 'components/menu/search/search-bar'
 import { useTripData } from 'providers/trip-data-provider'
+import { taxRefundFilterOptions } from 'utils/expense-filters'
 
 export const TripToolbar = () => {
     const { trip, expenses } = useTripData()
@@ -37,9 +38,16 @@ export const TripToolbar = () => {
     // Keep the filter options in step with the data (a new expense can introduce
     // a category or location), preserving what's already selected. The layout
     // does the hard reset when the trip itself changes.
+    // Sorted + joined so an unrelated refetch keeps the same identity
+    const taxRefundKey = taxRefundFilterOptions(expenses).join('\n')
+    const taxRefundOptions = useMemo(
+        () => (taxRefundKey ? taxRefundKey.split('\n') : []),
+        [taxRefundKey]
+    )
+
     useEffect(() => {
-        syncAllFilterStores({ participantIds, categoryNames, locationNames })
-    }, [participantIds, categoryNames, locationNames])
+        syncAllFilterStores({ participantIds, categoryNames, locationNames, taxRefundOptions })
+    }, [participantIds, categoryNames, locationNames, taxRefundOptions])
 
     const refineCount = useRefineCount()
     const refineOpen = useRefineStore((s) => s.open)

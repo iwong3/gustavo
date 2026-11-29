@@ -29,7 +29,7 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
                 e.cost_converted_usd, e.exchange_rate, e.conversion_error,
                 e.category_id, ec.name AS category_name, ec.slug AS category_slug,
                 ec.icon AS category_icon, ec.color AS category_color,
-                e.local_currency_received, e.exchange_fee_local,
+                e.local_currency_received, e.exchange_fee_local, e.tax_refund_company, e.tax_refund_usd,
                 e.location_id, l.name AS location_name,
                 e.google_place_id,
                 pd.name AS place_name, pd.address AS place_address,
@@ -134,6 +134,8 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
             isEveryone: splitBetween.length === tripParticipantCount,
             localCurrencyReceived: e.local_currency_received ? parseFloat(e.local_currency_received) : null,
             exchangeFeeLocal: e.exchange_fee_local != null ? parseFloat(e.exchange_fee_local) : null,
+            taxRefundCompany: e.tax_refund_company || null,
+            taxRefundUsd: e.tax_refund_usd != null ? parseFloat(e.tax_refund_usd) : null,
             googlePlaceId: e.google_place_id || null,
             place: e.google_place_id ? {
                 googlePlaceId: e.google_place_id,

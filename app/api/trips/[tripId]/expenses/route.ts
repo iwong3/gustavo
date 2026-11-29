@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { loadTripExpenses } from '@/lib/expense-rows'
+import { parseTaxRefundInput, TaxRefundError } from '@/lib/tax-refund'
+import { canonicalTaxRefundCompany } from '@/lib/tax-refund-db'
 import { withAuditUser } from '@/lib/db-audit'
 import { isValidExchangeFee } from '@/lib/spend'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
@@ -52,6 +54,8 @@ type CreateExpenseBody = PlaceUpsertBody &
         local_currency_received?: number
         /** Currency exchanges only: the refunded ATM fee inside local_currency_received. */
         exchange_fee_local?: number | null
+        tax_refund_company?: string | null
+        tax_refund_usd?: number | null
     }
 
 export async function POST(
@@ -88,6 +92,16 @@ export async function POST(
     // A fee only means something on an exchange (which has a local amount)
     const exchangeFee = body.local_currency_received ? (body.exchange_fee_local ?? null) : null
 
+    let taxRefund: ReturnType<typeof parseTaxRefundInput>
+    try {
+        taxRefund = parseTaxRefundInput(body)
+    } catch (err) {
+        if (err instanceof TaxRefundError) {
+            return NextResponse.json({ error: err.message }, { status: 400 })
+        }
+        throw err
+    }
+
     try {
         const expenseId = await withAuditUser(reporterId, async (client) => {
             // Payer, split and covered — only ever people on this trip
@@ -112,12 +126,14 @@ export async function POST(
             // Cache the picked place (no-op when the expense has no place)
             await upsertPlaceDetails(client, body)
 
+            const taxRefundCompany = await canonicalTaxRefundCompany(client, taxRefund.company ?? null)
+
             // Insert expense (only google_place_id FK, details are in place_details)
             const expenseRes = await client.query(
-                `INSERT INTO expenses (trip_id, name, date, cost_original, currency, category_id, location_id, paid_by, notes, reported_by, reported_at, local_currency_received, exchange_fee_local, google_place_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11, $12, $13)
+                `INSERT INTO expenses (trip_id, name, date, cost_original, currency, category_id, location_id, paid_by, notes, reported_by, reported_at, local_currency_received, exchange_fee_local, google_place_id, tax_refund_company, tax_refund_usd)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11, $12, $13, $14, $15)
                  RETURNING id`,
-                [id, body.name, body.date, body.cost, body.currency, body.category_id || null, locationId, payerId, body.notes || '', reporterId, body.local_currency_received || null, exchangeFee, body.google_place_id || null]
+                [id, body.name, body.date, body.cost, body.currency, body.category_id || null, locationId, payerId, body.notes || '', reporterId, body.local_currency_received || null, exchangeFee, body.google_place_id || null, taxRefundCompany, taxRefund.usd ?? null]
             )
             const expId = expenseRes.rows[0].id
 

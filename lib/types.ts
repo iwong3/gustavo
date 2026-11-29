@@ -106,6 +106,11 @@ export type Expense = {
      *  received = charged − fee. Optional: expenses cached before then lack it;
      *  missing/null ⇒ no fee. */
     exchangeFeeLocal?: number | null
+    /** Tax-free company handling the refund; set = tax free (00049). Optional:
+     *  expenses cached before then lack it. Read via lib/tax-refund. */
+    taxRefundCompany?: string | null
+    /** Refund amount, USD only (00049). */
+    taxRefundUsd?: number | null
     googlePlaceId: string | null
     place: PlaceInfo | null
     /** ISO timestamp of the last update — used for optimistic concurrency on PUT/DELETE. */

@@ -272,6 +272,9 @@ export const expenses: Expense[] = [
         splitBetween: [ivan, jenny],
         googlePlaceId: legacyPlace.googlePlaceId,
         place: legacyPlace,
+        // Tax free (00049): shares split the $17.05 net
+        taxRefundCompany: 'Global Blue',
+        taxRefundUsd: 1.7,
     }),
 ]
 

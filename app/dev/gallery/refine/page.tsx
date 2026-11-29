@@ -7,12 +7,13 @@ import { colors } from '@/lib/colors'
 import { resetAllFilterStores } from 'components/menu/filter/filter-stores'
 import { RefinePanel } from 'components/menu/refine-panel'
 import { useSortStore } from 'components/menu/sort/sort-store'
-import { filterExpenses, type FilterMaps } from 'utils/expense-filters'
+import { filterExpenses, taxRefundFilterOptions, type FilterMaps } from 'utils/expense-filters'
 import {
     useFilterLocationStore,
     useFilterPaidByStore,
     useFilterSpendTypeStore,
     useFilterSplitBetweenStore,
+    useFilterTaxRefundStore,
 } from 'components/menu/filter/filter-stores'
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 import { expenses, trip } from '../fixtures'
@@ -38,7 +39,12 @@ export default function RefineGallery() {
     // No accompanying state: writing to a Zustand store notifies its subscribers
     // below, so the seeded options render on the next pass by themselves.
     useEffect(() => {
-        resetAllFilterStores({ participantIds, categoryNames, locationNames })
+        resetAllFilterStores({
+            participantIds,
+            categoryNames,
+            locationNames,
+            taxRefundOptions: taxRefundFilterOptions(expenses),
+        })
         useSortStore.getState().reset()
     }, [])
 
@@ -46,7 +52,8 @@ export default function RefineGallery() {
     const split = useFilterSplitBetweenStore((s) => s.filters)
     const spendType = useFilterSpendTypeStore((s) => s.filters)
     const location = useFilterLocationStore((s) => s.filters)
-    const maps: FilterMaps = { paidBy, split, spendType, location }
+    const taxRefund = useFilterTaxRefundStore((s) => s.filters)
+    const maps: FilterMaps = { paidBy, split, spendType, location, taxRefund }
 
     const filtered = filterExpenses(expenses, maps)
     const total = filtered.reduce((t, e) => t + getSpendValue(e), 0)

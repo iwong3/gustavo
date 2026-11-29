@@ -11,6 +11,7 @@ import { TripDataProvider } from 'providers/trip-data-provider'
 import { useCallback, useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchExpenses, fetchSettlements, NotFoundError } from 'utils/api'
+import { taxRefundFilterOptions } from 'utils/expense-filters'
 
 import { TripPageSkeleton } from 'components/skeleton/trip-skeletons'
 import { useTripBySlug } from 'hooks/use-trip-by-slug'
@@ -98,7 +99,12 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
                     .filter((l): l is string => l != null)
             )
         )
-        resetAllFilterStores({ participantIds, categoryNames, locationNames })
+        resetAllFilterStores({
+            participantIds,
+            categoryNames,
+            locationNames,
+            taxRefundOptions: taxRefundFilterOptions(expensesQuery.data),
+        })
         resetSearchBarStore()
         useSortStore.getState().reset()
         // A fresh trip shouldn't open onto the refine panel.

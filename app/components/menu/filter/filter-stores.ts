@@ -1,4 +1,4 @@
-// The four expense filter stores.
+// The expense filter stores.
 //
 // They were four near-identical files, each pairing a store with a component
 // that nothing rendered any more. One factory replaces the lot; the options a
@@ -80,6 +80,8 @@ export const useFilterPaidByStore = createFilterStore()
 export const useFilterSplitBetweenStore = createFilterStore()
 export const useFilterSpendTypeStore = createFilterStore()
 export const useFilterLocationStore = createFilterStore()
+/** Tax-free company names, plus ANY_TAX_FREE (utils/expense-filters). */
+export const useFilterTaxRefundStore = createFilterStore()
 
 export type FilterOptionNames = {
     /** Person options are user ids (strings), not names: two people can
@@ -87,6 +89,8 @@ export type FilterOptionNames = {
     participantIds: string[]
     categoryNames: string[]
     locationNames: string[]
+    /** From taxRefundFilterOptions(); empty hides the facet. */
+    taxRefundOptions: string[]
 }
 
 /** Fresh trip → drop every selection and rebuild the options. */
@@ -94,11 +98,13 @@ export const resetAllFilterStores = ({
     participantIds,
     categoryNames,
     locationNames,
+    taxRefundOptions,
 }: FilterOptionNames) => {
     useFilterPaidByStore.getState().reset(participantIds)
     useFilterSplitBetweenStore.getState().reset(participantIds)
     useFilterSpendTypeStore.getState().reset(categoryNames)
     useFilterLocationStore.getState().reset(locationNames)
+    useFilterTaxRefundStore.getState().reset(taxRefundOptions)
 }
 
 /** Same trip, new data → keep selections, refresh the options. */
@@ -106,11 +112,13 @@ export const syncAllFilterStores = ({
     participantIds,
     categoryNames,
     locationNames,
+    taxRefundOptions,
 }: FilterOptionNames) => {
     useFilterPaidByStore.getState().sync(participantIds)
     useFilterSplitBetweenStore.getState().sync(participantIds)
     useFilterSpendTypeStore.getState().sync(categoryNames)
     useFilterLocationStore.getState().sync(locationNames)
+    useFilterTaxRefundStore.getState().sync(taxRefundOptions)
 }
 
 export const clearAllFilterStores = () => {
@@ -118,4 +126,5 @@ export const clearAllFilterStores = () => {
     useFilterSplitBetweenStore.getState().clear()
     useFilterSpendTypeStore.getState().clear()
     useFilterLocationStore.getState().clear()
+    useFilterTaxRefundStore.getState().clear()
 }

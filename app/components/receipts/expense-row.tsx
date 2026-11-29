@@ -5,6 +5,8 @@ import dayjs from 'dayjs'
 
 import { colors, pressRowSx } from '@/lib/colors'
 import { expenseAreaLabel } from '@/lib/place-display'
+import { isTaxFree, taxRefundUsd } from '@/lib/tax-refund'
+import { IconReceiptTax } from '@tabler/icons-react'
 import { CategoryIcon, InitialsIcon } from 'utils/icons'
 import { FormattedMoney } from 'utils/currency'
 
@@ -81,6 +83,32 @@ export const ExpenseRow = ({ expense, onTap, hideDate = false, trailing }: Expen
                         whiteSpace: 'nowrap',
                         mt: 0.25,
                     }}>
+                    {/* Tax free: who handles the refund (+ how much), first
+                        so the ellipsis eats the location, not the company */}
+                    {isTaxFree(expense) && (
+                        <Box
+                            component="span"
+                            sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '2px',
+                                marginRight: 0.75,
+                                padding: '0 5px',
+                                border: `1px solid ${colors.primaryBlack}`,
+                                borderRadius: '8px',
+                                backgroundColor: colors.secondaryYellow,
+                                color: colors.primaryBlack,
+                                fontSize: 10.5,
+                                fontWeight: 600,
+                                lineHeight: '15px',
+                                verticalAlign: 'text-bottom',
+                            }}>
+                            <IconReceiptTax size={11} style={{ flexShrink: 0 }} />
+                            {expense.taxRefundCompany}
+                            {taxRefundUsd(expense) > 0 &&
+                                ` · ${FormattedMoney('USD').format(taxRefundUsd(expense))}`}
+                        </Box>
+                    )}
                     {!hideDate && expenseDate.format('M/D')}
                     {!hideDate && locationDisplay && ' \u2022 '}
                     {hideDate ? (locationDisplay || '\u2014') : locationDisplay}

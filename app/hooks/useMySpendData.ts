@@ -10,6 +10,7 @@ import { categoryLooksFromExpenses, getColorForCategory, getLocationColor } from
 import { colors } from '@/lib/colors'
 import { FormattedMoney } from 'utils/currency'
 import { expenseShareForUser } from '@/lib/spend'
+import { taxRefundUsd } from '@/lib/tax-refund'
 import type { Expense, UserSummary } from '@/lib/types'
 
 export type MySpendDimension = 'day' | 'category' | 'location'
@@ -33,7 +34,11 @@ export type MySpendChartDatum = {
 /** An expense paired with the selected person's share of it. */
 export type MySpendRow = {
     expense: Expense
+    /** Gross share — spending reads what was paid at the register. */
     share: number
+    /** This person's part of the tax refund (00049): gross share − the net
+     *  share debts use. 0 when the expense has no refund. */
+    refundShare: number
     /** Group total in USD for spend — getSpendValue, so exchanged cash counts
      *  once: an exchange row is only its leftover cash, a yen expense its
      *  (capped) share of the payer's cash. NOT costConvertedUsd, which is null
@@ -106,13 +111,21 @@ export function useMySpendData() {
         const rows: MySpendRow[] = []
         for (const expense of expenses) {
             const usdTotal = getSpendValue(expense)
+            // Shares are net of tax refunds (debts split the net cost), but
+            // spending stays gross — so take the share as if no refund, and
+            // carry the refund part separately for the "Tax refunds" line
             const share = expenseShareForUser(
-                expense,
+                { ...expense, taxRefundUsd: null },
                 personId,
                 usdTotal,
                 participants.length
             )
-            if (share > 0.005) rows.push({ expense, share, usdTotal })
+            const refundShare =
+                taxRefundUsd(expense) > 0
+                    ? share -
+                      expenseShareForUser(expense, personId, usdTotal, participants.length)
+                    : 0
+            if (share > 0.005) rows.push({ expense, share, refundShare, usdTotal })
         }
         return rows
     }, [expenses, personId, getSpendValue, participants.length])
@@ -262,6 +275,12 @@ export function useMySpendData() {
         [filteredRows]
     )
 
+    // Their part of the tax refunds in view — the line under the total
+    const totalRefund = useMemo(
+        () => filteredRows.reduce((sum, r) => sum + r.refundShare, 0),
+        [filteredRows]
+    )
+
     // The person's whole share, ignoring filters and search — the "of your
     // $1,862" context when a filter is on
     const overallTotal = useMemo(
@@ -297,6 +316,7 @@ export function useMySpendData() {
         toggleChartKey,
         sortedRows,
         totalShare,
+        totalRefund,
         overallTotal,
         tripDays,
         expenseCount: filteredRows.length,

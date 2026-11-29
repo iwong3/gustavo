@@ -121,3 +121,28 @@ describe('debt follows the shares', () => {
         expect(expenseDebtContribution(full, jenny.id, bob.id, 100, 5)).toBe(0)
     })
 })
+
+describe('tax refunds (00049): shares split the net cost', () => {
+    it('subtracts the refund before splitting', () => {
+        const e = exp({ splitBetween: [ivan, jenny], taxRefundUsd: 10 })
+        const shares = expenseShares(e, 100, 5)
+        expect(shares.find((s) => s.id === ivan.id)?.share).toBeCloseTo(45)
+        expect(shares.find((s) => s.id === jenny.id)?.share).toBeCloseTo(45)
+    })
+
+    it('treats a null refund (runtime NUMERIC) as none', () => {
+        const e = exp({ taxRefundUsd: null })
+        expect(shareOf(e, jenny)).toBeCloseTo(20)
+    })
+
+    it('never splits below zero', () => {
+        const e = exp({ taxRefundUsd: 500 })
+        expect(shareOf(e, jenny)).toBe(0)
+    })
+
+    it('computeDebtMap owes the net share', () => {
+        const e = exp({ splitBetween: [ivan, jenny], taxRefundUsd: 10 })
+        const { debtMap } = computeDebtMap([spend(e)], 5)
+        expect(debtMap.get(jenny.id)?.get(ivan.id)).toBeCloseTo(45)
+    })
+})

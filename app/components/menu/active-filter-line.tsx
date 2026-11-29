@@ -10,11 +10,12 @@ import {
     useFilterPaidByStore,
     useFilterSpendTypeStore,
     useFilterSplitBetweenStore,
+    useFilterTaxRefundStore,
 } from 'components/menu/filter/filter-stores'
 import { resetRefine, useRefineStore } from 'components/menu/refine-store'
 import { sortSpec, useSortStore } from 'components/menu/sort/sort-store'
 import { useSpendData } from 'providers/spend-data-provider'
-import { selectedOptions } from 'utils/expense-filters'
+import { selectedOptions, taxRefundOptionLabel } from 'utils/expense-filters'
 import { personLabels } from 'utils/person-labels'
 
 // One line saying what's on, under the search row.
@@ -45,6 +46,7 @@ export function ActiveFilterLine() {
     const split = useFilterSplitBetweenStore((s) => s.filters)
     const spendType = useFilterSpendTypeStore((s) => s.filters)
     const location = useFilterLocationStore((s) => s.filters)
+    const taxRefund = useFilterTaxRefundStore((s) => s.filters)
 
     const parts: Part[] = []
 
@@ -62,11 +64,16 @@ export function ActiveFilterLine() {
         ['split', split],
         ['cat', spendType],
         ['loc', location],
+        ['tax', taxRefund],
     ] as const) {
         const chosen = selectedOptions(filters)
         if (chosen.length === 0) continue
         const isPerson = key === 'paid' || key === 'split'
-        const label = isPerson ? (personLabel.get(chosen[0]) ?? chosen[0]) : chosen[0]
+        const label = isPerson
+            ? (personLabel.get(chosen[0]) ?? chosen[0])
+            : key === 'tax'
+              ? taxRefundOptionLabel(chosen[0])
+              : chosen[0]
         parts.push({ key, label, extra: chosen.length - 1 })
     }
 

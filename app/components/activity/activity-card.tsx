@@ -55,7 +55,7 @@ function formatFieldValue(field: string, value: unknown, data: Record<string, un
         const currency = String(data?.currency ?? 'USD')
         return Number.isFinite(n) ? FormattedMoney(currency).format(n) : String(value)
     }
-    if (field === 'amount_usd') return formatUsd(num(value), 2)
+    if (field === 'amount_usd' || field === 'tax_refund_usd') return formatUsd(num(value), 2)
     if (PERSON_FIELDS.has(field)) return firstName(value)
     if (DATE_FIELDS.has(field) && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
         return dayjs(value.slice(0, 10)).format('MMM D, YYYY')

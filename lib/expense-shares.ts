@@ -13,14 +13,25 @@ export type ShareExpense = {
     /** Who chips in for the treated shares (00047). Empty or missing ⇒ the
      *  payer covers — pre-00047 expenses and caches lack it. */
     coveringParticipants?: { id: number }[]
+    /** Tax refund in USD (00049). Shares split the NET cost — the refund
+     *  comes back to the payer's card, so it shrinks everyone's share.
+     *  Null/missing ⇒ no refund. */
+    taxRefundUsd?: number | null
+}
+
+/** What the shares split: the USD value less any tax refund, never below 0. */
+export function shareableUsd(exp: Pick<ShareExpense, 'taxRefundUsd'>, usdValue: number): number {
+    const refund = Number.isFinite(exp.taxRefundUsd) ? (exp.taxRefundUsd as number) : 0
+    return Math.max(0, usdValue - refund)
 }
 
 export type PersonShare = { id: number; share: number }
 
 /**
- * Each person's share of one expense (USD): the expense splits evenly across
- * its participants; treated participants' shares are split evenly across the
- * coverers (the payer when nobody is marked). Treated people get no entry.
+ * Each person's share of one expense (USD): the expense — net of its tax
+ * refund — splits evenly across its participants; treated participants'
+ * shares are split evenly across the coverers (the payer when nobody is
+ * marked). Treated people get no entry.
  *
  * Ids are opaque (BIGINT strings at runtime) — compared via String(), and
  * returned as the expense's own id values so callers' map keys stay stable.
@@ -28,7 +39,7 @@ export type PersonShare = { id: number; share: number }
 export function expenseShares(exp: ShareExpense, usdValue: number, participantCount: number): PersonShare[] {
     const splitCount = exp.isEveryone ? participantCount : exp.splitBetween.length
     if (splitCount === 0) return []
-    const splitCost = usdValue / splitCount
+    const splitCost = shareableUsd(exp, usdValue) / splitCount
 
     const inSplit = new Set(exp.splitBetween.map((p) => String(p.id)))
     const covered = new Set(

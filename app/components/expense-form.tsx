@@ -39,6 +39,7 @@ import { CategoryPicker } from 'components/category-picker'
 import { FormDateField } from 'components/form-date-field'
 import { FormPage } from 'components/form-page'
 import PlaceAutocomplete from 'components/place-autocomplete'
+import { TaxRefundCompanyField } from 'components/tax-refund-company-field'
 import { useTripData } from 'providers/trip-data-provider'
 import { addExpense, ConflictError, updateExpense } from 'utils/api'
 import { FormattedMoney, formatCurrencyLabel, getCurrencyMeta } from 'utils/currency'
@@ -158,7 +159,7 @@ const toPlaceDetails = (expense: Expense | undefined): PlaceDetails | null =>
         : null
 
 // Required inputs the submit check can flag, in on-screen order
-type InvalidField = 'name' | 'cost' | 'localReceived' | 'exchangeFee'
+type InvalidField = 'name' | 'cost' | 'localReceived' | 'exchangeFee' | 'taxCompany'
 
 type Props = {
     mode: 'add' | 'edit'
@@ -238,6 +239,15 @@ export default function ExpenseForm({
     const [exchangeFee, setExchangeFee] = useState<string | null>(
         expense ? (expense.exchangeFeeLocal?.toString() ?? '') : null
     )
+    // Tax free (00049): company set ⇒ tax free; refund is USD only
+    const [taxRefundCompany, setTaxRefundCompany] = useState(
+        expense?.taxRefundCompany ?? ''
+    )
+    const [taxRefund, setTaxRefund] = useState(
+        Number.isFinite(expense?.taxRefundUsd)
+            ? (expense!.taxRefundUsd as number).toFixed(2)
+            : ''
+    )
     const [coveredParticipants, setCoveredParticipants] = useState<string[]>(
         expense?.coveredParticipants.map((u) => String(u.id)) ?? []
     )
@@ -258,6 +268,7 @@ export default function ExpenseForm({
     const costInputRef = useRef<HTMLInputElement>(null)
     const localReceivedInputRef = useRef<HTMLInputElement>(null)
     const exchangeFeeInputRef = useRef<HTMLInputElement>(null)
+    const taxCompanyInputRef = useRef<HTMLInputElement>(null)
     const [currencyMenuAnchor, setCurrencyMenuAnchor] =
         useState<HTMLElement | null>(null)
 
@@ -397,6 +408,12 @@ export default function ExpenseForm({
                 expense.localCurrencyReceived?.toFixed(2) ?? ''
             )
             setExchangeFee(expense.exchangeFeeLocal?.toString() ?? '')
+            setTaxRefundCompany(expense.taxRefundCompany ?? '')
+            setTaxRefund(
+                Number.isFinite(expense.taxRefundUsd)
+                    ? (expense.taxRefundUsd as number).toFixed(2)
+                    : ''
+            )
         }
     }, [mode, expense])
 
@@ -614,6 +631,8 @@ export default function ExpenseForm({
     // Currency Exchange keeps its explicit "To currency" picker instead.
     const canPickCurrency =
         !isCurrencyExchange && availableCurrencies.length > 1
+    // Tax free doesn't apply to buying currency
+    const hasTaxRefundFields = !isCurrencyExchange
 
     const handleSubmit = async () => {
         const costNum = parseFloat(cost)
@@ -621,6 +640,8 @@ export default function ExpenseForm({
             ? parseFloat(localCurrencyReceived)
             : undefined
         const feeNum = feeValue ? parseFloat(feeValue) : null
+        const taxCompany = hasTaxRefundFields ? taxRefundCompany.trim() : ''
+        const taxRefundNum = taxRefund ? parseFloat(taxRefund) : 0
 
         // Flag every bad required field, then jump to the first one. Focus
         // runs synchronously inside the Add tap, so iOS raises the keyboard.
@@ -632,18 +653,22 @@ export default function ExpenseForm({
                 isCurrencyExchange &&
                 feeNum !== null &&
                 !(feeNum >= 0 && (!(localReceivedNum! > 0) || feeNum < localReceivedNum!)),
+            // A refund needs a company to file it under
+            taxCompany: hasTaxRefundFields && taxRefundNum > 0 && !taxCompany,
         }
         const messages: Record<InvalidField, string> = {
             name: 'Add a name for this expense.',
             cost: cost ? 'Enter a valid cost.' : 'Enter the cost.',
             localReceived: 'Enter the local currency amount charged.',
             exchangeFee: 'The ATM fee must be less than the amount charged.',
+            taxCompany: 'Pick the tax-free company for this refund.',
         }
         const refs: Record<InvalidField, RefObject<HTMLInputElement | null>> = {
             name: nameInputRef,
             cost: costInputRef,
             localReceived: localReceivedInputRef,
             exchangeFee: exchangeFeeInputRef,
+            taxCompany: taxCompanyInputRef,
         }
         const firstInvalid = (Object.keys(invalid) as InvalidField[]).find(
             (f) => invalid[f]
@@ -687,6 +712,9 @@ export default function ExpenseForm({
             notes: notes.trim(),
             local_currency_received: isCurrencyExchange ? localReceivedNum : null,
             exchange_fee_local: isCurrencyExchange && feeNum ? feeNum : null,
+            // Null (not undefined) clears them on edit — see above
+            tax_refund_company: taxCompany || null,
+            tax_refund_usd: taxCompany && taxRefundNum > 0 ? taxRefundNum : null,
             google_place_id: googlePlace?.placeId ?? null,
             google_place_name: googlePlace?.name || undefined,
             google_place_address: googlePlace?.address || undefined,
@@ -728,6 +756,12 @@ export default function ExpenseForm({
                               )
                             : [...old, saved])
                 )
+            }
+            // A new company should be in the dropdown next time
+            if (taxCompany) {
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.taxRefundCompanies.list(),
+                })
             }
             onSuccess()
         } catch (err) {
@@ -1202,6 +1236,71 @@ export default function ExpenseForm({
                     </Box>
                 </Box>
             </Box>
+
+            {/* 4b. Tax free — company + refund (USD only: refunds land on a
+                card). Always shown, right under cost; a company makes the
+                expense tax free. */}
+            {hasTaxRefundFields && (
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography
+                            sx={fieldErrors.taxCompany ? errorLabelSx : labelSx}>
+                            Tax-free company
+                        </Typography>
+                        <TaxRefundCompanyField
+                            value={taxRefundCompany}
+                            inputRef={taxCompanyInputRef}
+                            error={!!fieldErrors.taxCompany}
+                            onChange={(v) => {
+                                setTaxRefundCompany(v)
+                                clearFieldError('taxCompany')
+                            }}
+                        />
+                    </Box>
+                    <Box sx={{ width: 120, flexShrink: 0 }}>
+                        <Typography sx={labelSx}>Refund</Typography>
+                        <TextField
+                            value={taxRefund}
+                            onChange={(e) => {
+                                const v = e.target.value
+                                if (v === '' || /^\d*\.?\d*$/.test(v)) {
+                                    setTaxRefund(v)
+                                    clearFieldError('taxCompany')
+                                }
+                            }}
+                            onBlur={() => {
+                                const n = parseFloat(taxRefund)
+                                if (!isNaN(n)) setTaxRefund(n.toFixed(2))
+                            }}
+                            placeholder="0.00"
+                            fullWidth
+                            size="small"
+                            slotProps={{
+                                htmlInput: {
+                                    'inputMode': 'decimal',
+                                    'aria-label': 'Tax refund in USD',
+                                },
+                                input: {
+                                    startAdornment: (
+                                        <Box
+                                            component="span"
+                                            sx={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                color: 'text.secondary',
+                                                flexShrink: 0,
+                                                userSelect: 'none',
+                                            }}>
+                                            $
+                                        </Box>
+                                    ),
+                                },
+                            }}
+                            sx={adornedFieldSx}
+                        />
+                    </Box>
+                </Box>
+            )}
 
             {/* Possible duplicate — informational, never blocks: two equal
                 charges can be legit, so adding stays one tap */}
