@@ -142,11 +142,11 @@ export default function InsightsGalleryPage() {
                 </Specimen>
             </SpecimenGroup>
             <SpecimenGroup title="Exchanged cash">
-                <Specimen label="category view — Leftover cash row with the yen still in hand">
+                <Specimen label="category view — Leftover cash: USD over the yen, same row height">
                     <CategoryBreakdown
                         data={[
                             { key: 'Food', label: 'Food', value: 412, color: '#e0a44a' },
-                            { key: 'Currency Exchange', label: 'Leftover cash', sublabel: '¥13,500 left', value: 90, color: '#a7bed3' },
+                            { key: 'Currency Exchange', label: 'Leftover cash', localAmount: '¥13,500', value: 90, color: '#a7bed3' },
                             { key: 'Transit', label: 'Transit', value: 30, color: '#b8b88a' },
                         ]}
                         selectedKey={null}
