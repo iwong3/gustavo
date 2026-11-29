@@ -75,7 +75,9 @@ type Props = {
      *  already-filtered list, so a facet's own options stay live. */
     expenses: Expense[]
     participants: ParticipantSummary[]
-    getUsdValue: (exp: Expense) => number
+    /** Spend value (useSpendData().getSpendValue) — option totals are spend
+     *  summaries, so exchanged cash counts once. */
+    getSpendValue: (exp: Expense) => number
     /** The page keeps the panel mounted for one frame while it plays its exit
      *  animation; this flips the animation from enter to exit. */
     closing?: boolean
@@ -144,7 +146,7 @@ export function RefinePanel({ closing = false, ...bodyProps }: Props) {
 const RefineBody = memo(function RefineBody({
     expenses,
     participants,
-    getUsdValue,
+    getSpendValue,
 }: Omit<Props, 'closing'>) {
     // Paid by opens so the row anatomy is visible — an all-collapsed menu is
     // four mystery rows and teaches nothing. The rest depends on the room
@@ -298,7 +300,7 @@ const RefineBody = memo(function RefineBody({
                     facet={facet}
                     maps={maps}
                     expenses={expenses}
-                    getUsdValue={getUsdValue}
+                    getSpendValue={getSpendValue}
                     participantById={participantById}
                     personLabel={personLabel}
                     open={openSections.has(facet.key)}
@@ -498,7 +500,7 @@ function FacetSection({
     facet,
     maps,
     expenses,
-    getUsdValue,
+    getSpendValue,
     participantById,
     personLabel,
     open,
@@ -507,7 +509,7 @@ function FacetSection({
     facet: Facet
     maps: FilterMaps
     expenses: Expense[]
-    getUsdValue: (exp: Expense) => number
+    getSpendValue: (exp: Expense) => number
     participantById: Map<string, ParticipantSummary>
     /** Person option id → display name (other facets' options are their
      *  own label). */
@@ -589,7 +591,7 @@ function FacetSection({
                         facet.key,
                         option
                     )
-                    const amount = rows.reduce((t, e) => t + getUsdValue(e), 0)
+                    const amount = rows.reduce((t, e) => t + getSpendValue(e), 0)
                     // Nothing to find and not already chosen — dim it so you
                     // can't tap your way into an empty list.
                     const unavailable = rows.length === 0 && !selected

@@ -7,6 +7,18 @@ import { applySettlements, computeNetBalances, simplifyDebts } from './debt'
 import { expenseShares } from './expense-shares'
 import type { SettlementRecord, TripStats } from './types'
 
+/** Is `fee` an acceptable refunded ATM fee for an exchange that charged
+ *  `charged` local units? Absent/null is fine (no fee). Otherwise a finite
+ *  number >= 0 and below the amount charged — the cash received (charged − fee)
+ *  must stay positive. `charged` unknown (a partial update) ⇒ only the sign is
+ *  checked. Shared by the expense POST/PUT routes. */
+export function isValidExchangeFee(fee: unknown, charged?: unknown): boolean {
+    if (fee === undefined || fee === null) return true
+    if (typeof fee !== 'number' || !Number.isFinite(fee) || fee < 0) return false
+    if (typeof charged === 'number' && Number.isFinite(charged)) return fee < charged
+    return true
+}
+
 /** The minimal expense shape the spend math needs. `Expense` satisfies it;
  *  the trips API builds lean objects server-side. Ids are opaque map keys
  *  (BIGINT strings at runtime) — no arithmetic, no `===` across sources. */
@@ -16,6 +28,9 @@ export type SpendExpense = {
     costConvertedUsd: number
     categorySlug: string | null
     localCurrencyReceived: number | null
+    /** Exchanges only: the refunded ATM fee inside localCurrencyReceived (the
+     *  amount charged). Missing/null ⇒ no fee. */
+    exchangeFeeLocal?: number | null
     paidBy: { id: number }
     isEveryone: boolean
     splitBetween: { id: number }[]
@@ -119,19 +134,193 @@ export function getExpenseUsdValue(
     return Number.isFinite(exp.costConvertedUsd) ? exp.costConvertedUsd : 0
 }
 
+// --- Spend attribution (summaries: totals, breakdowns, shares) ---
+
+/** One payer's cash in one currency: everything they exchanged into it, and
+ *  how much of it their logged local-currency expenses account for. */
+export type CashPot = {
+    /** As on the expense rows (a BIGINT string at runtime) — compare with String(). */
+    payerId: number
+    currency: string
+    /** USD paid across the payer's exchanges into this currency. */
+    usdPaid: number
+    /** Local amount charged (cash + ATM fees) — the rate's numerator. */
+    charged: number
+    /** Refunded ATM fees inside `charged`, local units. */
+    feeLocal: number
+    /** Cash actually received: charged − fees. */
+    cash: number
+    /** Local per USD (charged / usdPaid), the rate debts use too. 0 when the
+     *  payer never exchanged (an empty pot). */
+    rate: number
+    /** Local amount of the payer's logged expenses in this currency. */
+    spentLocal: number
+    /** Logged spend beyond the cash exchanged (local units); > 0 ⇒ warn. */
+    overageLocal: number
+    /** Cash not accounted for by logged expenses (local units). */
+    leftoverLocal: number
+    /** leftoverLocal in USD — what the exchange rows still count for in spend. */
+    leftoverUsd: number
+}
+
+export type SpendAttribution = {
+    /** USD value of an expense for SPEND SUMMARIES. Keyed by object identity:
+     *  pass rows from the same array the attribution was computed from
+     *  (filtered/sorted subsets are fine — same objects). Unknown rows fall
+     *  back to getExpenseUsdValue. */
+    valueOf: (exp: SpendExpense) => number
+    /** Every payer × currency pot, for the leftover-cash and overspend UI. */
+    pots: CashPot[]
+}
+
+// Local-unit noise floor (NUMERIC(12,2) sums in float) for the overspend flag
+const LOCAL_EPSILON = 0.005
+
+/**
+ * Spend-summary values that count exchanged cash ONCE. An exchange puts its
+ * USD into spend; a logged local-currency expense paid from that cash would
+ * otherwise count again on top. So each payer's exchanges form a cash pot per
+ * currency, and their logged local expenses draw it down:
+ *
+ *   - a local expense is worth  costOriginal / rate × scale  (its category,
+ *     day and place get it), where rate = the payer's charged / USD paid —
+ *     the same rate debts use — and scale caps the payer's logged spend at the
+ *     cash they exchanged (scale = cash / spent when they overspent, else 1);
+ *   - the payer's exchange rows keep only the leftover (cash − spent) / rate,
+ *     split across them by each row's cash;
+ *   - refunded ATM fees (exchangeFeeLocal) are in the rate but not the cash,
+ *     so their USD value drops out of spend.
+ *
+ * Invariant: Σ valueOf = Σ USD expenses + Σ (usdPaid − fee / rate) + every
+ * row outside the pot model at its getExpenseUsdValue. Outside the model:
+ * local-currency expenses in a currency the trip has NO exchange in (older,
+ * backfilled trips keep their stored conversions — not capped to $0), and
+ * exchange rows with nothing received.
+ *
+ * In a currency the trip does have exchanges in, a payer who never exchanged
+ * has an empty pot: their local spend counts $0 here and shows as overspend.
+ * (Debts still value it at the trip-wide pooled rate — getExpenseUsdValue.)
+ */
+export function computeSpendAttribution(expenses: SpendExpense[]): SpendAttribution {
+    const blendedRates = computeBlendedRates(expenses)
+
+    type PotAcc = CashPot & { exchangeRows: { exp: SpendExpense; cash: number }[] }
+    const pots = new Map<string, PotAcc>()
+    const keyOf = (payerId: number, currency: string) => `${String(payerId)}|${currency}`
+    const potFor = (payerId: number, currency: string): PotAcc => {
+        const key = keyOf(payerId, currency)
+        let pot = pots.get(key)
+        if (!pot) {
+            pot = {
+                payerId,
+                currency,
+                usdPaid: 0,
+                charged: 0,
+                feeLocal: 0,
+                cash: 0,
+                rate: 0,
+                spentLocal: 0,
+                overageLocal: 0,
+                leftoverLocal: 0,
+                leftoverUsd: 0,
+                exchangeRows: [],
+            }
+            pots.set(key, pot)
+        }
+        return pot
+    }
+    const isPotExchange = (exp: SpendExpense) =>
+        exp.categorySlug === 'currency_exchange' &&
+        exp.currency !== 'USD' &&
+        Number(exp.localCurrencyReceived) > 0 &&
+        exp.costOriginal > 0
+
+    // 1. Fill pots from exchanges (same rows computeBlendedRates rates)
+    for (const exp of expenses) {
+        if (!isPotExchange(exp)) continue
+        const charged = Number(exp.localCurrencyReceived)
+        const rawFee = Number(exp.exchangeFeeLocal)
+        const fee = Number.isFinite(rawFee) ? Math.min(Math.max(rawFee, 0), charged) : 0
+        const pot = potFor(exp.paidBy.id, exp.currency)
+        pot.usdPaid += exp.costOriginal
+        pot.charged += charged
+        pot.feeLocal += fee
+        pot.cash += charged - fee
+        pot.exchangeRows.push({ exp, cash: charged - fee })
+    }
+    const potCurrencies = new Set(Array.from(pots.values(), (p) => p.currency))
+
+    // 2. Draw them down with each payer's logged local-currency spend
+    const isPotSpend = (exp: SpendExpense) =>
+        exp.categorySlug !== 'currency_exchange' &&
+        exp.currency !== 'USD' &&
+        potCurrencies.has(exp.currency)
+    for (const exp of expenses) {
+        if (!isPotSpend(exp) || !Number.isFinite(exp.costOriginal)) continue
+        potFor(exp.paidBy.id, exp.currency).spentLocal += exp.costOriginal
+    }
+
+    // 3. Settle each pot
+    const scaleByKey = new Map<string, number>()
+    pots.forEach((pot, key) => {
+        pot.rate = pot.usdPaid > 0 ? pot.charged / pot.usdPaid : 0
+        const used = Math.min(pot.spentLocal, pot.cash)
+        scaleByKey.set(key, pot.spentLocal > 0 ? used / pot.spentLocal : 1)
+        const overage = pot.spentLocal - pot.cash
+        pot.overageLocal = overage > LOCAL_EPSILON ? overage : 0
+        pot.leftoverLocal = Math.max(pot.cash - used, 0)
+        pot.leftoverUsd = pot.rate > 0 ? pot.leftoverLocal / pot.rate : 0
+    })
+
+    // 4. Per-expense spend values
+    const values = new Map<SpendExpense, number>()
+    pots.forEach((pot) => {
+        for (const row of pot.exchangeRows) {
+            values.set(row.exp, pot.cash > 0 ? pot.leftoverUsd * (row.cash / pot.cash) : 0)
+        }
+    })
+    for (const exp of expenses) {
+        if (!isPotSpend(exp)) continue
+        const key = keyOf(exp.paidBy.id, exp.currency)
+        const pot = pots.get(key)!
+        const scale = scaleByKey.get(key) ?? 0
+        const value = pot.rate > 0 ? (exp.costOriginal / pot.rate) * scale : 0
+        values.set(exp, Number.isFinite(value) ? value : 0)
+    }
+
+    const valueOf = (exp: SpendExpense): number => {
+        const v = values.get(exp)
+        if (v !== undefined) return v
+        const usd = getExpenseUsdValue(exp, blendedRates)
+        return Number.isFinite(usd) ? usd : 0
+    }
+
+    return {
+        valueOf,
+        // Public shape only — the exchange rows were working state
+        pots: Array.from(pots.values(), (pot): CashPot => {
+            const { exchangeRows, ...rest } = pot
+            void exchangeRows
+            return rest
+        }),
+    }
+}
+
 // --- Debt calculation ---
 
+/** Who owes whom, from expenses alone (settlements fold in separately via
+ *  applySettlements). Values each expense with getExpenseUsdValue — NOT the
+ *  spend attribution: a debt is about who paid for what, so a yen dinner is
+ *  owed at its full value whether or not the payer's cash pot covers it. */
 export function computeDebtMap(
     expenses: SpendExpense[],
     participantCount: number
-): { totalSpend: number; debtMap: Map<number, Map<number, number>> } {
+): { debtMap: Map<number, Map<number, number>> } {
     const blendedRates = computeBlendedRates(expenses)
-    let totalSpend = 0
     const debtMap = new Map<number, Map<number, number>>()
 
     for (const exp of expenses) {
         const usdValue = getExpenseUsdValue(exp, blendedRates)
-        totalSpend += usdValue
         const payerId = exp.paidBy.id
 
         // Everyone but the payer owes the payer their share (treated people
@@ -144,7 +333,7 @@ export function computeDebtMap(
         }
     }
 
-    return { totalSpend, debtMap }
+    return { debtMap }
 }
 
 // --- Per-person share attribution ---
@@ -207,14 +396,15 @@ export function computeTripStats(input: {
         Number.isFinite(e.costConvertedUsd) ? e : { ...e, costConvertedUsd: 0 }
     )
 
-    const blendedRates = computeBlendedRates(expenses)
+    // Spend (total, your share, today) counts exchanged cash once — the same
+    // attribution the trip pages use; debts below keep getExpenseUsdValue.
+    const spend = computeSpendAttribution(expenses)
 
     let totalSpendUsd = 0
     let yourTodayUsd = 0
     let yourShareUsd = 0
     for (const exp of expenses) {
-        const raw = getExpenseUsdValue(exp, blendedRates)
-        const usd = Number.isFinite(raw) ? raw : 0
+        const usd = spend.valueOf(exp)
         totalSpendUsd += usd
         const share = expenseShareForUser(exp, currentUserId, usd, participantIds.length)
         yourShareUsd += share

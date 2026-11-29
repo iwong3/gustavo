@@ -8,6 +8,7 @@ import { useCallback, useDeferredValue } from 'react'
 import { cardSx, colors, pressShadowSx } from '@/lib/colors'
 import type { Expense } from '@/lib/types'
 import { AnimatedHeight } from 'components/animated-height'
+import { CashWarnings } from 'components/insights/cash-warnings'
 import { MySpendList } from 'components/insights/my-spend-list'
 import { PersonPicker } from 'components/insights/person-picker'
 import { CategoryBreakdown, DayCalendar, PlaceRoute } from 'components/insights/spend-views'
@@ -30,7 +31,7 @@ const dimensionOptions = [
 
 export default function MySpendPage() {
     const { trip } = useTripData()
-    const { participants, totalSpend } = useSpendData()
+    const { participants, totalSpend, cashPots } = useSpendData()
     const router = useRouter()
 
     const {
@@ -76,7 +77,11 @@ export default function MySpendPage() {
 
     // Active filters as removable chips
     const chips: { kind: MySpendDimension; label: string }[] = []
-    if (filters.category !== null) chips.push({ kind: 'category', label: filters.category })
+    if (filters.category !== null) {
+        // The chart's label, so the exchange category reads "Leftover cash"
+        const label = (dimension === 'category' && chartData.find((d) => d.key === filters.category)?.label) || filters.category
+        chips.push({ kind: 'category', label })
+    }
     if (filters.location !== null) chips.push({ kind: 'location', label: filters.location })
     if (filters.day !== null) {
         chips.push({ kind: 'day', label: dayjs(filters.day + 'T00:00:00').format('MMM D') })
@@ -178,6 +183,9 @@ export default function MySpendPage() {
                 fontSize={13}
                 borderWidth={1}
             />
+
+            {/* Someone logged more local cash than they exchanged */}
+            <CashWarnings pots={cashPots} participants={participants} />
 
             {/* The chart card: summary on top, the view below */}
             {/* Only top padding: the views span the full width and inset

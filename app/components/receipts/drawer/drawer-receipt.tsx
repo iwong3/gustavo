@@ -298,6 +298,8 @@ export const DrawerReceipt = ({
         isExchange && expense.localCurrencyReceived != null && expense.costOriginal > 0
             ? expense.localCurrencyReceived / expense.costOriginal
             : null
+    // Refunded ATM fee inside the amount charged (00048); cached rows lack it
+    const exchangeFee = isExchange && Number(expense.exchangeFeeLocal) > 0 ? Number(expense.exchangeFeeLocal) : 0
 
     // A foreign-currency expense valuing at $0 means no rate exists for it: no
     // one has recorded a currency exchange in that currency (and no legacy
@@ -438,9 +440,20 @@ export const DrawerReceipt = ({
                                     expense.localCurrencyReceived
                                 )}
                             </b>
-                            {' received'}
+                            {exchangeFee > 0 ? ' charged' : ' received'}
                             {exchangeRateOut != null &&
                                 ` at ${formatRate(exchangeRateOut, expense.currency)}/$`}
+                        </HeroSubline>
+                    )}
+                    {/* Refunded ATM fee: the cash in hand is charged − fee */}
+                    {isExchange && expense.localCurrencyReceived != null && exchangeFee > 0 && (
+                        <HeroSubline tone="brown">
+                            <b>
+                                {FormattedMoney(expense.currency, 0).format(
+                                    expense.localCurrencyReceived - exchangeFee
+                                )}
+                            </b>
+                            {` cash · ${FormattedMoney(expense.currency, 0).format(exchangeFee)} ATM fee refunded`}
                         </HeroSubline>
                     )}
                     {showBoba && (

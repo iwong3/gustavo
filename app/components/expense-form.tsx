@@ -41,7 +41,7 @@ import { FormPage } from 'components/form-page'
 import PlaceAutocomplete from 'components/place-autocomplete'
 import { useTripData } from 'providers/trip-data-provider'
 import { addExpense, ConflictError, updateExpense } from 'utils/api'
-import { formatCurrencyLabel, getCurrencyMeta } from 'utils/currency'
+import { FormattedMoney, formatCurrencyLabel, getCurrencyMeta } from 'utils/currency'
 import { InitialsIcon } from 'utils/icons'
 import { NIGHT_CUTOFF_HOUR } from 'utils/time'
 
@@ -158,7 +158,7 @@ const toPlaceDetails = (expense: Expense | undefined): PlaceDetails | null =>
         : null
 
 // Required inputs the submit check can flag, in on-screen order
-type InvalidField = 'name' | 'cost' | 'localReceived'
+type InvalidField = 'name' | 'cost' | 'localReceived' | 'exchangeFee'
 
 type Props = {
     mode: 'add' | 'edit'
@@ -232,6 +232,12 @@ export default function ExpenseForm({
     const [localCurrencyReceived, setLocalCurrencyReceived] = useState(
         expense?.localCurrencyReceived?.toFixed(2) ?? ''
     )
+    // Refunded ATM fee inside the amount charged (exchanges only, 00048).
+    // null = untouched on a new exchange ⇒ shows the suggested fee (the
+    // payer's last one in this currency); an edit starts from the saved fee.
+    const [exchangeFee, setExchangeFee] = useState<string | null>(
+        expense ? (expense.exchangeFeeLocal?.toString() ?? '') : null
+    )
     const [coveredParticipants, setCoveredParticipants] = useState<string[]>(
         expense?.coveredParticipants.map((u) => String(u.id)) ?? []
     )
@@ -251,6 +257,7 @@ export default function ExpenseForm({
     const nameInputRef = useRef<HTMLInputElement>(null)
     const costInputRef = useRef<HTMLInputElement>(null)
     const localReceivedInputRef = useRef<HTMLInputElement>(null)
+    const exchangeFeeInputRef = useRef<HTMLInputElement>(null)
     const [currencyMenuAnchor, setCurrencyMenuAnchor] =
         useState<HTMLElement | null>(null)
 
@@ -389,6 +396,7 @@ export default function ExpenseForm({
             setLocalCurrencyReceived(
                 expense.localCurrencyReceived?.toFixed(2) ?? ''
             )
+            setExchangeFee(expense.exchangeFeeLocal?.toString() ?? '')
         }
     }, [mode, expense])
 
@@ -414,6 +422,21 @@ export default function ExpenseForm({
     const selectedCategory = categories.find((c) => c.id === categoryId)
     const isCurrencyExchange = selectedCategory?.slug === 'currency_exchange'
     const isEveryone = splitBetween.includes('Everyone')
+
+    // ATM fees repeat (same bank, same ATM network), so a new exchange
+    // suggests the payer's most recent fee in this currency
+    const suggestedFee = useMemo(() => {
+        if (!isCurrencyExchange) return ''
+        let best: Expense | null = null
+        for (const e of expenses) {
+            if (e.categorySlug !== 'currency_exchange') continue
+            if (String(e.paidBy.id) !== paidBy || e.currency !== currency) continue
+            if (!(Number(e.exchangeFeeLocal) > 0)) continue
+            if (!best || e.date > best.date || (e.date === best.date && Number(e.id) > Number(best.id))) best = e
+        }
+        return best ? String(best.exchangeFeeLocal) : ''
+    }, [expenses, isCurrencyExchange, paidBy, currency])
+    const feeValue = exchangeFee ?? suggestedFee
 
     // When currency exchange is selected, force the currency away from USD
     // (currency exchanges record "USD paid → local received", so the local
@@ -597,6 +620,7 @@ export default function ExpenseForm({
         const localReceivedNum = localCurrencyReceived
             ? parseFloat(localCurrencyReceived)
             : undefined
+        const feeNum = feeValue ? parseFloat(feeValue) : null
 
         // Flag every bad required field, then jump to the first one. Focus
         // runs synchronously inside the Add tap, so iOS raises the keyboard.
@@ -604,16 +628,22 @@ export default function ExpenseForm({
             name: !name.trim(),
             cost: !(costNum > 0),
             localReceived: isCurrencyExchange && !(localReceivedNum! > 0),
+            exchangeFee:
+                isCurrencyExchange &&
+                feeNum !== null &&
+                !(feeNum >= 0 && (!(localReceivedNum! > 0) || feeNum < localReceivedNum!)),
         }
         const messages: Record<InvalidField, string> = {
             name: 'Add a name for this expense.',
             cost: cost ? 'Enter a valid cost.' : 'Enter the cost.',
-            localReceived: 'Enter the local currency amount received.',
+            localReceived: 'Enter the local currency amount charged.',
+            exchangeFee: 'The ATM fee must be less than the amount charged.',
         }
         const refs: Record<InvalidField, RefObject<HTMLInputElement | null>> = {
             name: nameInputRef,
             cost: costInputRef,
             localReceived: localReceivedInputRef,
+            exchangeFee: exchangeFeeInputRef,
         }
         const firstInvalid = (Object.keys(invalid) as InvalidField[]).find(
             (f) => invalid[f]
@@ -656,6 +686,7 @@ export default function ExpenseForm({
             location: location || null,
             notes: notes.trim(),
             local_currency_received: isCurrencyExchange ? localReceivedNum : null,
+            exchange_fee_local: isCurrencyExchange && feeNum ? feeNum : null,
             google_place_id: googlePlace?.placeId ?? null,
             google_place_name: googlePlace?.name || undefined,
             google_place_address: googlePlace?.address || undefined,
@@ -1216,67 +1247,119 @@ export default function ExpenseForm({
                     )
                 })()}
 
-            {/* 5. Local currency received (currency exchange only) */}
+            {/* 5. Local amount charged + refunded ATM fee (currency exchange
+                only). Charged ÷ USD paid is the rate; charged − fee is the
+                cash in hand (lib/spend.ts computeSpendAttribution) */}
             {isCurrencyExchange &&
                 (() => {
                     const localMeta = getCurrencyMeta(currency)
+                    const chargedNum = parseFloat(localCurrencyReceived)
+                    const feeHintNum = parseFloat(feeValue) || 0
+                    const cashNum = chargedNum - feeHintNum
+                    const money = FormattedMoney(currency)
+                    const symbolAdornment = (
+                        <Box
+                            component="span"
+                            sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'text.secondary',
+                                flexShrink: 0,
+                                userSelect: 'none',
+                            }}>
+                            {localMeta.symbol}
+                        </Box>
+                    )
                     return (
                         <Box>
-                            <Typography
-                                sx={
-                                    fieldErrors.localReceived
-                                        ? errorLabelSx
-                                        : labelSx
-                                }>{`Local currency received (${currency}) *`}</Typography>
-                            <TextField
-                                value={localCurrencyReceived}
-                                inputRef={localReceivedInputRef}
-                                onChange={(e) => {
-                                    const v = e.target.value
-                                    if (v === '' || /^\d*\.?\d*$/.test(v)) {
-                                        setLocalCurrencyReceived(v)
-                                        clearFieldError('localReceived')
-                                    }
-                                }}
-                                onBlur={() => {
-                                    const n = parseFloat(
-                                        localCurrencyReceived
-                                    )
-                                    if (!isNaN(n))
-                                        setLocalCurrencyReceived(
-                                            n.toFixed(localMeta.decimals)
-                                        )
-                                }}
-                                required
-                                fullWidth
-                                size="small"
-                                slotProps={{
-                                    htmlInput: {
-                                        inputMode: 'decimal',
-                                    },
-                                    input: {
-                                        startAdornment: (
-                                            <Box
-                                                component="span"
-                                                sx={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    color: 'text.secondary',
-                                                    flexShrink: 0,
-                                                    userSelect: 'none',
-                                                }}>
-                                                {localMeta.symbol}
-                                            </Box>
-                                        ),
-                                    },
-                                }}
-                                sx={
-                                    fieldErrors.localReceived
-                                        ? adornedErrorFieldSx
-                                        : adornedFieldSx
-                                }
-                            />
+                            <Box sx={{ display: 'flex', gap: 1.5 }}>
+                                <Box sx={{ flex: 3, minWidth: 0 }}>
+                                    <Typography
+                                        sx={
+                                            fieldErrors.localReceived
+                                                ? errorLabelSx
+                                                : labelSx
+                                        }>{`Amount charged (${currency}) *`}</Typography>
+                                    <TextField
+                                        value={localCurrencyReceived}
+                                        inputRef={localReceivedInputRef}
+                                        onChange={(e) => {
+                                            const v = e.target.value
+                                            if (v === '' || /^\d*\.?\d*$/.test(v)) {
+                                                setLocalCurrencyReceived(v)
+                                                clearFieldError('localReceived')
+                                            }
+                                        }}
+                                        onBlur={() => {
+                                            const n = parseFloat(
+                                                localCurrencyReceived
+                                            )
+                                            if (!isNaN(n))
+                                                setLocalCurrencyReceived(
+                                                    n.toFixed(localMeta.decimals)
+                                                )
+                                        }}
+                                        required
+                                        fullWidth
+                                        size="small"
+                                        slotProps={{
+                                            htmlInput: {
+                                                inputMode: 'decimal',
+                                            },
+                                            input: { startAdornment: symbolAdornment },
+                                        }}
+                                        sx={
+                                            fieldErrors.localReceived
+                                                ? adornedErrorFieldSx
+                                                : adornedFieldSx
+                                        }
+                                    />
+                                </Box>
+                                <Box sx={{ flex: 2, minWidth: 0 }}>
+                                    <Typography
+                                        sx={
+                                            fieldErrors.exchangeFee
+                                                ? errorLabelSx
+                                                : labelSx
+                                        }>
+                                        ATM fee
+                                    </Typography>
+                                    <TextField
+                                        value={feeValue}
+                                        inputRef={exchangeFeeInputRef}
+                                        placeholder="0"
+                                        onChange={(e) => {
+                                            const v = e.target.value
+                                            if (v === '' || /^\d*\.?\d*$/.test(v)) {
+                                                setExchangeFee(v)
+                                                clearFieldError('exchangeFee')
+                                            }
+                                        }}
+                                        fullWidth
+                                        size="small"
+                                        slotProps={{
+                                            htmlInput: { inputMode: 'decimal' },
+                                            input: { startAdornment: symbolAdornment },
+                                        }}
+                                        sx={
+                                            fieldErrors.exchangeFee
+                                                ? adornedErrorFieldSx
+                                                : adornedFieldSx
+                                        }
+                                    />
+                                </Box>
+                            </Box>
+                            {chargedNum > 0 && feeHintNum > 0 && cashNum > 0 && (
+                                <Typography
+                                    sx={{
+                                        fontSize: 12,
+                                        color: colors.primaryBrown,
+                                        marginTop: 0.75,
+                                    }}>
+                                    {`${money.format(cashNum)} cash received · the fee is refunded, so it's left out of spend`}
+                                </Typography>
+                            )}
                         </Box>
                     )
                 })()}

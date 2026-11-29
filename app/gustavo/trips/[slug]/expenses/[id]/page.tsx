@@ -47,6 +47,7 @@ export default function ExpenseDetailPage() {
         expenses: allTripExpenses,
         filteredExpenses,
         getUsdValue,
+        getSpendValue,
     } = useSpendData()
     const { onRefresh } = useRefresh()
 
@@ -162,6 +163,7 @@ export default function ExpenseDetailPage() {
                 costUsd={costUsd}
                 allExpenses={allTripExpenses}
                 getUsdValue={getUsdValue}
+                getSpendValue={getSpendValue}
             />
 
             {/* Notes */}

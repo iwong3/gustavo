@@ -50,7 +50,7 @@ const num = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : N
 function formatFieldValue(field: string, value: unknown, data: Record<string, unknown> | null): string {
     if (value === null || value === undefined || value === '') return '—'
     if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-    if (field === 'cost_original' || field === 'local_currency_received') {
+    if (field === 'cost_original' || field === 'local_currency_received' || field === 'exchange_fee_local') {
         const n = num(value)
         const currency = String(data?.currency ?? 'USD')
         return Number.isFinite(n) ? FormattedMoney(currency).format(n) : String(value)

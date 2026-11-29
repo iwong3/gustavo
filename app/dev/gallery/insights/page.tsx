@@ -4,8 +4,9 @@
 import { Box } from '@mui/material'
 import { useMemo, useState } from 'react'
 
-import { expenseShareForUser } from '@/lib/spend'
+import { expenseShareForUser, type CashPot } from '@/lib/spend'
 import type { Expense } from '@/lib/types'
+import { CashWarnings } from 'components/insights/cash-warnings'
 import { MySpendList, type SpendListVariant } from 'components/insights/my-spend-list'
 import { CategoryBreakdown, DayCalendar, PlaceRoute } from 'components/insights/spend-views'
 import type { MySpendRow, MySpendSort } from 'hooks/useMySpendData'
@@ -33,7 +34,32 @@ const galleryExpenses: Expense[] = [
     // Conversion-error row: costConvertedUsd is null AT RUNTIME despite the
     // number type (API parseFloat → NaN → JSON.stringify → null). Crashed the
     // prod insights page on 2026-07-13 — keep this specimen to guard it.
+    // Yen spent from that exchange: moves out of "Leftover cash" into Transit
+    makeExpense({ name: 'Suica top-up', date: '2026-07-04', categoryName: 'Transit', categorySlug: 'transit', currency: 'JPY', costOriginal: 3000, costConvertedUsd: null as unknown as number, splitBetween: [ivan] }),
+    // Jenny never exchanged: her yen counts $0 in spend and raises the
+    // CashWarnings card (debts still value it at the pooled rate)
+    makeExpense({ name: 'Konbini run', date: '2026-07-06', categoryName: 'Food', currency: 'JPY', costOriginal: 2400, costConvertedUsd: null as unknown as number, paidBy: jenny, splitBetween: [ivan, jenny] }),
     makeExpense({ name: 'Kaiten sushi (conv error)', date: '2026-07-04', categoryName: 'Food', currency: 'JPY', costOriginal: 3000, costConvertedUsd: null as unknown as number, conversionError: true, isEveryone: true, splitBetween: participants }),
+]
+
+const pot = (overrides: Partial<CashPot>): CashPot => ({
+    payerId: ivan.id,
+    currency: 'JPY',
+    usdPaid: 100,
+    charged: 15000,
+    feeLocal: 0,
+    cash: 15000,
+    rate: 150,
+    spentLocal: 0,
+    overageLocal: 0,
+    leftoverLocal: 0,
+    leftoverUsd: 0,
+    ...overrides,
+})
+const galleryPots: CashPot[] = [
+    pot({ spentLocal: 23000, overageLocal: 8000 }),
+    pot({ payerId: jenny.id, usdPaid: 0, charged: 0, cash: 0, rate: 0, spentLocal: 2400, overageLocal: 2400 }),
+    pot({ payerId: marco.id, spentLocal: 9000, leftoverLocal: 6000, leftoverUsd: 40 }), // balanced: no line
 ]
 
 /** Ivan's share rows over the fixture expenses, in a given sort. */
@@ -113,6 +139,22 @@ export default function InsightsGalleryPage() {
                 </Specimen>
                 <Specimen label="agenda — by amount (date per row)">
                     <ListSpecimen variant="agenda" sort="amount-desc" />
+                </Specimen>
+            </SpecimenGroup>
+            <SpecimenGroup title="Exchanged cash">
+                <Specimen label="category view — Leftover cash row with the yen still in hand">
+                    <CategoryBreakdown
+                        data={[
+                            { key: 'Food', label: 'Food', value: 412, color: '#e0a44a' },
+                            { key: 'Currency Exchange', label: 'Leftover cash', sublabel: '¥13,500 left', value: 90, color: '#a7bed3' },
+                            { key: 'Transit', label: 'Transit', value: 30, color: '#b8b88a' },
+                        ]}
+                        selectedKey={null}
+                        onSelect={() => {}}
+                    />
+                </Specimen>
+                <Specimen label="CashWarnings — over the cash exchanged, and no exchange at all">
+                    <CashWarnings pots={galleryPots} participants={participants} />
                 </Specimen>
             </SpecimenGroup>
             <SpecimenGroup title="States">

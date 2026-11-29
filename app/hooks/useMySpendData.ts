@@ -8,6 +8,7 @@ import { useTripData } from 'providers/trip-data-provider'
 import { categoryLooksFromExpenses, getColorForCategory, getLocationColor } from 'utils/icons'
 
 import { colors } from '@/lib/colors'
+import { FormattedMoney } from 'utils/currency'
 import { expenseShareForUser } from '@/lib/spend'
 import type { Expense, UserSummary } from '@/lib/types'
 
@@ -24,14 +25,19 @@ export type MySpendChartDatum = {
      *  distinct days had spending there. */
     firstDate?: string
     days?: number
+    /** Category view: a quiet second line under the label (the leftover
+     *  cash row's local amounts, e.g. "¥13,500 left"). */
+    sublabel?: string
 }
 
 /** An expense paired with the selected person's share of it. */
 export type MySpendRow = {
     expense: Expense
     share: number
-    /** Group total in USD via getUsdValue — NOT costConvertedUsd, which is
-     *  null at runtime for conversion-error rows (API NaN → JSON null). */
+    /** Group total in USD for spend — getSpendValue, so exchanged cash counts
+     *  once: an exchange row is only its leftover cash, a yen expense its
+     *  (capped) share of the payer's cash. NOT costConvertedUsd, which is null
+     *  at runtime for conversion-error rows (API NaN → JSON null). */
     usdTotal: number
 }
 
@@ -77,7 +83,7 @@ function matchesFilters(
 
 export function useMySpendData() {
     const { trip } = useTripData()
-    const { expenses, participants, getUsdValue } = useSpendData()
+    const { expenses, participants, getSpendValue, cashPots } = useSpendData()
 
     // Default to the logged-in user; fall back to the first participant when
     // viewing a public trip you're not part of.
@@ -99,7 +105,7 @@ export function useMySpendData() {
     const shareRows = useMemo((): MySpendRow[] => {
         const rows: MySpendRow[] = []
         for (const expense of expenses) {
-            const usdTotal = getUsdValue(expense)
+            const usdTotal = getSpendValue(expense)
             const share = expenseShareForUser(
                 expense,
                 personId,
@@ -109,7 +115,7 @@ export function useMySpendData() {
             if (share > 0.005) rows.push({ expense, share, usdTotal })
         }
         return rows
-    }, [expenses, personId, getUsdValue, participants.length])
+    }, [expenses, personId, getSpendValue, participants.length])
 
     // Rows matching all filters + search — drives stats and the list
     const filteredRows = useMemo(
@@ -179,6 +185,18 @@ export function useMySpendData() {
             days.add(r.expense.date)
             dayCounts.set(key, days)
         }
+        // The exchange category only holds cash its payers haven't logged
+        // spending (lib/spend.ts computeSpendAttribution), so it reads as
+        // leftover cash, with the local amounts still in hand
+        const exchangeNames = new Set(
+            chartRows
+                .filter((r) => r.expense.categorySlug === 'currency_exchange')
+                .map((r) => r.expense.categoryName ?? 'Other')
+        )
+        const leftoverText = cashPots
+            .filter((p) => String(p.payerId) === String(personId) && p.leftoverLocal >= 0.5)
+            .map((p) => FormattedMoney(p.currency, 0).format(p.leftoverLocal))
+            .join(' · ')
         // Categories carry their own colour on each expense
         const looks =
             dimension === 'category'
@@ -188,7 +206,11 @@ export function useMySpendData() {
             .sort(([, a], [, b]) => b - a)
             .map(([name, value]) => ({
                 key: name,
-                label: name,
+                label: dimension === 'category' && exchangeNames.has(name) ? 'Leftover cash' : name,
+                sublabel:
+                    dimension === 'category' && exchangeNames.has(name) && leftoverText
+                        ? `${leftoverText} left`
+                        : undefined,
                 value,
                 color:
                     dimension === 'category'
@@ -197,7 +219,7 @@ export function useMySpendData() {
                 firstDate: firstDates.get(name),
                 days: dayCounts.get(name)?.size ?? 0,
             }))
-    }, [chartRows, dimension, trip.startDate, trip.endDate])
+    }, [chartRows, dimension, trip.startDate, trip.endDate, cashPots, personId])
 
     const selectedChartKey = filters[dimension]
 

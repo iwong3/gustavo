@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { loadTripExpenses } from '@/lib/expense-rows'
 import { withAuditUser } from '@/lib/db-audit'
+import { isValidExchangeFee } from '@/lib/spend'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
 import { getUserTripRole, canEditExpense, canDeleteExpense } from '@/lib/permissions'
 import { occMatchSql, occTokensMatch } from '@/lib/occ'
@@ -30,6 +31,8 @@ type UpdateExpenseBody = PlaceUpsertBody & ExpensePeopleInput & {
     location?: string | null // location name
     notes?: string
     local_currency_received?: number | null
+    /** Currency exchanges only: the refunded ATM fee inside local_currency_received. */
+    exchange_fee_local?: number | null
     /** ISO timestamp the client read; if mismatch, server returns 409. Optional during rollout. */
     expectedUpdatedAt?: string
 }
@@ -63,6 +66,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     }
 
     const body: UpdateExpenseBody = await request.json()
+    if (!isValidExchangeFee(body.exchange_fee_local, body.local_currency_received)) {
+        return NextResponse.json({ error: 'ATM fee must be at least 0 and less than the amount charged' }, { status: 400 })
+    }
 
     try {
         await withAuditUser(userId, async (client) => {
@@ -113,6 +119,11 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
             if (body.local_currency_received !== undefined) {
                 sets.push(`local_currency_received = $${idx++}`)
                 values.push(body.local_currency_received)
+            }
+            // Clearing the local amount (no longer an exchange) clears its fee too
+            if (body.exchange_fee_local !== undefined || body.local_currency_received === null) {
+                sets.push(`exchange_fee_local = $${idx++}`)
+                values.push(body.local_currency_received === null ? null : (body.exchange_fee_local ?? null))
             }
 
             // Payer, split and covered — only ever people on this trip

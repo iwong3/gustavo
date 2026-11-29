@@ -101,6 +101,11 @@ export type Expense = {
     notes: string
     receiptImageUrl: string | null
     localCurrencyReceived: number | null
+    /** Currency exchanges only (00048): the refunded ATM fee inside
+     *  localCurrencyReceived (the amount charged), in local currency. Cash
+     *  received = charged − fee. Optional: expenses cached before then lack it;
+     *  missing/null ⇒ no fee. */
+    exchangeFeeLocal?: number | null
     googlePlaceId: string | null
     place: PlaceInfo | null
     /** ISO timestamp of the last update — used for optimistic concurrency on PUT/DELETE. */

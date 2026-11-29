@@ -132,6 +132,32 @@ export function InsightsHelp() {
                 </Box>
             </PageInfoSection>
 
+            <PageInfoSection title="Exchanged cash counts once">
+                {/* $100 → ¥15,000: the ¥1,500 bus moves out, $90 stays as cash */}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, marginTop: 0.75 }}>
+                    <Box sx={{ fontSize: 12, fontWeight: 800, color: INK, width: 70, flexShrink: 0 }}>$100 → ¥</Box>
+                    <Box sx={{ flex: 1, display: 'flex', height: 22, border: `1px solid ${INK}`, backgroundColor: colors.primaryWhite, fontSize: 11, fontWeight: 800, color: INK }}>
+                        <Box sx={{ width: '28%', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryYellow, borderRight: `1px solid ${INK}` }}>
+                            Bus $10
+                        </Box>
+                        <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: colors.primaryBrown }}>
+                            Leftover cash $90
+                        </Box>
+                    </Box>
+                </Box>
+                <Box sx={{ marginTop: 0.75 }}>
+                    Changing money counts as spending. Anything you then log in
+                    the local currency moves out of the exchange and into its own
+                    category, so it isn&apos;t counted twice. What hasn&apos;t
+                    been logged shows as <b>Leftover cash</b>.
+                </Box>
+                <Box sx={{ marginTop: 0.5 }}>
+                    If someone logs more than they exchanged, only the exchanged
+                    amount counts, and a warning says so. Refunded ATM fees
+                    aren&apos;t counted.
+                </Box>
+            </PageInfoSection>
+
             <PageInfoNote>Tap an expense to open it.</PageInfoNote>
         </>
     )
