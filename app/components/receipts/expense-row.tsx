@@ -73,14 +73,17 @@ export const ExpenseRow = ({ expense, onTap, hideDate = false, trailing }: Expen
                     }}>
                     {expense.name}
                 </Typography>
-                <Typography
+                {/* A flex row, not inline text: an inline pill sits on the
+                    text baseline and rides high next to the date/place. Here
+                    both centre on one line the subtext's own height (12px ×
+                    1.3), so a tax-free row is no taller than any other. */}
+                <Box
                     sx={{
-                        fontSize: 12,
-                        color: 'text.secondary',
-                        lineHeight: 1.3,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.75,
+                        minWidth: 0,
+                        height: '15.6px',
                         mt: 0.25,
                     }}>
                     {/* Tax free: who handles the refund (+ how much), first
@@ -92,7 +95,10 @@ export const ExpenseRow = ({ expense, onTap, hideDate = false, trailing }: Expen
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '2px',
-                                marginRight: 0.75,
+                                flexShrink: 0,
+                                maxWidth: '75%',
+                                height: '15.6px',
+                                boxSizing: 'border-box',
                                 padding: '0 5px',
                                 border: `1px solid ${colors.primaryBlack}`,
                                 borderRadius: '8px',
@@ -100,19 +106,35 @@ export const ExpenseRow = ({ expense, onTap, hideDate = false, trailing }: Expen
                                 color: colors.primaryBlack,
                                 fontSize: 10.5,
                                 fontWeight: 600,
-                                lineHeight: '15px',
-                                verticalAlign: 'text-bottom',
+                                lineHeight: 1,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
                             }}>
                             <IconReceiptTax size={11} style={{ flexShrink: 0 }} />
-                            {expense.taxRefundCompany}
-                            {taxRefundUsd(expense) > 0 &&
-                                ` · ${FormattedMoney('USD').format(taxRefundUsd(expense))}`}
+                            <Box
+                                component="span"
+                                sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {expense.taxRefundCompany}
+                                {taxRefundUsd(expense) > 0 &&
+                                    ` · ${FormattedMoney('USD').format(taxRefundUsd(expense))}`}
+                            </Box>
                         </Box>
                     )}
-                    {!hideDate && expenseDate.format('M/D')}
-                    {!hideDate && locationDisplay && ' \u2022 '}
-                    {hideDate ? (locationDisplay || '\u2014') : locationDisplay}
-                </Typography>
+                    <Typography
+                        sx={{
+                            fontSize: 12,
+                            color: 'text.secondary',
+                            lineHeight: 1.3,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                        }}>
+                        {!hideDate && expenseDate.format('M/D')}
+                        {!hideDate && locationDisplay && ' • '}
+                        {hideDate ? (locationDisplay || '—') : locationDisplay}
+                    </Typography>
+                </Box>
             </Box>
 
             {/* Right: cost + payer icon stacked */}
