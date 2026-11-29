@@ -96,11 +96,18 @@ export function CategoryBreakdown({ data, selectedKey, onSelect }: ViewProps) {
                                 backgroundColor: selected ? `${colors.primaryYellow}40` : 'transparent',
                                 opacity: selectedKey && !selected ? 0.45 : 1,
                             }}>
-                            <Typography
-                                noWrap
-                                sx={{ width: '36%', flexShrink: 0, fontSize: 13, fontWeight: selected ? 700 : 500 }}>
-                                {d.label}
-                            </Typography>
+                            <Box sx={{ width: '36%', flexShrink: 0, minWidth: 0 }}>
+                                <Typography noWrap sx={{ fontSize: 13, fontWeight: selected ? 700 : 500 }}>
+                                    {d.label}
+                                </Typography>
+                                {d.sublabel && (
+                                    <Typography
+                                        noWrap
+                                        sx={{ fontSize: 11, lineHeight: 1.2, color: colors.primaryBrown, fontVariantNumeric: 'tabular-nums' }}>
+                                        {d.sublabel}
+                                    </Typography>
+                                )}
+                            </Box>
                             <Box
                                 sx={{
                                     flex: 1,

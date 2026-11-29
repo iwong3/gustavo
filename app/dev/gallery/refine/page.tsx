@@ -18,9 +18,9 @@ import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 import { expenses, trip } from '../fixtures'
 
 /** The panel counts options in USD. Fixtures carry costConvertedUsd, and the
- *  conversion-error row carries 0 — the real getUsdValue guards with
+ *  conversion-error row carries 0 — the real getSpendValue guards with
  *  Number.isFinite, so this stand-in does too. */
-const getUsdValue = (exp: (typeof expenses)[number]) =>
+const getSpendValue = (exp: (typeof expenses)[number]) =>
     Number.isFinite(exp.costConvertedUsd) ? (exp.costConvertedUsd ?? 0) : 0
 
 const participantIds = trip.participants.map((p) => String(p.id))
@@ -49,7 +49,7 @@ export default function RefineGallery() {
     const maps: FilterMaps = { paidBy, split, spendType, location }
 
     const filtered = filterExpenses(expenses, maps)
-    const total = filtered.reduce((t, e) => t + getUsdValue(e), 0)
+    const total = filtered.reduce((t, e) => t + getSpendValue(e), 0)
 
     return (
         <GalleryPage title="Refine">
@@ -68,7 +68,7 @@ export default function RefineGallery() {
                         <RefinePanel
                             expenses={expenses}
                             participants={trip.participants}
-                            getUsdValue={getUsdValue}
+                            getSpendValue={getSpendValue}
                         />
                     </Box>
                 </Specimen>
@@ -83,7 +83,7 @@ export default function RefineGallery() {
                         <RefinePanel
                             expenses={expenses}
                             participants={trip.participants}
-                            getUsdValue={getUsdValue}
+                            getSpendValue={getSpendValue}
                         />
                     </Box>
                 </Specimen>

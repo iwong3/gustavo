@@ -1,5 +1,11 @@
 # Plan: Local-Currency Spend Attribution + Exchange Fees
 
+> **Status: implemented (Nov 2026).** All five phases shipped together. The
+> math lives in `lib/spend.ts` (`computeSpendAttribution`, `CashPot`) and is
+> tested in `tests/spend-attribution.test.ts`. Migration 00048 must run on
+> prod **before** the code deploys. How the open questions were settled is at
+> the end of this doc.
+
 ## Overview
 
 Make trip spend summaries count local-currency (e.g. JPY) expenses toward
@@ -278,7 +284,27 @@ ALTER TABLE expenses ADD COLUMN exchange_fee_local NUMERIC(12,2);
 
 ---
 
-## Open questions
+## Open questions → resolved in the implementation
+
+- **Expense list day headers sum spend values.** A withdrawal day counts only
+  its leftover cash, so day headers add up to the trip total. The rows
+  themselves still show each expense's own amount.
+- **Leftover cash stays on the exchange's date** in the day view and in the
+  boarding pass's "today". It's simple and consistent; revisit if withdrawal
+  days look misleading.
+- **Leftover cash at trip end isn't modelled** (no reverse exchange or opening
+  balance).
+- **No "cash on hand" line on the expenses page or boarding pass yet.**
+  Leftover cash shows on the Spending page's category view ("Leftover cash ·
+  ¥13,500 left") for the selected person.
+- **Also changed, beyond the plan:**
+  - The refine panel's per-option totals use spend values.
+  - The receipt stat tiles use the spend value for "% of that day's spend",
+    capped at 100%.
+  - The receipt stat tiles are hidden on exchange rows, and the "priciest of N"
+    rank leaves exchanges out.
+
+### Original open questions
 
 - **Expense list day headers:** should they sum the spend value (matching the
   totals, so an exchange day shows only its leftover) or the row values

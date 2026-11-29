@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { Box, Typography } from '@mui/material'
 import { IconArrowLeft } from '@tabler/icons-react'
@@ -21,7 +22,24 @@ import { IconForm } from 'components/settings/icon-form'
 import { TripDataProvider } from 'providers/trip-data-provider'
 import { colors, hardShadow } from '@/lib/colors'
 import { GusMenuButton } from '../gallery-ui'
-import { categoriesWithMeta, expenses, GALLERY_TODAY, trip } from '../fixtures'
+import { queryKeys } from '@/lib/query-keys'
+import { categoriesWithMeta, expenses, GALLERY_TODAY, ivan, makeExpense, trip } from '../fixtures'
+
+/** An ATM withdrawal: ¥15,000 charged incl. a ¥220 refunded fee. Category id
+ *  is a string — runtime truth for BIGINT ids (matches categoriesWithMeta). */
+const atmExchange = makeExpense({
+    name: '7-Eleven ATM',
+    categoryId: '7' as unknown as number,
+    categoryName: 'Currency Exchange',
+    categorySlug: 'currency_exchange',
+    currency: 'JPY',
+    costOriginal: 100,
+    costConvertedUsd: null as unknown as number,
+    localCurrencyReceived: 15000,
+    exchangeFeeLocal: 220,
+    splitBetween: [ivan],
+    isEveryone: false,
+})
 import {
     exercises,
     muscleGroups,
@@ -46,6 +64,7 @@ const GROUPS = [
         forms: [
             { key: 'expense-add', label: 'Expense · add', kind: 'page' },
             { key: 'expense-edit', label: 'Expense · edit', kind: 'page' },
+            { key: 'expense-exchange', label: 'Exchange · edit (ATM fee)', kind: 'page' },
             { key: 'trip-create', label: 'Trip · create', kind: 'page' },
             { key: 'trip-edit', label: 'Trip · edit', kind: 'page' },
             { key: 'delete-expense', label: 'Delete expense', kind: 'dialog' },
@@ -93,6 +112,12 @@ const isPageForm = (key: FormKey | null) =>
 
 export default function FormsGallery() {
     const [selected, setSelected] = useState<FormKey | null>(null)
+    // The expense form fetches categories (auth-gated API); seed them so the
+    // exchange specimen can resolve its category offline
+    const qc = useQueryClient()
+    if (!qc.getQueryData(queryKeys.expenseCategories.list())) {
+        qc.setQueryData(queryKeys.expenseCategories.list(), categoriesWithMeta)
+    }
 
     const close = () => setSelected(null)
 
@@ -110,6 +135,18 @@ export default function FormsGallery() {
                                     ? expenses[0]
                                     : undefined
                             }
+                            onCancel={close}
+                            onSuccess={close}
+                        />
+                    </TripDataProvider>
+                )
+            case 'expense-exchange':
+                return (
+                    <TripDataProvider trip={trip} expenses={[...expenses, atmExchange]}>
+                        <ExpenseForm
+                            key={selected}
+                            mode="edit"
+                            expense={atmExchange}
                             onCancel={close}
                             onSuccess={close}
                         />

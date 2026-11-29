@@ -16,7 +16,14 @@ import { filterExpenses, type FilterMaps } from 'utils/expense-filters'
 
 import { applySettlements } from '@/lib/debt'
 import { expenseShares } from '@/lib/expense-shares'
-import { computeBlendedRates, computeDebtMap, getExpenseUsdValue, type BlendedRates } from '@/lib/spend'
+import {
+    computeBlendedRates,
+    computeDebtMap,
+    computeSpendAttribution,
+    getExpenseUsdValue,
+    type BlendedRates,
+    type CashPot,
+} from '@/lib/spend'
 import type { Expense, SettlementRecord, UserSummary } from '@/lib/types'
 
 type SpendDataValue = {
@@ -40,8 +47,16 @@ type SpendDataValue = {
     totalSpendByDate: Map<string, number>       // date → amount
     totalSpendByDateByPerson: Map<number, Map<string, number>> // userId → date → amount
     participants: UserSummary[]
-    /** Get the USD value of an expense using blended exchange rates (falls back to costConvertedUsd). */
+    /** An expense's own USD value (blended exchange rates, falling back to
+     *  costConvertedUsd) — for item-level display, sorting and debts. */
     getUsdValue: (exp: Expense) => number
+    /** An expense's USD value for SPEND SUMMARIES (totals, breakdowns,
+     *  shares): exchanged cash counts once — local-currency expenses draw the
+     *  payer's exchanges down, exchanges keep only the leftover (lib/spend.ts
+     *  computeSpendAttribution). Pass rows from `expenses`/`filteredExpenses`. */
+    getSpendValue: (exp: Expense) => number
+    /** Each payer × currency's exchanged cash: leftover and any overspend. */
+    cashPots: CashPot[]
 }
 
 const SpendDataContext = createContext<SpendDataValue | null>(null)
@@ -111,11 +126,10 @@ function applySearch(data: Expense[], searchInput: string): Expense[] {
 
 function computeSummaries(
     expenses: Expense[],
-    allExpenses: Expense[],
+    getSpendValue: (exp: Expense) => number,
     splitBetweenFilters: Map<string, boolean>,
     participantCount: number
 ) {
-    const blendedRates = computeBlendedRates(allExpenses)
     let filteredTotalSpend = 0
     let filteredPeopleTotalSpend = 0
     const totalSpendByPerson = new Map<number, number>()
@@ -128,7 +142,8 @@ function computeSummaries(
     const isSplitFilterActive = Array.from(splitBetweenFilters.values()).includes(true)
 
     for (const exp of expenses) {
-        const usdValue = getExpenseUsdValue(exp, blendedRates)
+        // Spend value, not the row's own value: exchanged cash counts once
+        const usdValue = getSpendValue(exp)
         filteredTotalSpend += usdValue
 
         // Per-person spend (what they paid)
@@ -148,7 +163,7 @@ function computeSummaries(
 
         // Per-person split cost (what they owe from this expense)
         const splitCount = exp.isEveryone ? participantCount : exp.splitBetween.length
-        const splitCost = usdValue / splitCount
+        const splitCost = splitCount > 0 ? usdValue / splitCount : 0
 
         // Net spend: treated people's shares go to their coverers
         for (const { id, share } of expenseShares(exp, usdValue, participantCount)) {
@@ -205,6 +220,12 @@ export function SpendDataProvider({ children }: { children: React.ReactNode }) {
         [blendedRates]
     )
 
+    // Spend summaries count exchanged cash once — computed from ALL expenses
+    // (never the filtered list), like the blended rates
+    const spendAttribution = useMemo(() => computeSpendAttribution(expenses), [expenses])
+    const getSpendValue = spendAttribution.valueOf as (exp: Expense) => number
+    const cashPots = spendAttribution.pots
+
     const filterMaps = useMemo<FilterMaps>(
         () => ({
             split: splitBetweenFilters,
@@ -224,10 +245,14 @@ export function SpendDataProvider({ children }: { children: React.ReactNode }) {
         return filtered
     }, [expenses, filterMaps, sortField, sortDir, searchInput, blendedRates])
 
-    const { totalSpend, debtMap, expenseDebtMap } = useMemo(() => {
+    const totalSpend = useMemo(
+        () => expenses.reduce((sum, e) => sum + getSpendValue(e), 0),
+        [expenses, getSpendValue]
+    )
+
+    const { debtMap, expenseDebtMap } = useMemo(() => {
         const computed = computeDebtMap(expenses, participants.length)
         return {
-            totalSpend: computed.totalSpend,
             expenseDebtMap: computed.debtMap,
             // Recorded payments offset debts everywhere debts are shown
             debtMap: applySettlements(computed.debtMap, settlementRecords),
@@ -235,8 +260,8 @@ export function SpendDataProvider({ children }: { children: React.ReactNode }) {
     }, [expenses, participants.length, settlementRecords])
 
     const summaries = useMemo(
-        () => computeSummaries(filteredExpenses, expenses, splitBetweenFilters, participants.length),
-        [filteredExpenses, expenses, splitBetweenFilters, participants.length]
+        () => computeSummaries(filteredExpenses, getSpendValue, splitBetweenFilters, participants.length),
+        [filteredExpenses, getSpendValue, splitBetweenFilters, participants.length]
     )
 
     const isSearching = searchInput !== ''
@@ -253,9 +278,11 @@ export function SpendDataProvider({ children }: { children: React.ReactNode }) {
             expenseDebtMap,
             participants,
             getUsdValue,
+            getSpendValue,
+            cashPots,
             ...summaries,
         }),
-        [expenses, settlementRecords, filteredExpenses, isSearching, searchInput, totalSpend, debtMap, expenseDebtMap, participants, getUsdValue, summaries]
+        [expenses, settlementRecords, filteredExpenses, isSearching, searchInput, totalSpend, debtMap, expenseDebtMap, participants, getUsdValue, getSpendValue, cashPots, summaries]
     )
 
     return (

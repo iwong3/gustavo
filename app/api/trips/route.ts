@@ -140,7 +140,7 @@ export async function GET(request: NextRequest) {
         ),
         pool.query(
             `SELECT e.id, e.trip_id, e.name, e.date, e.cost_original, e.currency,
-                    e.cost_converted_usd, e.local_currency_received, e.paid_by,
+                    e.cost_converted_usd, e.local_currency_received, e.exchange_fee_local, e.paid_by,
                     ec.slug AS category_slug, e.reported_at,
                     split_part(reporter.name, ' ', 1) AS reporter_first_name
              FROM expenses e
@@ -239,6 +239,7 @@ export async function GET(request: NextRequest) {
                 costConvertedUsd: Number.isFinite(costConvertedUsd) ? costConvertedUsd : 0,
                 categorySlug: e.category_slug,
                 localCurrencyReceived: e.local_currency_received != null ? parseFloat(e.local_currency_received) : null,
+                exchangeFeeLocal: e.exchange_fee_local != null ? parseFloat(e.exchange_fee_local) : null,
                 paidBy: { id: e.paid_by },
                 isEveryone: false,
                 splitBetween: split.map((s) => ({ id: s.userId })),

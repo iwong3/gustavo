@@ -33,8 +33,14 @@ const DAY_RULE = `1px solid ${colors.primaryBlack}`
 /** Just this person on the bill (share ≈ total)? */
 const isSolo = (r: MySpendRow) => r.usdTotal > 0 && r.share >= r.usdTotal - 0.005
 
+// An exchange row counts only the cash its payer hasn't logged spending
+// (lib/spend.ts computeSpendAttribution) — say so rather than "just you"
 const shareText = (r: MySpendRow, soloLabel: string) =>
-    isSolo(r) ? soloLabel : `share of ${formatUsd(r.usdTotal)}`
+    r.expense.categorySlug === 'currency_exchange'
+        ? 'leftover cash'
+        : isSolo(r)
+          ? soloLabel
+          : `share of ${formatUsd(r.usdTotal)}`
 
 /** Name (+ subline or share bar) left, the share right. Memoized: a filter
  *  or sort change re-renders the list, but rows that stay are untouched. */

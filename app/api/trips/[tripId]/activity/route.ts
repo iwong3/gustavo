@@ -27,6 +27,7 @@ const FIELD_LABELS: Record<string, string> = {
     role: 'Role',
     covered_by: 'Covered by',
     local_currency_received: 'Local currency received',
+    exchange_fee_local: 'ATM fee',
     from_user_id: 'Paid by',
     to_user_id: 'Paid to',
     amount_usd: 'Amount',

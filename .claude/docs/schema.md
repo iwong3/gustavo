@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00047**. When you add a migration, update this doc in the same change.
+> Current through migration **00048**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -91,7 +91,10 @@ expenses
   reported_by BIGINT FK -> users
   reported_at TIMESTAMPTZ
   google_place_id TEXT FK -> place_details (nullable)
-  local_currency_received NUMERIC(12,2) -- only for currency exchange expenses
+  local_currency_received NUMERIC(12,2) -- only for currency exchange expenses: local amount CHARGED (cash + any ATM fee)
+  exchange_fee_local NUMERIC(12,2)      -- only for currency exchange expenses (00048): the ATM fee inside local_currency_received,
+                                        -- in local currency; NULL = none. Cash received = charged − fee. Banks refund it, so its
+                                        -- USD value is excluded from spend (rate stays charged / USD paid ⇒ debts unaffected)
   created_at, updated_at, deleted_at
 
   -- USD VALUE of an expense (spend totals, debts, the trips map): never just read
@@ -103,6 +106,11 @@ expenses
   --   SUM(CASE WHEN currency='USD' THEN cost_original ELSE COALESCE(cost_converted_usd,0) END)
   -- (Summing cost_converted_usd alone silently reads $0 for all-USD data — the
   --  bug that made the trips map show "$0 spent".)
+  -- SPEND SUMMARIES (totals, category/day/place breakdowns, per-person shares) use
+  -- lib/spend.ts computeSpendAttribution instead: in a currency the trip has exchanges
+  -- in, local-currency expenses draw down the payer's exchanged cash, so the cash is
+  -- counted once (exchange leftover + categories), capped at what was exchanged, and
+  -- refunded fees are excluded. Debts and per-expense display keep getExpenseUsdValue.
 
 expense_participants
   id BIGINT PK
@@ -394,6 +402,7 @@ users 1──* settlements (from_user_id, to_user_id, created_by)
 - **Soft deletes** — `deleted_at TIMESTAMPTZ` on long-lived entities (users, trips, locations, expenses, expense_categories, exercises, supplements, presets, foods, food_groups, symptoms, weight_logs, workouts). All queries filter `WHERE deleted_at IS NULL`.
 - **Expense categories** — global (not trip-scoped), with `created_by` for ownership. System categories have a `slug` (e.g. `currency_exchange`) and `created_by = NULL`; they cannot be renamed or deleted. Soft-deleted categories still display on existing expenses and remain filterable.
 - **"Everyone" split detection** — compare expense_participants count to trip_participants count for that trip. No separate flag column.
+- **Local-currency spend + exchange fees** — a currency exchange row is a cash pot (USD paid → local charged; `exchange_fee_local` is the refunded ATM fee inside it, 00048). Spend summaries count the cash once: local expenses draw down their payer's pot into their own category, the leftover stays on the exchange rows, overspend is scaled to the cash exchanged (with a warning), and refunded fees are excluded. Applies only to currencies the trip has an exchange in, so older trips keep today's valuation. Math: `computeSpendAttribution()` in `lib/spend.ts`; debts keep `getExpenseUsdValue`. Design: `.claude/docs/plans/plan-local-currency-spend.md`.
 - **Covered participants (treats)** — `expense_participants.covered_by` set marks a treated participant: their share accrues no debt of their own. The treated shares split evenly across the expense's `covers = true` rows (the "Cover" column); with no covers rows the payer absorbs them (pre-00047 behavior). Math: `expenseShares()` in `lib/spend.ts`; covered/covers people must be in the split and are mutually exclusive.
 - **Users without email** — some participants don't have Google accounts. They have `email = NULL` and cannot log in, but can be referenced as payers/participants.
 - **Trip ownership** — `trips.created_by` determines the owner. The owner is also recorded as a participant with `role = 'owner'`.

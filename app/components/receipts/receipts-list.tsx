@@ -91,7 +91,7 @@ const ListRow = memo(function ListRow({
 })
 
 export const ReceiptsList = ({ expenses }: ReceiptsListProps) => {
-    const { filteredExpenses, getUsdValue, isSearching: liveIsSearching } = useSpendData()
+    const { filteredExpenses, getSpendValue, isSearching: liveIsSearching } = useSpendData()
     const { trip } = useTripData()
     const { onRefresh } = useRefresh()
     const queryClient = useQueryClient()
@@ -162,13 +162,16 @@ export const ReceiptsList = ({ expenses }: ReceiptsListProps) => {
         groupMap.forEach((exps, date) => {
             // Within a group, order by id DESC (most recently entered first)
             exps.sort((a, b) => b.id - a.id)
-            const dayTotal = exps.reduce((sum, e) => sum + getUsdValue(e), 0)
+            // Spend value: a withdrawal day counts the cash not yet logged as
+            // spending, so day headers add up to the trip total (an exchange's
+            // full USD would double-count the yen spent from it)
+            const dayTotal = exps.reduce((sum, e) => sum + getSpendValue(e), 0)
             groups.push({ date, expenses: exps, dayTotal })
         })
         groups.sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0))
 
         return groups
-    }, [displayData, getUsdValue])
+    }, [displayData, getSpendValue])
 
     // Trip day calculation
     // Append T00:00:00 to parse as local time (bare YYYY-MM-DD is parsed as UTC)

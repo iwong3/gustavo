@@ -26,7 +26,7 @@ import { queryKeys } from '@/lib/query-keys'
 
 export default function ExpensesPage() {
     const { trip } = useTripData()
-    const { expenses, getUsdValue } = useSpendData()
+    const { expenses, getSpendValue } = useSpendData()
     const router = useRouter()
     const queryClient = useQueryClient()
     const handlePullRefresh = useCallback(
@@ -150,7 +150,7 @@ export default function ExpensesPage() {
                         <RefinePanel
                             expenses={expenses}
                             participants={trip.participants}
-                            getUsdValue={getUsdValue}
+                            getSpendValue={getSpendValue}
                             closing={!refineOpen}
                         />
                     </Box>

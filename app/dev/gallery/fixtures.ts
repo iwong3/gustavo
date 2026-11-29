@@ -196,6 +196,7 @@ export function makeExpense(overrides: Partial<Expense> = {}): Expense {
         notes: '',
         receiptImageUrl: null,
         localCurrencyReceived: null,
+        exchangeFeeLocal: null,
         googlePlaceId: null,
         place: null,
         updatedAt: '2026-07-04T12:00:00Z',

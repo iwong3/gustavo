@@ -28,18 +28,52 @@ export async function GET() {
     const rateRes = await pool.query(
         `SELECT e.trip_id, e.paid_by, e.currency,
                 SUM(e.cost_original) AS usd_paid,
-                SUM(e.local_currency_received) AS local_received
+                SUM(e.local_currency_received) AS local_received,
+                SUM(LEAST(GREATEST(COALESCE(e.exchange_fee_local, 0), 0), e.local_currency_received)) AS fees
          FROM expenses e
          JOIN expense_categories ec ON ec.id = e.category_id AND ec.slug = 'currency_exchange'
          JOIN trip_participants tp
               ON tp.trip_id = e.trip_id AND tp.user_id = $1 AND tp.left_at IS NULL
          WHERE e.deleted_at IS NULL AND e.local_currency_received > 0
+           AND e.cost_original > 0 AND e.currency <> 'USD'
+         GROUP BY e.trip_id, e.paid_by, e.currency`,
+        [userId]
+    )
+    // Each payer's logged local-currency spend across the WHOLE trip (not just
+    // place-tagged rows) — what draws their exchanged cash down. With it the
+    // map caps a payer's yen at the cash they exchanged, the same as every
+    // other spend summary (lib/spend.ts computeSpendAttribution).
+    const spentRes = await pool.query(
+        `SELECT e.trip_id, e.paid_by, e.currency, SUM(e.cost_original) AS spent
+         FROM expenses e
+         LEFT JOIN expense_categories ec ON ec.id = e.category_id
+         JOIN trip_participants tp
+              ON tp.trip_id = e.trip_id AND tp.user_id = $1 AND tp.left_at IS NULL
+         WHERE e.deleted_at IS NULL AND e.currency <> 'USD'
+           AND ec.slug IS DISTINCT FROM 'currency_exchange'
          GROUP BY e.trip_id, e.paid_by, e.currency`,
         [userId]
     )
     // BIGINT ids arrive as strings but are typed number; key the rate maps by
     // the string on both sides so lookups match
     const payerKey = (id: unknown) => String(id) as unknown as number
+    const potKey = (tripId: unknown, payer: unknown, currency: string) =>
+        `${String(tripId)}|${String(payer)}|${currency}`
+    // Cash in hand per (trip, payer, currency): charged − refunded fees
+    const cashByPot = new Map<string, number>()
+    // Currencies each trip has exchanges in — the only ones the cap applies to
+    // (older trips keep their stored conversions, as on the trip pages)
+    const potCurrenciesByTrip = new Map<string, Set<string>>()
+    for (const r of rateRes.rows) {
+        cashByPot.set(potKey(r.trip_id, r.paid_by, r.currency), parseFloat(r.local_received) - (parseFloat(r.fees) || 0))
+        const set = potCurrenciesByTrip.get(String(r.trip_id)) ?? new Set<string>()
+        set.add(r.currency)
+        potCurrenciesByTrip.set(String(r.trip_id), set)
+    }
+    const spentByPot = new Map<string, number>()
+    for (const r of spentRes.rows) {
+        spentByPot.set(potKey(r.trip_id, r.paid_by, r.currency), parseFloat(r.spent) || 0)
+    }
     const exchangesByTrip = new Map<string, SpendExpense[]>()
     for (const r of rateRes.rows) {
         const list = exchangesByTrip.get(String(r.trip_id)) ?? []
@@ -127,13 +161,18 @@ export async function GET() {
     }
 
     // Value one (payer, currency, category) group into a map row, mirroring
-    // lib/spend.ts getExpenseUsdValue: payer's rate → trip's pooled rate →
-    // stored converted value. With none of those, the local amount still
-    // shows and the row is flagged unconverted instead of claiming $0.
+    // lib/spend.ts computeSpendAttribution. In a currency the trip has
+    // exchanges in: the payer's own rate, scaled down if they logged more
+    // than they exchanged (a payer with no exchange of their own has no cash
+    // to draw on — flagged unconverted rather than valued). Otherwise
+    // getExpenseUsdValue's chain: payer's rate → trip's pooled rate → stored
+    // converted value; with none of those, the local amount still shows and
+    // the row is flagged unconverted instead of claiming $0.
     const addSpend = (row: TripMapPlace, r: SpendRow) => {
         const cost = parseFloat(r.cost)
         if (!Number.isFinite(cost)) return
-        // A currency exchange moves money rather than spending it
+        // A currency exchange moves money rather than spending it — its
+        // leftover cash has no place on a map
         if (r.category_slug === 'currency_exchange') return
         if (r.currency === 'USD') {
             row.spendUsd += cost
@@ -141,6 +180,19 @@ export async function GET() {
         }
         row.spendLocal[r.currency] = (row.spendLocal[r.currency] ?? 0) + cost
         const rates = ratesByTrip.get(String(r.trip_id))
+        if (potCurrenciesByTrip.get(String(r.trip_id))?.has(r.currency)) {
+            const ownRate = rates?.byPayer.get(payerKey(r.paid_by))?.get(r.currency)
+            if (!ownRate || ownRate <= 0) {
+                row.unconverted = true
+                return
+            }
+            const key = potKey(r.trip_id, r.paid_by, r.currency)
+            const cash = cashByPot.get(key) ?? 0
+            const spent = spentByPot.get(key) ?? 0
+            const scale = spent > 0 ? Math.min(spent, cash) / spent : 1
+            row.spendUsd += (cost / ownRate) * scale
+            return
+        }
         const rate =
             rates?.byPayer.get(payerKey(r.paid_by))?.get(r.currency) ??
             rates?.pooled.get(r.currency)

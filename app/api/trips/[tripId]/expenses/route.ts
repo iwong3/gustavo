@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { loadTripExpenses } from '@/lib/expense-rows'
 import { withAuditUser } from '@/lib/db-audit'
+import { isValidExchangeFee } from '@/lib/spend'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
 import { getUserTripRole, getTripAccess, canAddExpense, canViewTrip } from '@/lib/permissions'
 import { upsertPlaceDetails, type PlaceUpsertBody } from '@/lib/place-details'
@@ -49,6 +50,8 @@ type CreateExpenseBody = PlaceUpsertBody &
         location?: string // location name
         notes?: string
         local_currency_received?: number
+        /** Currency exchanges only: the refunded ATM fee inside local_currency_received. */
+        exchange_fee_local?: number | null
     }
 
 export async function POST(
@@ -79,6 +82,11 @@ export async function POST(
     if (!body.name || !body.date || !body.cost || !body.currency || !hasPayer || !hasSplit) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
+    if (!isValidExchangeFee(body.exchange_fee_local, body.local_currency_received)) {
+        return NextResponse.json({ error: 'ATM fee must be at least 0 and less than the amount charged' }, { status: 400 })
+    }
+    // A fee only means something on an exchange (which has a local amount)
+    const exchangeFee = body.local_currency_received ? (body.exchange_fee_local ?? null) : null
 
     try {
         const expenseId = await withAuditUser(reporterId, async (client) => {
@@ -106,10 +114,10 @@ export async function POST(
 
             // Insert expense (only google_place_id FK, details are in place_details)
             const expenseRes = await client.query(
-                `INSERT INTO expenses (trip_id, name, date, cost_original, currency, category_id, location_id, paid_by, notes, reported_by, reported_at, local_currency_received, google_place_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11, $12)
+                `INSERT INTO expenses (trip_id, name, date, cost_original, currency, category_id, location_id, paid_by, notes, reported_by, reported_at, local_currency_received, exchange_fee_local, google_place_id)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11, $12, $13)
                  RETURNING id`,
-                [id, body.name, body.date, body.cost, body.currency, body.category_id || null, locationId, payerId, body.notes || '', reporterId, body.local_currency_received || null, body.google_place_id || null]
+                [id, body.name, body.date, body.cost, body.currency, body.category_id || null, locationId, payerId, body.notes || '', reporterId, body.local_currency_received || null, exchangeFee, body.google_place_id || null]
             )
             const expId = expenseRes.rows[0].id
 

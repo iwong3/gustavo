@@ -147,6 +147,8 @@ export type AddExpenseData = {
     location?: string | null // location name; null clears it on update
     notes?: string
     local_currency_received?: number | null
+    /** Currency exchanges only: the (refunded) ATM fee inside local_currency_received. */
+    exchange_fee_local?: number | null
     google_place_id?: string | null // null clears the place on update
     google_place_name?: string
     google_place_address?: string

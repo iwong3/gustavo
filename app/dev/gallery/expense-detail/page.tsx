@@ -75,6 +75,13 @@ const exchange = makeExpense({
     isEveryone: false,
 })
 
+/** ATM withdrawal: ¥28,800 charged = ¥28,580 cash + ¥220 fee (refunded) */
+const exchangeWithFee = makeExpense({
+    ...exchange,
+    name: '7-Eleven ATM',
+    exchangeFeeLocal: 220,
+})
+
 /** Mirrors the form's ordering: usage desc, "Other" last. Includes a
  *  deliberately long custom name — categories are user-editable. */
 const pickerCategories = [
@@ -185,6 +192,18 @@ export default function ExpenseDetailGallery() {
                         expenseIndex={1}
                         totalExpenses={32}
                         dayNumber={1}
+                        totalDays={12}
+                    />
+                </Specimen>
+                <Specimen label="currency exchange with a refunded ATM fee — charged + rate, then cash · fee">
+                    <DrawerReceipt
+                        expense={exchangeWithFee}
+                        costUsd={200}
+                        currentUserId={currentUserId}
+                        tripParticipantCount={participants.length}
+                        expenseIndex={2}
+                        totalExpenses={32}
+                        dayNumber={3}
                         totalDays={12}
                     />
                 </Specimen>

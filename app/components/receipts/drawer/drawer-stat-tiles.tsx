@@ -18,6 +18,10 @@ interface DrawerStatTilesProps {
      *  trip, not whatever the list happens to be filtered to. */
     allExpenses: Expense[]
     getUsdValue: (exp: Expense) => number
+    /** Spend value (useSpendData().getSpendValue) for the day total, so cash
+     *  a withdrawal put in isn't counted again as the yen spent from it.
+     *  Defaults to getUsdValue. */
+    getSpendValue?: (exp: Expense) => number
 }
 
 const Tile = ({ value, label }: { value: string; label: string }) => (
@@ -52,28 +56,37 @@ export const DrawerStatTiles = ({
     costUsd,
     allExpenses,
     getUsdValue,
+    getSpendValue = getUsdValue,
 }: DrawerStatTilesProps) => {
     const tiles = useMemo(() => {
         // A $0 or unconvertible expense has no meaningful rank or share
         if (!Number.isFinite(costUsd) || costUsd <= 0) return []
+        // A currency exchange moves money rather than buying something: it
+        // isn't "pricey", and its USD is mostly the day's yen spend already
+        if (expense.categorySlug === 'currency_exchange') return []
 
         const result: { value: string; label: string }[] = []
 
-        // 1. Price rank across the trip. Ties share a rank (two $50s are both #1).
-        const pricier = allExpenses.filter((e) => getUsdValue(e) > costUsd).length
-        if (allExpenses.length > 1) {
+        // 1. Price rank across the trip's purchases (exchanges aren't
+        //    purchases). Ties share a rank (two $50s are both #1).
+        const purchases = allExpenses.filter((e) => e.categorySlug !== 'currency_exchange')
+        const pricier = purchases.filter((e) => getUsdValue(e) > costUsd).length
+        if (purchases.length > 1) {
             result.push({
                 value: `#${pricier + 1}`,
-                label: `priciest of ${allExpenses.length}`,
+                label: `priciest of ${purchases.length}`,
             })
         }
 
-        // 2. Share of its own day's group spend
+        // 2. Share of its own day's group spend (spend values: the day's
+        //    total as the trip pages count it)
         const dayTotal = allExpenses
             .filter((e) => e.date === expense.date)
-            .reduce((sum, e) => sum + getUsdValue(e), 0)
+            .reduce((sum, e) => sum + getSpendValue(e), 0)
         if (dayTotal > 0) {
-            const pct = Math.round((costUsd / dayTotal) * 100)
+            // ≤ 100: an overspent payer's yen counts for less in the day total
+            // than at its own rate (spend is capped at the cash exchanged)
+            const pct = Math.min(100, Math.round((costUsd / dayTotal) * 100))
             result.push({ value: `${pct}%`, label: "of that day's spend" })
         }
 
@@ -99,7 +112,7 @@ export const DrawerStatTiles = ({
         }
 
         return result
-    }, [expense, costUsd, allExpenses, getUsdValue])
+    }, [expense, costUsd, allExpenses, getUsdValue, getSpendValue])
 
     if (tiles.length === 0) return null
 
