@@ -169,7 +169,9 @@ function ExercisePage() {
         <HealthPageLayout
             loading={loading}
             skeleton={<WorkoutsListSkeleton />}
-            onRefresh={invalidateAll}>
+            onRefresh={invalidateAll}
+            // The weeks' gap — the FAB clears the last week by the same
+            bottomGap={1.75}>
             <HealthPageHeader
                 icon={
                     <IconBarbell

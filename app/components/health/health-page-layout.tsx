@@ -13,17 +13,22 @@ import { PullToRefresh } from 'components/pull-to-refresh'
  * If `onRefresh` is provided, the page supports pull-to-refresh.
  * Pass `skeleton` (the page-shaped placeholder the route's loading.tsx also
  * shows) so loading never swaps placeholders; without it, a spinner.
+ * Pass `bottomGap` (spacing units) as the page's row gap on FAB pages: at max
+ * scroll it's the space between the last row and the shell's FAB, so it should
+ * match the space between rows.
  */
 export function HealthPageLayout({
     loading,
     skeleton,
     children,
     onRefresh,
+    bottomGap = 2,
 }: {
     loading: boolean
     skeleton?: ReactNode
     children: ReactNode
     onRefresh?: () => Promise<unknown> | unknown
+    bottomGap?: number
 }) {
     if (loading && skeleton) return <>{skeleton}</>
     if (loading) {
@@ -46,7 +51,7 @@ export function HealthPageLayout({
                 maxWidth: 600,
                 paddingX: 2,
                 paddingTop: 1,
-                paddingBottom: 2,
+                paddingBottom: bottomGap,
                 gap: 2,
             }}>
             {children}

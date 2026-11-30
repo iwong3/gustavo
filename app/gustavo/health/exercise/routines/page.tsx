@@ -63,7 +63,7 @@ export default function RoutinesPage() {
         `/gustavo/health/exercise/routines/${id}/edit`
 
     return (
-        <HealthPageLayout loading={pending.presets} skeleton={<RoutinesSkeleton />}>
+        <HealthPageLayout loading={pending.presets} skeleton={<RoutinesSkeleton />} bottomGap={1}>
             <HealthPageHeader
                 icon={
                     <IconBolt

@@ -330,7 +330,7 @@ export default function SymptomsPage() {
     const dayGroups = groupLogsByDate(allLogs)
 
     return (
-        <HealthPageLayout loading={loading} onRefresh={fetchData}>
+        <HealthPageLayout loading={loading} onRefresh={fetchData} bottomGap={1.5}>
             <HealthPageHeader
                 icon={<IconFirstAidKit size={20} stroke={2} color={colors.primaryBlack} fill={colors.primaryWhite} />}
                 title="Symptoms"

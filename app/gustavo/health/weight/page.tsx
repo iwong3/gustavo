@@ -360,7 +360,7 @@ export default function WeightPage() {
     ]
 
     return (
-        <HealthPageLayout loading={loading} onRefresh={fetchLogs}>
+        <HealthPageLayout loading={loading} onRefresh={fetchLogs} bottomGap={1.5}>
             <HealthPageHeader
                 icon={<IconScale size={20} stroke={2} color={colors.primaryBlack} />}
                 title="Weight"
