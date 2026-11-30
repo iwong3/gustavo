@@ -221,13 +221,23 @@ export default function ExpenseForm({
     const [paidBy, setPaidBy] = useState(
         expense ? String(expense.paidBy.id) : currentUserKey
     )
+    // New expenses default to just the payer — most entries are personal, so
+    // the user taps in whoever shared it instead of tapping everyone else out
+    const soloSplit = (payer: string) =>
+        payer && people.length > 1 ? [payer] : ['Everyone']
     const [splitBetween, setSplitBetween] = useState<string[]>(
         expense
             ? expense.isEveryone
                 ? ['Everyone']
                 : expense.splitBetween.map((u) => String(u.id))
-            : ['Everyone']
+            : soloSplit(currentUserKey)
     )
+    // Until the user edits the split on a new expense, it tracks the payer
+    const [splitTouched, setSplitTouched] = useState(false)
+    const changePaidBy = (next: string) => {
+        if (!isEdit && !splitTouched) setSplitBetween(soloSplit(next))
+        setPaidBy(next)
+    }
     const [location, setLocation] = useState(expense?.locationName ?? '')
     const [notes, setNotes] = useState(expense?.notes ?? '')
     const [localCurrencyReceived, setLocalCurrencyReceived] = useState(
@@ -479,6 +489,7 @@ export default function ExpenseForm({
     }, [paidBy])
 
     const toggleRow = (person: string) => {
+        setSplitTouched(true)
         const current = isEveryone ? people : splitBetween
         let next: string[]
         if (current.includes(person)) {
@@ -496,6 +507,7 @@ export default function ExpenseForm({
 
     // Header toggle: on = everyone, off = collapse to just the payer
     const toggleEveryone = () => {
+        setSplitTouched(true)
         if (isEveryone) {
             setSplitBetween([paidBy || people[0]])
             setCoveredParticipants([])
@@ -510,6 +522,7 @@ export default function ExpenseForm({
     const includeInSplit = (person: string) => {
         const current = isEveryone ? people : splitBetween
         if (current.includes(person)) return
+        setSplitTouched(true)
         const next = [...current, person]
         setSplitBetween(next.length === people.length ? ['Everyone'] : next)
     }
@@ -1170,7 +1183,7 @@ export default function ExpenseForm({
                         <FormControl size="small">
                             <Select
                                 value={paidBy}
-                                onChange={(e) => setPaidBy(e.target.value)}
+                                onChange={(e) => changePaidBy(e.target.value)}
                                 MenuProps={{
                                     ...selectMenuProps,
                                     anchorOrigin: {
