@@ -80,10 +80,11 @@ function ContentFab() {
 const HEADER_HEIGHT = 56
 
 // The FAB covers the bottom-right of the content area: a 48px button 16px
-// above the scroller's bottom edge. While one is up, the scroller gets this
-// much bottom padding (footprint + a 16px gap) so the last row can scroll
-// clear of it — every FAB page gets it, no per-page padding needed.
-const FAB_CLEARANCE = '80px'
+// above the scroller's bottom edge. While one is up, the scroller gets
+// exactly that footprint as bottom padding, so at max scroll the last row
+// sits just above the FAB. The gap between them is the page's own trailing
+// space — pages end on their row gap, so the FAB reads as one more row.
+const FAB_CLEARANCE = '64px'
 
 function MainScroll({ children }: { children: React.ReactNode }) {
     const fabShown = useFabClick() !== null
