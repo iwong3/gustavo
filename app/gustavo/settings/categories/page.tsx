@@ -66,9 +66,7 @@ export default function CategoriesPage() {
                 width: '100%',
                 maxWidth: 450,
                 paddingX: 2,
-                paddingTop: 2,
-                // Clear the FAB over the last row of tiles
-                paddingBottom: 12,
+                paddingY: 2,
                 gap: 1.25,
             }}>
             <HeaderTitle
