@@ -244,13 +244,16 @@ export const ReceiptsList = ({ expenses }: ReceiptsListProps) => {
 
     return (
         <>
-            <Box id="receipts-list" sx={{ scrollMarginTop: '54px', pb: 2 }} onPointerDown={onPointerDown}>
+            {/* No bottom padding: every view ends on its row gap (the cards' mb),
+                so the space above the shell's FAB at max scroll matches the
+                space between rows */}
+            <Box id="receipts-list" sx={{ scrollMarginTop: '54px' }} onPointerDown={onPointerDown}>
                 {showSortedView ? (
                     /* Sorted, not grouped — but otherwise the date-grouped card,
                        unchanged: one card, rows touching, each row carrying its
                        own date. Only the DateGroupHeader is missing, because
                        there's no date to head. */
-                    <Box sx={{ mx: 2 }}>
+                    <Box sx={{ mx: 2, mb: 1.5 }}>
                         {/* No caption naming the order: a non-date sort is always
                             an active refinement, so ActiveFilterLine is showing
                             it in the sticky toolbar right above — and unlike a
