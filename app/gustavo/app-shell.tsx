@@ -79,6 +79,49 @@ function ContentFab() {
 
 const HEADER_HEIGHT = 56
 
+// The FAB covers the bottom-right of the content area: a 48px button 16px
+// above the scroller's bottom edge. While one is up, the scroller gets this
+// much bottom padding (footprint + a 16px gap) so the last row can scroll
+// clear of it — every FAB page gets it, no per-page padding needed.
+const FAB_CLEARANCE = '80px'
+
+function MainScroll({ children }: { children: React.ReactNode }) {
+    const fabShown = useFabClick() !== null
+    return (
+        <Box
+            id="main-scroll"
+            sx={{
+                position: 'fixed',
+                top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
+                bottom: `calc(64px + env(safe-area-inset-bottom, 0px))`,
+                left: 0,
+                right: 0,
+                overflowY: 'auto',
+                // Never a horizontal scroller: with only
+                // overflowY set, overflowX computes to 'auto',
+                // so any child a pixel too wide lets iOS drag
+                // the whole page sideways. Wide content gets
+                // its own overflowX container instead.
+                overflowX: 'hidden',
+                // Opaque, matching the body: iOS 26+ samples
+                // fixed elements to tint its bars, and a big
+                // transparent fixed scroller invites a wrong
+                // (gray) sample. Same color → no visual change.
+                backgroundColor: colors.secondaryYellow,
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'flex-start',
+                // Caps page width on wide screens (Duo inner
+                // display, tablets) — see lib/layout.ts
+                paddingX: columnPaddingX(),
+                // Room to scroll the last row out from under the FAB
+                paddingBottom: fabShown ? FAB_CLEARANCE : 0,
+            }}>
+            {children}
+        </Box>
+    )
+}
+
 // Run the fly-in before paint on the client (avoids a one-frame flash of the
 // resting icon), but fall back to useEffect during SSR to dodge the layout-
 // effect warning.
@@ -579,35 +622,7 @@ export default function AppShell({
                         </Box>
 
                         {/* Main content — fills space between header and bottom nav, scrolls within */}
-                        <Box
-                            id="main-scroll"
-                            sx={{
-                                position: 'fixed',
-                                top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
-                                bottom: `calc(64px + env(safe-area-inset-bottom, 0px))`,
-                                left: 0,
-                                right: 0,
-                                overflowY: 'auto',
-                                // Never a horizontal scroller: with only
-                                // overflowY set, overflowX computes to 'auto',
-                                // so any child a pixel too wide lets iOS drag
-                                // the whole page sideways. Wide content gets
-                                // its own overflowX container instead.
-                                overflowX: 'hidden',
-                                // Opaque, matching the body: iOS 26+ samples
-                                // fixed elements to tint its bars, and a big
-                                // transparent fixed scroller invites a wrong
-                                // (gray) sample. Same color → no visual change.
-                                backgroundColor: colors.secondaryYellow,
-                                display: 'flex',
-                                justifyContent: 'center',
-                                alignItems: 'flex-start',
-                                // Caps page width on wide screens (Duo inner
-                                // display, tablets) — see lib/layout.ts
-                                paddingX: columnPaddingX(),
-                            }}>
-                            {children}
-                        </Box>
+                        <MainScroll>{children}</MainScroll>
 
                         {/* Safe-area fill — extends nav background into iOS home indicator area */}
                         <Box

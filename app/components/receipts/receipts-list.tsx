@@ -244,10 +244,7 @@ export const ReceiptsList = ({ expenses }: ReceiptsListProps) => {
 
     return (
         <>
-            {/* pb clears the shell's add FAB (48px + 16px inset = 64px above
-                the scroller's bottom), so the last row can scroll out from
-                under it with a 16px gap */}
-            <Box id="receipts-list" sx={{ scrollMarginTop: '54px', pb: 10 }} onPointerDown={onPointerDown}>
+            <Box id="receipts-list" sx={{ scrollMarginTop: '54px', pb: 2 }} onPointerDown={onPointerDown}>
                 {showSortedView ? (
                     /* Sorted, not grouped — but otherwise the date-grouped card,
                        unchanged: one card, rows touching, each row carrying its
