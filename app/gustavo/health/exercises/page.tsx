@@ -56,7 +56,7 @@ export default function ExercisesPage() {
     useRegisterFab(openAdd)
 
     return (
-        <HealthPageLayout loading={loading} onRefresh={invalidateExercises}>
+        <HealthPageLayout loading={loading} onRefresh={invalidateExercises} bottomGap={1.5}>
             <HealthPageHeader
                 icon={<IconStretching size={20} stroke={2} color={colors.primaryBlack} fill={colors.primaryWhite} />}
                 title="Exercises"

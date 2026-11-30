@@ -548,7 +548,7 @@ export default function DietPage() {
     )
 
     return (
-        <HealthPageLayout loading={loading} onRefresh={fetchData}>
+        <HealthPageLayout loading={loading} onRefresh={fetchData} bottomGap={1}>
             <HealthPageHeader
                 icon={<IconSalad size={20} stroke={2} color={colors.primaryBlack} fill={colors.primaryWhite} />}
                 title="Diet"

@@ -59,7 +59,7 @@ export default function SupplementGroupsPage() {
     const editUrl = (id: number) => `${LIST_URL}/${id}/edit`
 
     return (
-        <HealthPageLayout loading={loading}>
+        <HealthPageLayout loading={loading} bottomGap={1}>
             <HealthPageHeader
                 icon={
                     <IconBolt

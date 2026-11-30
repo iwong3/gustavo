@@ -108,7 +108,9 @@ export default function TripsPage() {
                 flexDirection: 'column',
                 alignItems: 'center',
                 paddingX: 4,
-                paddingY: 2,
+                // No bottom padding: the last section's mb (= the card gap)
+                // is the space above the FAB at max scroll
+                paddingTop: 2,
                 width: '100%',
             }}>
             {noTrips && (
