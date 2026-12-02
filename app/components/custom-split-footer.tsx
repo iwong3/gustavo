@@ -1,19 +1,16 @@
 'use client'
 
-import { Box, ButtonBase, Typography } from '@mui/material'
-import { IconAlertTriangle, IconArrowBackUp, IconCheck } from '@tabler/icons-react'
-import type { ReactNode } from 'react'
+import { Box, ButtonBase, Menu, MenuItem, Typography } from '@mui/material'
+import { IconArrowBackUp, IconCheck, IconChevronDown } from '@tabler/icons-react'
+import { useState, type ReactNode } from 'react'
 
-import { colors, pressShadowSx, toneColors } from '@/lib/colors'
+import { colors, pressIconSx, pressTextSx, toneColors } from '@/lib/colors'
 import type { CustomLeftover } from '@/lib/expense-shares'
-import { SlidingToggle } from 'components/sliding-toggle'
-
-/** One person's typed amount in the summary bar. */
-export type OwnSegment = { id: string; amount: number; color: string }
+import { selectMenuProps } from '@/lib/form-styles'
 
 type Props = {
-    /** Typed amounts, in row order (zeros left out). */
-    segments: OwnSegment[]
+    /** Sum of the typed amounts. */
+    typedTotal: number
     /** The expense's cost; NaN/0 while it's still blank. */
     cost: number
     /** Everyone in the split. */
@@ -29,20 +26,29 @@ type Props = {
 
 const cents = (n: number) => Math.round(n * 100)
 
-const LEFTOVER_OPTIONS = [
-    { value: 'rest', label: 'The rest' },
-    { value: 'everyone', label: 'Everyone' },
-]
+/** "Ivan", "Ivan & Jenny", "3 people" — who's left blank, briefly. */
+export function blankLabel(names: string[]): string {
+    if (names.length === 0) return 'nobody'
+    if (names.length === 1) return names[0]
+    if (names.length === 2) return `${names[0]} & ${names[1]}`
+    return `${names.length} people`
+}
 
 /**
  * The bottom of the expense form's split card once someone has a typed
- * amount (custom split, 00050/00051). Who takes the leftover — the people
- * left blank, or everyone on top of their amounts — then a bar of the typed
- * amounts + the leftover, what's left (or that it adds up / is off), and
- * "Even split" to clear the amounts. Mirrors lib/expense-shares splitParts.
+ * amount (custom split, 00050/00051) — always ONE quiet row:
+ *
+ *   $467.63 left · split between Ivan ⌄      ↺
+ *
+ * The underlined name picks who takes the leftover (a two-item menu: the
+ * people left blank, or everyone on top of their amounts); ↺ clears the
+ * amounts. Adds up / over the cost / no cost yet reuse the same row. With
+ * the leftover going to the blank people and nobody blank, it reads
+ * "split between nobody" in red — and the menu's "everyone" fixes it.
+ * Mirrors lib/expense-shares splitParts.
  */
 export function CustomSplitFooter({
-    segments,
+    typedTotal,
     cost,
     splitCount,
     leftoverTo,
@@ -51,145 +57,130 @@ export function CustomSplitFooter({
     format,
     onReset,
 }: Props) {
-    const typedTotal = segments.reduce((sum, s) => sum + s.amount, 0)
+    const [anchor, setAnchor] = useState<HTMLElement | null>(null)
     const hasCost = Number.isFinite(cost) && cost > 0
     const over = hasCost && cents(typedTotal) > cents(cost)
     const exact = hasCost && cents(typedTotal) === cents(cost)
     const leftover = hasCost ? Math.max(0, cost - typedTotal) : 0
-    // 'rest' with nobody left blank: the amounts must add up on their own
-    const nobodyBlank = leftoverTo === 'rest' && blankNames.length === 0
-    const short = hasCost && nobodyBlank && !exact && !over
-    const takers = leftoverTo === 'rest' ? blankNames.length : splitCount
-    const barTotal = Math.max(hasCost ? cost : 0, typedTotal)
+    const nobody = leftoverTo === 'rest' && blankNames.length === 0
+    const bad = over || (hasCost && !exact && nobody)
+    const everyoneLabel = splitCount === 2 ? 'both' : `all ${splitCount}`
+    const who = leftoverTo === 'everyone' ? everyoneLabel : blankLabel(blankNames)
 
-    let headline: ReactNode
+    let sentence: ReactNode
     if (!hasCost) {
-        headline = `Set amounts ${format(typedTotal)}`
-    } else if (over || short) {
-        headline = (
-            <Box component="span" sx={{ color: toneColors.negative, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-                <IconAlertTriangle size={15} stroke={2} />
-                {over
-                    ? `${format(typedTotal - cost)} over the cost`
-                    : `${format(cost - typedTotal)} short of the cost`}
-            </Box>
+        sentence = 'Enter the cost to see what’s left'
+    } else if (over) {
+        sentence = (
+            <>
+                <b>{format(typedTotal - cost)}</b> over the cost · lower an amount
+            </>
         )
     } else if (exact) {
-        headline = (
-            <Box component="span" sx={{ color: toneColors.positive, display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-                <IconCheck size={15} stroke={3} />
-                {`Adds up to ${format(cost)}`}
+        sentence = (
+            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                <IconCheck size={14} stroke={3} />
+                <span>
+                    <b>Adds up</b> to {format(cost)}
+                </span>
             </Box>
         )
     } else {
-        headline = (
+        sentence = (
             <>
-                {`${leftoverTo === 'rest' ? 'Rest' : 'Shared'} ${format(leftover)}`}
-                <Box component="span" sx={{ fontWeight: 400 }}>
-                    {leftoverTo === 'rest' && takers === 1
-                        ? ` → ${blankNames[0]}`
-                        : takers > 1
-                          ? ` ÷ ${takers} = ${format(leftover / takers)} each`
-                          : ''}
+                <Box component="b" sx={{ color: bad ? 'inherit' : colors.primaryBlack }}>
+                    {format(leftover)}
                 </Box>
+                {' left · split between '}
+                <ButtonBase
+                    aria-haspopup="menu"
+                    aria-label={`Split between ${who}. Change`}
+                    onClick={(e) => setAnchor(e.currentTarget)}
+                    sx={{
+                        ...pressTextSx,
+                        fontFamily: 'inherit',
+                        fontSize: 'inherit',
+                        fontWeight: 700,
+                        verticalAlign: 'baseline',
+                        color: bad ? 'inherit' : colors.primaryBlack,
+                        textDecoration: 'underline dotted',
+                        textUnderlineOffset: '3px',
+                        gap: '2px',
+                    }}>
+                    {who}
+                    <IconChevronDown size={12} stroke={2.5} />
+                </ButtonBase>
             </>
         )
     }
-    const detail = !hasCost
-        ? 'Enter the cost to see what’s left'
-        : short
-          ? 'Leave someone blank to take the rest'
-          : exact
-            ? 'Nothing left over'
-            : `Set amounts ${format(typedTotal)} of ${format(cost)}`
+
+    const option = (value: CustomLeftover, title: string, hint: string) => (
+        <MenuItem
+            selected={leftoverTo === value}
+            onClick={() => {
+                onLeftoverToChange(value)
+                setAnchor(null)
+            }}
+            sx={{ display: 'block', paddingY: 1, whiteSpace: 'normal' }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 700, color: colors.primaryBlack }}>{title}</Typography>
+            <Typography sx={{ fontSize: 12, lineHeight: 1.35, whiteSpace: 'normal', color: colors.primaryBrown }}>
+                {hint}
+            </Typography>
+        </MenuItem>
+    )
 
     return (
         <Box
             sx={{
-                padding: '10px 10px 12px',
                 display: 'flex',
-                flexDirection: 'column',
+                alignItems: 'center',
                 gap: 1,
-                boxShadow: `inset 0 1px 0 ${colors.primaryBlack}`,
+                height: 40,
+                paddingLeft: '10px',
+                paddingRight: '4px',
+                boxShadow: `inset 0 1px 0 ${colors.primaryBlack}1f`,
             }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: colors.primaryBrown, flexShrink: 0 }}>
-                    Leftover goes to
-                </Typography>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <SlidingToggle
-                        value={leftoverTo}
-                        options={LEFTOVER_OPTIONS}
-                        onChange={(v) => onLeftoverToChange(v as CustomLeftover)}
-                        fontSize={12.5}
-                        paddingY={0.5}
-                    />
-                </Box>
-            </Box>
-            {barTotal > 0 && (
-                <Box
-                    aria-hidden
-                    sx={{
-                        display: 'flex',
-                        height: 10,
-                        border: `1px solid ${over || short ? toneColors.negative : colors.primaryBlack}`,
-                        borderRadius: '3px',
-                        overflow: 'hidden',
-                        backgroundColor: colors.primaryWhite,
-                    }}>
-                    {segments.map((s) => (
-                        <Box
-                            key={s.id}
-                            sx={{
-                                width: `${(s.amount / barTotal) * 100}%`,
-                                backgroundColor: s.color,
-                                borderRight: `1px solid ${colors.primaryBlack}`,
-                                transition: 'width 0.2s',
-                            }}
-                        />
-                    ))}
-                    {leftover > 0 && !short && (
-                        <Box
-                            sx={{
-                                flex: 1,
-                                background: `repeating-linear-gradient(135deg, ${colors.primaryYellow} 0 3px, ${colors.primaryWhite} 3px 6px)`,
-                            }}
-                        />
-                    )}
-                </Box>
-            )}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography
-                        role={over || short ? 'alert' : undefined}
-                        sx={{ fontSize: 13, fontWeight: 700, color: colors.primaryBlack, lineHeight: 1.3 }}>
-                        {headline}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: colors.primaryBrown, lineHeight: 1.3 }}>
-                        {detail}
-                    </Typography>
-                </Box>
-                <ButtonBase
-                    onClick={onReset}
-                    sx={{
-                        ...pressShadowSx,
-                        flexShrink: 0,
-                        height: 34,
-                        gap: 0.5,
-                        paddingX: 1.25,
-                        border: `1px solid ${colors.primaryBlack}`,
-                        borderRadius: '4px',
-                        boxShadow: `2px 2px 0px ${colors.primaryBlack}`,
-                        backgroundColor: colors.primaryWhite,
-                        fontFamily: 'inherit',
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: colors.primaryBlack,
-                    }}>
-                    <IconArrowBackUp size={15} stroke={2} />
-                    Even split
-                </ButtonBase>
-            </Box>
+            <Typography
+                role={bad ? 'alert' : undefined}
+                sx={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontSize: 12.5,
+                    lineHeight: 1.2,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    color: bad ? toneColors.negative : exact ? toneColors.positive : colors.primaryBrown,
+                }}>
+                {sentence}
+            </Typography>
+            <ButtonBase
+                aria-label="Clear the amounts (even split)"
+                onClick={onReset}
+                sx={{
+                    ...pressIconSx,
+                    flexShrink: 0,
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    color: colors.primaryBrown,
+                }}>
+                <IconArrowBackUp size={17} stroke={2} />
+            </ButtonBase>
+            <Menu
+                {...selectMenuProps}
+                // Narrow enough to stay on a phone screen; the hints wrap
+                PaperProps={{ sx: { ...selectMenuProps.PaperProps.sx, maxWidth: 260 } }}
+                anchorEl={anchor}
+                open={anchor !== null}
+                onClose={() => setAnchor(null)}>
+                {option(
+                    'rest',
+                    blankNames.length > 0 ? blankLabel(blankNames) : 'Whoever’s left blank',
+                    'Whoever has no amount set'
+                )}
+                {option('everyone', 'Everyone', 'On top of the amounts — shared stuff, tax, tip')}
+            </Menu>
         </Box>
     )
 }

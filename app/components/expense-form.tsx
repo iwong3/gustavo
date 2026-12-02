@@ -19,7 +19,7 @@ import dayjs from 'dayjs'
 import { fetchExpenseCategories } from 'utils/api'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 
-import { colors, pressIconSx, pressTextSx } from '@/lib/colors'
+import { colors, pressIconSx, pressTextSx, toneColors } from '@/lib/colors'
 import { expenseShares, leftoverModeOf, type CustomLeftover } from '@/lib/expense-shares'
 import { findPossibleDuplicates } from '@/lib/expense-duplicates'
 import { derivePlaceCity } from '@/lib/place-display'
@@ -1043,24 +1043,19 @@ export default function ExpenseForm({
                         width: 80,
                         height: 28,
                         paddingX: '6px',
-                        // Typed: a filled box (custom). Untouched: reads as the
-                        // amount, with a dashed underline saying it's tappable
-                        backgroundColor: typed ? colors.primaryWhite : 'transparent',
-                        border: `1px solid ${
-                            typed
-                                ? fieldErrors.ownAmounts
-                                    ? colors.primaryRed
-                                    : colors.primaryBlack
-                                : 'transparent'
-                        }`,
-                        borderBottom: typed ? undefined : `1px dashed ${colors.primaryBlack}66`,
-                        borderRadius: typed ? '4px' : 0,
-                        boxShadow: typed ? `1px 1px 0px ${colors.primaryBlack}` : 'none',
+                        // Typed: a soft yellow highlight with a solid underline
+                        // (set by hand). Untouched: reads as the amount, with a
+                        // faint dashed underline saying it's tappable. Focused:
+                        // the highlight with an ink underline (typing here)
+                        borderRadius: '3px 3px 0 0',
+                        backgroundColor: typed ? `${colors.primaryYellow}4d` : 'transparent',
+                        borderBottom: typed
+                            ? `2px solid ${fieldErrors.ownAmounts ? toneColors.negative : colors.primaryYellow}`
+                            : `1px dashed ${colors.primaryBlack}66`,
+                        transition: 'background-color 0.15s, border-color 0.15s',
                         '&.Mui-focused': {
-                            backgroundColor: colors.primaryWhite,
-                            border: `1px solid ${colors.primaryYellow}`,
-                            borderRadius: '4px',
-                            boxShadow: `2px 2px 0px ${colors.primaryYellow}`,
+                            backgroundColor: `${colors.primaryYellow}4d`,
+                            borderBottom: `2px solid ${colors.primaryBlack}`,
                         },
                         '& input': {
                             // 16px: smaller makes iOS zoom the page on focus
@@ -1930,12 +1925,7 @@ export default function ExpenseForm({
                     })}
                     {customActive && (
                         <CustomSplitFooter
-                            segments={trip.participants.flatMap((p) => {
-                                const own = ownAmounts.find((o) => o.id === String(p.id))
-                                return own
-                                    ? [{ id: own.id, amount: own.amount, color: p.iconColor ?? colors.primaryBlue }]
-                                    : []
-                            })}
+                            typedTotal={ownTotalCents / 100}
                             cost={costNum}
                             splitCount={includedCount}
                             leftoverTo={leftoverTo}
