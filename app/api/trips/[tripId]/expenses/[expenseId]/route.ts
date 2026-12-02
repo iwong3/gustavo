@@ -15,6 +15,7 @@ import {
     effectiveOwnAmounts,
     ExpensePeopleError,
     loadTripRoster,
+    parseCustomLeftover,
     resolveExpensePeople,
     validateOwnAmounts,
     type ExpensePeopleInput,
@@ -183,14 +184,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                 values.push(body.google_place_id)
             }
 
-            if (sets.length > 0) {
-                values.push(expenseIdNum)
-                await client.query(
-                    `UPDATE expenses SET ${sets.join(', ')} WHERE id = $${idx}`,
-                    values
-                )
-            }
-
             // The split as stored: participants, treats and own amounts are
             // one unit — whatever this update doesn't send is kept from here
             const storedRes = await client.query(
@@ -212,19 +205,45 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                     new Map(stored.filter((r) => r.own != null).map((r) => [r.id, r.own as number])),
                 participantIds
             )
-            // The expense after this update: the payer covers treats, and
-            // own amounts must still fit its cost and currency (a cost-only
-            // edit can push them over)
-            const expRes = await client.query(
-                'SELECT paid_by, cost_original, currency, local_currency_received FROM expenses WHERE id = $1',
-                [expenseIdNum]
-            )
-            const exp = expRes.rows[0]
+            // The expense as this update leaves it (body over stored): the
+            // payer covers treats, and the amounts must still fit its cost
+            // and currency — a cost-only edit can push them off
+            const before = (
+                await client.query(
+                    'SELECT paid_by, cost_original, currency, local_currency_received, custom_leftover FROM expenses WHERE id = $1',
+                    [expenseIdNum]
+                )
+            ).rows[0]
+            const expPayerId = people.payerId ?? String(before.paid_by)
+            // Who shares the leftover (00051): a body without it keeps what's
+            // stored; it only means anything while there are amounts
+            const sentLeftover = parseCustomLeftover(body.custom_leftover)
+            const storedLeftover = parseCustomLeftover(before.custom_leftover ?? null) ?? null
+            const customLeftover =
+                ownAmounts.size > 0 ? (sentLeftover !== undefined ? sentLeftover : storedLeftover) : null
             validateOwnAmounts(ownAmounts, {
-                cost: parseFloat(exp.cost_original),
-                currency: exp.currency,
-                isExchange: exp.local_currency_received != null,
+                cost: body.cost !== undefined ? Number(body.cost) : parseFloat(before.cost_original),
+                currency: body.currency ?? before.currency,
+                isExchange:
+                    body.local_currency_received !== undefined
+                        ? body.local_currency_received != null
+                        : before.local_currency_received != null,
+                leftover: customLeftover,
+                participantIds,
             })
+            // In the same UPDATE as the rest, so one save is one edit
+            if (customLeftover !== storedLeftover) {
+                sets.push(`custom_leftover = $${idx++}`)
+                values.push(customLeftover)
+            }
+
+            if (sets.length > 0) {
+                values.push(expenseIdNum)
+                await client.query(
+                    `UPDATE expenses SET ${sets.join(', ')} WHERE id = $${idx}`,
+                    values
+                )
+            }
 
             // Rewrite the split if any part of it was sent
             if (
@@ -232,7 +251,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                 people.coveredIds !== undefined ||
                 people.ownAmounts !== undefined
             ) {
-                const expPayerId = String(exp.paid_by)
                 // Unset only when neither split nor treats were sent (an
                 // own-amounts-only update): keep the stored treats then
                 const coveredIds = effectiveCovered(

@@ -87,13 +87,14 @@ describe('expenseShareForUser', () => {
         expect(expenseShareForUser(exp, alex.id, 100, 4)).toBeCloseTo(25)
     })
 
-    it('uses the trip participant count for everyone expenses (provider parity)', () => {
-        // isEveryone uses participantCount even if splitBetween drifted
+    it('divides by the split, not a drifted trip headcount (no cost left unowned)', () => {
+        // Flagged "everyone" with 3 in the split but 4 on the trip: dividing
+        // by 4 used to leave a quarter of the cost owed by nobody
         const exp = baseExpense({
             isEveryone: true,
             splitBetween: [ivan, jenny, alex],
         })
-        expect(expenseShareForUser(exp, ivan.id, 90, 4)).toBeCloseTo(22.5)
+        expect(expenseShareForUser(exp, ivan.id, 90, 4)).toBeCloseTo(30)
     })
 
     it('handles an empty split without dividing by zero', () => {
@@ -218,6 +219,13 @@ describe('computeTripStats', () => {
         // Jenny and Marco each owe Ivan 30
         expect(stats.yourNetUsd).toBeCloseTo(60)
         expect(stats.isSettled).toBe(false)
+    })
+
+    it('counts "you spent" gross of a tax refund (like Insights); the net only moves debts', () => {
+        // $90 split 3 ways with a $9 refund: Ivan spent $30, but is owed 2 × $27
+        const stats = computeTripStats(statsInput([leanExpense({ taxRefundUsd: 9 })]))
+        expect(stats.yourShareUsd).toBeCloseTo(30)
+        expect(stats.yourNetUsd).toBeCloseTo(54)
     })
 
     it("buckets the user's share of today's spend by date", () => {

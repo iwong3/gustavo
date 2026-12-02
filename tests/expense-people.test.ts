@@ -10,6 +10,7 @@ import {
     effectiveCovered,
     effectiveOwnAmounts,
     ExpensePeopleError,
+    parseCustomLeftover,
     resolveExpensePeople,
     validateOwnAmounts,
     type RosterEntry,
@@ -157,5 +158,40 @@ describe('custom split own amounts (00050)', () => {
             ExpensePeopleError
         )
         expect(() => validateOwnAmounts(new Map(), { cost: 100, currency: 'JPY', isExchange: false })).not.toThrow()
+    })
+})
+
+describe('custom split leftover rule (00051)', () => {
+    const usd = { cost: 100, currency: 'USD', isExchange: false }
+    const amounts = (...pairs: [string, number][]) => new Map(pairs)
+
+    it('parses custom_leftover: missing keeps, null clears, junk is refused', () => {
+        expect(parseCustomLeftover(undefined)).toBeUndefined()
+        expect(parseCustomLeftover(null)).toBeNull()
+        expect(parseCustomLeftover('rest')).toBe('rest')
+        expect(parseCustomLeftover('everyone')).toBe('everyone')
+        expect(() => parseCustomLeftover('half')).toThrow(ExpensePeopleError)
+    })
+
+    it("'rest' with someone blank: less than the cost is fine (they take the rest)", () => {
+        expect(() =>
+            validateOwnAmounts(amounts(['1', 30], ['2', 40]), { ...usd, leftover: 'rest', participantIds: ['1', '2', '3'] })
+        ).not.toThrow()
+    })
+
+    it("'rest' with everyone typed: must add up to the cost exactly", () => {
+        const all = { ...usd, leftover: 'rest' as const, participantIds: ['1', '2', '3'] }
+        expect(() => validateOwnAmounts(amounts(['1', 30], ['2', 40], ['3', 29.99]), all)).toThrow(/but the cost is \$100\.00/)
+        expect(() => validateOwnAmounts(amounts(['1', 30], ['2', 40], ['3', 30]), all)).not.toThrow()
+    })
+
+    it("'everyone' with everyone typed: less is fine (the rest is shared)", () => {
+        expect(() =>
+            validateOwnAmounts(amounts(['1', 30], ['2', 40], ['3', 10]), {
+                ...usd,
+                leftover: 'everyone',
+                participantIds: ['1', '2', '3'],
+            })
+        ).not.toThrow()
     })
 })

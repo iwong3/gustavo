@@ -1,4 +1,5 @@
 import pool from '@/lib/db'
+import { isCustomLeftover } from '@/lib/expense-shares'
 
 // Server-side loader for a trip's expenses in the exact shape the client
 // caches (lib/types.ts Expense). Shared by the list GET and by POST/PUT, which
@@ -21,7 +22,7 @@ function userSummary(row: { id: number; name: string; email: string | null; avat
 /** A trip's live expenses (date, then created order), or only `onlyIds`. */
 export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
     // Independent queries in parallel: the expenses and the trip's head count
-    const [expensesRes, tpCountRes] = await Promise.all([
+    const [expensesRes, activeRes] = await Promise.all([
         // Expenses with payer + reporter + category + location
         pool.query(
             `SELECT
@@ -29,7 +30,7 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
                 e.cost_converted_usd, e.exchange_rate, e.conversion_error,
                 e.category_id, ec.name AS category_name, ec.slug AS category_slug,
                 ec.icon AS category_icon, ec.color AS category_color,
-                e.local_currency_received, e.exchange_fee_local, e.tax_refund_company, e.tax_refund_usd,
+                e.local_currency_received, e.exchange_fee_local, e.tax_refund_company, e.tax_refund_usd, e.custom_leftover,
                 e.location_id, l.name AS location_name,
                 e.google_place_id,
                 pd.name AS place_name, pd.address AS place_address,
@@ -59,9 +60,9 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
             ORDER BY e.date, e.created_at`,
             [tripId, onlyIds ?? null]
         ),
-        // Trip participant count for "everyone" detection
+        // Current participants, for "everyone" detection
         pool.query(
-            'SELECT COUNT(*)::int AS count FROM trip_participants WHERE trip_id = $1 AND left_at IS NULL',
+            'SELECT user_id FROM trip_participants WHERE trip_id = $1 AND left_at IS NULL',
             [tripId]
         ),
     ])
@@ -88,7 +89,11 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
         participantsByExpense.set(p.expense_id, list)
     }
 
-    const tripParticipantCount: number = tpCountRes.rows[0].count
+    // "Everyone" means every CURRENT participant is in the split — by id, not
+    // headcount: a split that still holds someone who left can have the same
+    // size as the trip without being everyone (and an edit would then swap
+    // the departed person for whoever is still on the trip)
+    const activeIds: string[] = activeRes.rows.map((r: { user_id: unknown }) => String(r.user_id))
 
     return expensesRes.rows.map((e) => {
         const participants = participantsByExpense.get(e.id) ?? []
@@ -135,7 +140,10 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
             coveredParticipants,
             coveringParticipants,
             ownAmounts,
-            isEveryone: splitBetween.length === tripParticipantCount,
+            customLeftover: isCustomLeftover(e.custom_leftover) ? e.custom_leftover : null,
+            isEveryone:
+                splitBetween.length === activeIds.length &&
+                activeIds.every((id) => splitBetween.some((u) => String(u.id) === id)),
             localCurrencyReceived: e.local_currency_received ? parseFloat(e.local_currency_received) : null,
             exchangeFeeLocal: e.exchange_fee_local != null ? parseFloat(e.exchange_fee_local) : null,
             taxRefundCompany: e.tax_refund_company || null,

@@ -13,6 +13,7 @@ import {
     effectiveOwnAmounts,
     ExpensePeopleError,
     loadTripRoster,
+    parseCustomLeftover,
     resolveExpensePeople,
     validateOwnAmounts,
     type ExpensePeopleInput,
@@ -114,10 +115,15 @@ export async function POST(
             const coveringIds = effectiveCovering(people.coveringIds ?? new Set(), participantIds, coveredIds)
             // Custom split: own items, the rest shared (USD only, ≤ the cost)
             const ownAmounts = effectiveOwnAmounts(people.ownAmounts ?? new Map(), participantIds)
+            // Who shares the leftover (00051) — only stored with amounts.
+            // An older client sends none: 'everyone', how it computed them.
+            const customLeftover = ownAmounts.size > 0 ? (parseCustomLeftover(body.custom_leftover) ?? null) : null
             validateOwnAmounts(ownAmounts, {
                 cost: body.cost,
                 currency: body.currency,
                 isExchange: Boolean(body.local_currency_received),
+                leftover: customLeftover,
+                participantIds,
             })
 
             // Resolve location name → location ID (optional)
@@ -139,16 +145,16 @@ export async function POST(
 
             // Insert expense (only google_place_id FK, details are in place_details)
             const expenseRes = await client.query(
-                `INSERT INTO expenses (trip_id, name, date, cost_original, currency, category_id, location_id, paid_by, notes, reported_by, reported_at, local_currency_received, exchange_fee_local, google_place_id, tax_refund_company, tax_refund_usd)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11, $12, $13, $14, $15)
+                `INSERT INTO expenses (trip_id, name, date, cost_original, currency, category_id, location_id, paid_by, notes, reported_by, reported_at, local_currency_received, exchange_fee_local, google_place_id, tax_refund_company, tax_refund_usd, custom_leftover)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), $11, $12, $13, $14, $15, $16)
                  RETURNING id`,
-                [id, body.name, body.date, body.cost, body.currency, body.category_id || null, locationId, payerId, body.notes || '', reporterId, body.local_currency_received || null, exchangeFee, body.google_place_id || null, taxRefundCompany, taxRefund.usd ?? null]
+                [id, body.name, body.date, body.cost, body.currency, body.category_id || null, locationId, payerId, body.notes || '', reporterId, body.local_currency_received || null, exchangeFee, body.google_place_id || null, taxRefundCompany, taxRefund.usd ?? null, customLeftover]
             )
             const expId = expenseRes.rows[0].id
 
             // Insert expense_participants: covered_by marks the treated,
             // covers who chips in for them (none ⇒ the payer), own_amount
-            // their own items in a custom split
+            // their typed amount in a custom split
             for (const userId of participantIds) {
                 await client.query(
                     `INSERT INTO expense_participants (expense_id, user_id, covered_by, covers, own_amount) VALUES ($1, $2, $3, $4, $5)`,

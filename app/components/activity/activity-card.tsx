@@ -55,6 +55,12 @@ const formatOwn = (o: OwnItem) => `${firstName(o.name)} ${formatUsd(Number(o.amo
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v))
 
+/** A currency exchange stores the USD PAID in cost_original while `currency`
+ *  names the currency RECEIVED (local_currency_received is set only on
+ *  exchanges) — so its cost is dollars, or $200 would print as "¥200". */
+const isExchangeData = (data: Record<string, unknown> | null) =>
+    Number.isFinite(num(data?.local_currency_received))
+
 function formatFieldValue(field: string, value: unknown, data: Record<string, unknown> | null): string {
     if (value === null || value === undefined || value === '') return '—'
     if (typeof value === 'boolean') return value ? 'Yes' : 'No'
@@ -62,9 +68,11 @@ function formatFieldValue(field: string, value: unknown, data: Record<string, un
         const items = ownItems(value)
         return items.length ? items.map(formatOwn).join(', ') : 'Even split'
     }
+    if (field === 'custom_leftover') return value === 'rest' ? 'The rest' : 'Everyone'
     if (field === 'cost_original' || field === 'local_currency_received' || field === 'exchange_fee_local') {
         const n = num(value)
-        const currency = String(data?.currency ?? 'USD')
+        const currency =
+            field === 'cost_original' && isExchangeData(data) ? 'USD' : String(data?.currency ?? 'USD')
         return Number.isFinite(n) ? FormattedMoney(currency).format(n) : String(value)
     }
     if (field === 'amount_usd' || field === 'tax_refund_usd') return formatUsd(num(value), 2)
@@ -91,6 +99,9 @@ function computeChangedFields(
     const changes: { field: string; from: unknown; to: unknown }[] = []
     for (const key of Object.keys(newData)) {
         if (ignoredFields.has(key)) continue
+        // The leftover rule only means something alongside amounts: turning
+        // amounts on or off already shows as the Amounts row
+        if (key === 'custom_leftover' && (oldData[key] == null || newData[key] == null)) continue
         if (JSON.stringify(oldData[key]) !== JSON.stringify(newData[key])) {
             changes.push({ field: key, from: oldData[key], to: newData[key] })
         }
@@ -333,6 +344,15 @@ function amountOf(entry: ActivityEntry): { usd: string; original: string | null 
     if (entry.subject.kind !== 'expense') return null
     const currency = String(data.currency ?? 'USD')
     const cost = num(data.cost_original)
+    // An exchange: dollars paid, with the local amount it bought under them
+    if (isExchangeData(data)) {
+        return Number.isFinite(cost)
+            ? {
+                  usd: formatUsd(cost, 2),
+                  original: FormattedMoney(currency, 0).format(num(data.local_currency_received)),
+              }
+            : null
+    }
     const usd = currency === 'USD' ? cost : num(data.cost_converted_usd)
     if (!Number.isFinite(cost) && !Number.isFinite(usd)) return null
     return {
@@ -365,7 +385,7 @@ function snapshotRows(entry: ActivityEntry, context: ActivityContext) {
         rows.push({ label: 'Covering', value: formatFieldValue('covering', data.covering, data) })
     }
     if (ownItems(data.own).length) {
-        rows.push({ label: 'Own', value: formatFieldValue('own', data.own, data) })
+        rows.push({ label: 'Amounts', value: formatFieldValue('own', data.own, data) })
     }
     return rows
 }

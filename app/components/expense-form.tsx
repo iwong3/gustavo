@@ -20,7 +20,7 @@ import { fetchExpenseCategories } from 'utils/api'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 
 import { colors, pressIconSx, pressTextSx } from '@/lib/colors'
-import { expenseShares } from '@/lib/expense-shares'
+import { expenseShares, leftoverModeOf, type CustomLeftover } from '@/lib/expense-shares'
 import { findPossibleDuplicates } from '@/lib/expense-duplicates'
 import { derivePlaceCity } from '@/lib/place-display'
 import type { PlaceDetails } from '@/lib/types'
@@ -42,6 +42,7 @@ import { CustomSplitFooter } from 'components/custom-split-footer'
 import { FormDateField } from 'components/form-date-field'
 import { FormPage } from 'components/form-page'
 import PlaceAutocomplete from 'components/place-autocomplete'
+import { showToast } from 'components/toast-store'
 import { TaxRefundCompanyField } from 'components/tax-refund-company-field'
 import { useTripData } from 'providers/trip-data-provider'
 import { addExpense, ConflictError, updateExpense } from 'utils/api'
@@ -283,15 +284,17 @@ export default function ExpenseForm({
     const [coveringParticipants, setCoveringParticipants] = useState<string[]>(
         expense?.coveringParticipants?.map((u) => String(u.id)) ?? []
     )
-    // Custom split (00050): each person's own items; the rest is shared by
-    // everyone in the split. USD-only for now.
-    const [customSplit, setCustomSplit] = useState(
-        () => (expense?.ownAmounts?.length ?? 0) > 0
-    )
+    // Custom split (00050/00051): the amount typed into someone's Pays cell
+    // (text, as typed). USD-only for now.
     const [ownInputs, setOwnInputs] = useState<Record<string, string>>(() =>
         ownInputsFrom(expense)
     )
-    // The own input being typed in — it offers "Fill" with what's left
+    // Who takes what the amounts don't cover: the people left blank (new
+    // splits) or everyone on top of their amounts (00050 splits read so)
+    const [leftoverTo, setLeftoverTo] = useState<CustomLeftover>(() =>
+        expense && (expense.ownAmounts?.length ?? 0) > 0 ? leftoverModeOf(expense) : 'rest'
+    )
+    // The Pays input being typed in — it can offer "Fill" with what's left
     const [focusedOwn, setFocusedOwn] = useState<string | null>(null)
     // A non-USD currency picked while custom amounts are set: confirm first
     const [pendingCurrency, setPendingCurrency] = useState<string | null>(null)
@@ -442,7 +445,7 @@ export default function ExpenseForm({
             setCoveringParticipants(
                 expense.coveringParticipants?.map((u) => String(u.id)) ?? []
             )
-            setCustomSplit((expense.ownAmounts?.length ?? 0) > 0)
+            setLeftoverTo((expense.ownAmounts?.length ?? 0) > 0 ? leftoverModeOf(expense) : 'rest')
             setOwnInputs(ownInputsFrom(expense))
             setLocation(expense.locationName ?? '')
             setGooglePlace(toPlaceDetails(expense))
@@ -514,7 +517,6 @@ export default function ExpenseForm({
             setCoveredParticipants([])
             setCoveringParticipants([])
             // An exchange isn't split, so it has no custom amounts
-            setCustomSplit(false)
             setOwnInputs({})
         }
     }, [isCurrencyExchange, paidBy, foreignCurrencies])
@@ -630,16 +632,18 @@ export default function ExpenseForm({
         setCoveringParticipants(next)
     }
 
-    // Custom split amounts (00050): USD only for now, never on an exchange
+    // Custom split amounts (00050/00051): tap a Pays amount to set it. USD
+    // only for now, never on an exchange. Typing any amount makes it custom.
     const customAvailable = currency === 'USD' && !isCurrencyExchange
-    const customActive = customSplit && customAvailable
-    // Typed own amounts that count: in the split and above zero
-    const ownAmounts = customActive
+    // Typed amounts that count: in the split and above zero
+    const ownAmounts = customAvailable
         ? includedIds
               .map((id) => ({ id, amount: parseFloat(ownInputs[id] ?? '') }))
               .filter((o) => Number.isFinite(o.amount) && o.amount > 0)
         : []
-    const hasOwnInputs = Object.values(ownInputs).some((v) => parseFloat(v) > 0)
+    const customActive = ownAmounts.length > 0
+    // People in the split without an amount — who take the rest ('rest')
+    const blankIds = includedIds.filter((id) => !ownAmounts.some((o) => o.id === id))
 
     // Header summary: headcount + per-person share (shown once, not per row)
     const includedCount = isEveryone ? people.length : splitBetween.length
@@ -654,10 +658,17 @@ export default function ExpenseForm({
               : '')
     // In cents, so 0.1 + 0.2 never reads as over 0.30
     const ownTotalCents = ownAmounts.reduce((sum, o) => sum + Math.round(o.amount * 100), 0)
-    const ownOver = customActive && costNum > 0 && ownTotalCents > Math.round(costNum * 100)
-    // What "Fill" puts in a blank box: everything not yet someone's own
+    const costCents = Math.round(costNum * 100)
+    const ownOver = customActive && costNum > 0 && ownTotalCents > costCents
+    // Leftover to the people left blank, but nobody is: they must add up
+    const ownShort =
+        customActive && costNum > 0 && leftoverTo === 'rest' && blankIds.length === 0 && ownTotalCents < costCents
+    const ownInvalid = ownOver || ownShort
+    // What "Fill" puts in a blank box when everyone shares the leftover:
+    // everything not yet in someone's amount (with 'rest' the blanks already
+    // take it, so there's nothing to fill)
     const fillAmount =
-        customActive && costNum > 0 ? Math.round(costNum * 100) - ownTotalCents : 0
+        customActive && leftoverTo === 'everyone' && costNum > 0 ? costCents - ownTotalCents : 0
 
     // "Pays" column: each person's share in the expense's currency, live
     const showPays = !isNaN(costNum) && costNum > 0 && !isCurrencyExchange
@@ -671,6 +682,7 @@ export default function ExpenseForm({
                       coveredParticipants: coveredParticipants.map((id) => ({ id: id as unknown as number })),
                       coveringParticipants: coveringIds.map((id) => ({ id: id as unknown as number })),
                       ownAmounts: ownAmounts.map((o) => ({ id: o.id as unknown as number, amount: o.amount })),
+                      customLeftover: leftoverTo,
                       costOriginal: costNum,
                   },
                   costNum,
@@ -734,8 +746,9 @@ export default function ExpenseForm({
                 !(feeNum >= 0 && (!(localReceivedNum! > 0) || feeNum < localReceivedNum!)),
             // A refund needs a company to file it under
             taxCompany: hasTaxRefundFields && taxRefundNum > 0 && !taxCompany,
-            // Own items can't add up to more than the cost (less is shared)
-            ownAmounts: ownOver,
+            // Amounts can't go over the cost, and must add up to it when
+            // nobody's left blank to take the rest
+            ownAmounts: ownInvalid,
         }
         const messages: Record<InvalidField, string> = {
             name: 'Add a name for this expense.',
@@ -743,7 +756,9 @@ export default function ExpenseForm({
             localReceived: 'Enter the local currency amount charged.',
             exchangeFee: 'The ATM fee must be less than the amount charged.',
             taxCompany: 'Pick the tax-free company for this refund.',
-            ownAmounts: 'Own items add up to more than the cost. Lower one, or fix the cost.',
+            ownAmounts: ownOver
+                ? 'The amounts add up to more than the cost. Lower one, or fix the cost.'
+                : 'The amounts don’t add up to the cost. Leave someone blank to take the rest, or fix one.',
         }
         const refs: Record<InvalidField, RefObject<HTMLInputElement | null>> = {
             name: nameInputRef,
@@ -790,7 +805,8 @@ export default function ExpenseForm({
             covering_participant_ids: hasTreats ? coveringIds : undefined,
             // Custom split: own items per person; null clears them (an even
             // split) — never undefined, which the PUT reads as "keep"
-            own_amounts: customActive && ownAmounts.length > 0 ? ownAmounts : null,
+            own_amounts: customActive ? ownAmounts : null,
+            custom_leftover: customActive ? leftoverTo : null,
             // Cleared fields go as null/'' (not undefined) — the PUT only
             // writes fields present in the body, so undefined would keep the
             // old value and an edit could never clear them
@@ -958,41 +974,47 @@ export default function ExpenseForm({
         alignItems: 'center',
         flexShrink: 0,
     } as const
-    // Treat / Cover / Pays: three equal columns, contents centered, so the
-    // header labels and the row contents share one axis per column
-    // Custom amounts need a wider last column (an input), so Treat / Cover
-    // tighten to just fit their 34px buttons
+    // Treat / Cover / Pays: contents centered, so the header labels and the
+    // row contents share one axis per column. Where amounts can be typed
+    // (USD) Pays is an input, so it's wider and Treat / Cover tighten to
+    // just fit their 34px buttons
     const splitColSx = {
-        width: customActive ? 44 : 60,
+        width: customAvailable ? 44 : 60,
         flexShrink: 0,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
     } as const
+    const lastColSx = { ...splitColSx, width: customAvailable ? 84 : 60 } as const
 
-    // Column legend in the split header (text only, so the three labels sit
-    // on one line). Treat's is tappable (treat everyone); taps never reach
-    // the header's Everyone toggle.
-    const lastColSx = { ...splitColSx, width: customActive ? 84 : 60 } as const
-
-    // The person whose own input a failed save focuses
+    // The person whose amount a failed save focuses
     const firstIncludedId = trip.participants
         .map((p) => String(p.id))
         .find((id) => includedIds.includes(id))
 
-    // Custom split: an included person's own-items input, with what they pay
-    // under it — or, while typing in a blank one, "Fill" with what's left
-    const ownCell = (id: string, firstName: string, pays: number, isCovered: boolean) => {
+    // An included person's Pays cell where amounts can be typed: an input
+    // whose placeholder is what they pay now, so a tap + typing sets it.
+    // Under it: what they really pay when that differs from the amount (a
+    // treat they cover, or everyone sharing the leftover), "treated", the
+    // even-split diff — or, while typing in a blank one, "Fill" with what's left
+    const payCell = (id: string, firstName: string, pays: number, isCovered: boolean) => {
         const value = ownInputs[id] ?? ''
-        const showFill = focusedOwn === id && !(parseFloat(value) > 0) && fillAmount > 0
+        const typed = parseFloat(value) > 0
+        const focused = focusedOwn === id
+        const showFill = focused && !typed && fillAmount > 0
+        const payKnown = showPays && !ownInvalid
         // Keep the input focused through the tap (no blur → no keyboard flicker)
         const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault()
+        let note: string | null = null
+        if (isCovered) note = 'treated'
+        else if (typed && payKnown && Math.abs(pays - parseFloat(value)) >= 0.005) note = `pays ${formatPays(pays)}`
+        else if (!typed && !customActive && payKnown) note = formatDiff(pays)
         return (
             <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                 <InputBase
                     inputRef={id === firstIncludedId ? ownFirstInputRef : undefined}
                     value={value}
-                    placeholder="0"
+                    placeholder={payKnown ? pays.toFixed(2) : '—'}
                     onClick={(e) => e.stopPropagation()}
                     onFocus={() => setFocusedOwn(id)}
                     onBlur={() => setFocusedOwn((f) => (f === id ? null : f))}
@@ -1001,28 +1023,43 @@ export default function ExpenseForm({
                         setOwnInputs((prev) => ({ ...prev, [id]: sanitizeMoney(e.target.value) }))
                     }}
                     startAdornment={
-                        <Box component="span" sx={{ fontSize: 13, color: 'text.secondary', marginRight: '2px' }}>
+                        <Box
+                            component="span"
+                            sx={{
+                                fontSize: 13,
+                                fontWeight: 700,
+                                marginRight: '1px',
+                                color: typed || !focused ? colors.primaryBlack : 'text.secondary',
+                            }}>
                             $
                         </Box>
                     }
                     inputProps={{
                         inputMode: 'decimal',
                         enterKeyHint: 'done',
-                        'aria-label': `${firstName}'s own items`,
+                        'aria-label': `${firstName} pays`,
                     }}
                     sx={{
                         width: 80,
                         height: 28,
                         paddingX: '6px',
-                        borderRadius: '4px',
-                        backgroundColor: colors.primaryWhite,
-                        border: `1px ${value ? 'solid' : 'dashed'} ${
-                            fieldErrors.ownAmounts && value ? colors.primaryRed : colors.primaryBlack
+                        // Typed: a filled box (custom). Untouched: reads as the
+                        // amount, with a dashed underline saying it's tappable
+                        backgroundColor: typed ? colors.primaryWhite : 'transparent',
+                        border: `1px solid ${
+                            typed
+                                ? fieldErrors.ownAmounts
+                                    ? colors.primaryRed
+                                    : colors.primaryBlack
+                                : 'transparent'
                         }`,
-                        boxShadow: value ? `1px 1px 0px ${colors.primaryBlack}` : 'none',
+                        borderBottom: typed ? undefined : `1px dashed ${colors.primaryBlack}66`,
+                        borderRadius: typed ? '4px' : 0,
+                        boxShadow: typed ? `1px 1px 0px ${colors.primaryBlack}` : 'none',
                         '&.Mui-focused': {
-                            borderStyle: 'solid',
-                            borderColor: colors.primaryYellow,
+                            backgroundColor: colors.primaryWhite,
+                            border: `1px solid ${colors.primaryYellow}`,
+                            borderRadius: '4px',
                             boxShadow: `2px 2px 0px ${colors.primaryYellow}`,
                         },
                         '& input': {
@@ -1032,6 +1069,12 @@ export default function ExpenseForm({
                             textAlign: 'right',
                             padding: 0,
                             color: colors.primaryBlack,
+                        },
+                        // Untouched, the placeholder IS the amount; once
+                        // focused it dims to say "type to set it"
+                        '& input::placeholder': {
+                            color: focused ? `${colors.primaryBlack}59` : colors.primaryBlack,
+                            opacity: 1,
                         },
                     }}
                 />
@@ -1060,24 +1103,23 @@ export default function ExpenseForm({
                         {`Fill ${formatPays(fillAmount / 100)}`}
                     </ButtonBase>
                 ) : (
-                    <Typography
-                        sx={{
-                            fontSize: 10,
-                            fontWeight: 600,
-                            lineHeight: 1,
-                            whiteSpace: 'nowrap',
-                            color: colors.primaryBrown,
-                        }}>
-                        {isCovered
-                            ? 'treated'
-                            : showPays && !ownOver
-                              ? `pays ${formatPays(pays)}`
-                              : 'pays —'}
-                    </Typography>
+                    note && (
+                        <Typography
+                            sx={{
+                                fontSize: 10,
+                                fontWeight: 600,
+                                lineHeight: 1,
+                                whiteSpace: 'nowrap',
+                                color: colors.primaryBrown,
+                            }}>
+                            {note}
+                        </Typography>
+                    )
                 )}
             </Box>
         )
     }
+
     const columnLegend = (label: string, onTap?: () => void, last = false) => (
         <Box
             component={onTap ? 'button' : 'div'}
@@ -1331,7 +1373,7 @@ export default function ExpenseForm({
                                         setCurrencyMenuAnchor(null)
                                         // Custom amounts are USD-only: ask
                                         // before a switch clears them
-                                        if (c !== 'USD' && customActive && hasOwnInputs) {
+                                        if (c !== 'USD' && customActive) {
                                             setPendingCurrency(c)
                                             return
                                         }
@@ -1349,7 +1391,6 @@ export default function ExpenseForm({
                             onClose={() => setPendingCurrency(null)}
                             onConfirm={() => {
                                 if (pendingCurrency) setCurrency(pendingCurrency)
-                                setCustomSplit(false)
                                 setOwnInputs({})
                                 setPendingCurrency(null)
                             }}>
@@ -1740,7 +1781,7 @@ export default function ExpenseForm({
                                     : undefined
                             )}
                             {columnLegend('Cover')}
-                            {columnLegend(customActive ? 'Own' : 'Pays', undefined, true)}
+                            {columnLegend('Pays', undefined, true)}
                         </Box>
                     </Box>
                     {trip.participants.map((p, i) => {
@@ -1757,8 +1798,8 @@ export default function ExpenseForm({
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: 1,
-                                    // Room for the own input + its line under it
-                                    height: customActive ? 54 : 46,
+                                    // Room for the amount + its line under it
+                                    height: customActive ? 52 : 46,
                                     paddingX: '10px',
                                     cursor: 'pointer',
                                     userSelect: 'none',
@@ -1837,10 +1878,10 @@ export default function ExpenseForm({
                                                 !hasTreats
                                             )}
                                     </Box>
-                                    {customActive ? (
+                                    {customAvailable ? (
                                         <Box sx={lastColSx}>
                                             {included ? (
-                                                ownCell(id, p.firstName, pays, isCovered)
+                                                payCell(id, p.firstName, pays, isCovered)
                                             ) : (
                                                 <Typography sx={{ fontSize: 13, color: 'text.secondary', width: '100%', textAlign: 'right' }}>
                                                     —
@@ -1848,7 +1889,14 @@ export default function ExpenseForm({
                                             )}
                                         </Box>
                                     ) : (
-                                    <Box sx={{ ...splitColSx, flexDirection: 'column', gap: '3px' }}>
+                                    <Box
+                                        onClick={(e: { stopPropagation: () => void }) => {
+                                            // Amounts can only be set on USD expenses for now
+                                            if (!included || isCurrencyExchange) return
+                                            e.stopPropagation()
+                                            showToast('Custom amounts are for USD expenses only, for now')
+                                        }}
+                                        sx={{ ...splitColSx, flexDirection: 'column', gap: '3px' }}>
                                         <Typography
                                             sx={{
                                                 fontSize: 13,
@@ -1880,30 +1928,31 @@ export default function ExpenseForm({
                             </Box>
                         )
                     })}
-                    {!isCurrencyExchange &&
-                        (customActive ? (
-                            <CustomSplitFooter
-                                state="custom"
-                                segments={trip.participants.flatMap((p) => {
-                                    const own = ownAmounts.find((o) => o.id === String(p.id))
-                                    return own
-                                        ? [{ id: own.id, amount: own.amount, color: p.iconColor ?? colors.primaryBlue }]
-                                        : []
-                                })}
-                                cost={costNum}
-                                splitCount={includedCount}
-                                format={formatPays}
-                                onReset={() => {
-                                    setCustomSplit(false)
-                                    setOwnInputs({})
-                                    clearFieldError('ownAmounts')
-                                }}
-                            />
-                        ) : includedCount < 2 ? null : customAvailable ? (
-                            <CustomSplitFooter state="even" onStart={() => setCustomSplit(true)} />
-                        ) : (
-                            <CustomSplitFooter state="unavailable" />
-                        ))}
+                    {customActive && (
+                        <CustomSplitFooter
+                            segments={trip.participants.flatMap((p) => {
+                                const own = ownAmounts.find((o) => o.id === String(p.id))
+                                return own
+                                    ? [{ id: own.id, amount: own.amount, color: p.iconColor ?? colors.primaryBlue }]
+                                    : []
+                            })}
+                            cost={costNum}
+                            splitCount={includedCount}
+                            leftoverTo={leftoverTo}
+                            onLeftoverToChange={(next) => {
+                                clearFieldError('ownAmounts')
+                                setLeftoverTo(next)
+                            }}
+                            blankNames={trip.participants
+                                .filter((p) => blankIds.includes(String(p.id)))
+                                .map((p) => p.firstName)}
+                            format={formatPays}
+                            onReset={() => {
+                                setOwnInputs({})
+                                clearFieldError('ownAmounts')
+                            }}
+                        />
+                    )}
                 </Box>
             </Box>
 

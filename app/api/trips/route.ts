@@ -3,6 +3,7 @@ import pool from '@/lib/db'
 import { withAuditUser } from '@/lib/db-audit'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
 import { computeTripStats, type SpendExpense } from '@/lib/spend'
+import { isCustomLeftover } from '@/lib/expense-shares'
 import type { TripRole } from '@/lib/permissions'
 import type { TripStats } from '@/lib/types'
 
@@ -140,7 +141,7 @@ export async function GET(request: NextRequest) {
         ),
         pool.query(
             `SELECT e.id, e.trip_id, e.name, e.date, e.cost_original, e.currency,
-                    e.cost_converted_usd, e.local_currency_received, e.exchange_fee_local, e.tax_refund_usd, e.paid_by,
+                    e.cost_converted_usd, e.local_currency_received, e.exchange_fee_local, e.tax_refund_usd, e.custom_leftover, e.paid_by,
                     ec.slug AS category_slug, e.reported_at,
                     split_part(reporter.name, ' ', 1) AS reporter_first_name
              FROM expenses e
@@ -251,6 +252,7 @@ export async function GET(request: NextRequest) {
                 splitBetween: split.map((s) => ({ id: s.userId })),
                 coveredParticipants: split.filter((s) => s.coveredBy != null).map((s) => ({ id: s.userId })),
                 coveringParticipants: split.filter((s) => s.covers).map((s) => ({ id: s.userId })),
+                customLeftover: isCustomLeftover(e.custom_leftover) ? e.custom_leftover : null,
                 ownAmounts: split
                     .filter((s) => s.ownAmount != null)
                     .map((s) => ({ id: s.userId, amount: s.ownAmount as number })),

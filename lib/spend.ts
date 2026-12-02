@@ -39,8 +39,10 @@ export type SpendExpense = {
     coveringParticipants?: { id: number }[]
     /** Tax refund (USD, 00049): debts split the net cost; spend stays gross. */
     taxRefundUsd?: number | null
-    /** Custom split own amounts (00050); empty/missing ⇒ even. */
+    /** Custom split amounts (00050); empty/missing ⇒ even. */
     ownAmounts?: { id: number; amount: number }[]
+    /** Who shares a custom split's leftover (00051); null ⇒ 'everyone'. */
+    customLeftover?: 'rest' | 'everyone' | null
 }
 
 // --- Blended exchange rate calculation ---
@@ -354,7 +356,15 @@ export function computeDebtMap(
 export function expenseShareForUser(
     exp: Pick<
         SpendExpense,
-        'isEveryone' | 'splitBetween' | 'coveredParticipants' | 'coveringParticipants' | 'paidBy' | 'taxRefundUsd' | 'ownAmounts' | 'costOriginal'
+        | 'isEveryone'
+        | 'splitBetween'
+        | 'coveredParticipants'
+        | 'coveringParticipants'
+        | 'paidBy'
+        | 'taxRefundUsd'
+        | 'ownAmounts'
+        | 'customLeftover'
+        | 'costOriginal'
     >,
     userId: number,
     usdValue: number,
@@ -413,7 +423,9 @@ export function computeTripStats(input: {
     for (const exp of expenses) {
         const usd = spend.valueOf(exp)
         totalSpendUsd += usd
-        const share = expenseShareForUser(exp, currentUserId, usd, participantIds.length)
+        // Spend is gross — what was paid at the register — like Insights
+        // (useMySpendData); only debts split the cost net of a tax refund
+        const share = expenseShareForUser({ ...exp, taxRefundUsd: null }, currentUserId, usd, participantIds.length)
         yourShareUsd += share
         if (exp.date === todayIso) yourTodayUsd += share
     }

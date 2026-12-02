@@ -77,9 +77,9 @@ describe('expenseDebtContribution', () => {
         expect(expenseDebtContribution(exp, ivan.id, alex.id, 100, 4)).toBeCloseTo(25)
     })
 
-    it('uses trip participant count for everyone expenses (provider parity)', () => {
+    it('divides by the split, not a drifted trip headcount', () => {
         const exp = baseExpense({ isEveryone: true, splitBetween: [ivan, jenny, alex] })
-        expect(expenseDebtContribution(exp, ivan.id, jenny.id, 90, 4)).toBeCloseTo(22.5)
+        expect(expenseDebtContribution(exp, ivan.id, jenny.id, 90, 4)).toBeCloseTo(30)
     })
 
     it('handles an empty split without dividing by zero', () => {

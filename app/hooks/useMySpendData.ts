@@ -93,7 +93,7 @@ export function useMySpendData() {
     // Default to the logged-in user; fall back to the first participant when
     // viewing a public trip you're not part of.
     const defaultPersonId =
-        participants.find((p) => p.id === trip.currentUserId)?.id ??
+        participants.find((p) => String(p.id) === String(trip.currentUserId))?.id ??
         participants[0]?.id ??
         0
     const [personId, setPersonId] = useState<number>(defaultPersonId)
@@ -103,7 +103,7 @@ export function useMySpendData() {
     const [sort, setSort] = useState<MySpendSort>('date-asc')
 
     const person: UserSummary | undefined = participants.find(
-        (p) => p.id === personId
+        (p) => String(p.id) === String(personId)
     )
 
     // Every expense the selected person has a share in

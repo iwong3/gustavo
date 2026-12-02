@@ -278,8 +278,23 @@ export const expenses: Expense[] = [
     }),
 ]
 
-/** Custom split (00050): Ivan's and Jenny's own items; the $30 left over is
- *  shared by all three ($10 each) — Ivan pays $40, Jenny $50, Marco $10. */
+/** Custom split, leftover to the rest (00051, the default): Ivan pays $30,
+ *  Jenny $40, and Marco — left blank — takes the $30 that's left. */
+export const customRestExpense = makeExpense({
+    name: 'Ramen + gyoza',
+    costOriginal: 100,
+    costConvertedUsd: 100,
+    splitBetween: [ivan, jenny, marco],
+    ownAmounts: [
+        { id: ivan.id, amount: 30 },
+        { id: jenny.id, amount: 40 },
+    ],
+    customLeftover: 'rest',
+})
+
+/** Custom split, leftover to everyone (00050 splits read so): Ivan's and
+ *  Jenny's own items; the $30 left over is shared by all three ($10 each) —
+ *  Ivan pays $40, Jenny $50, Marco $10. */
 export const customSplitExpense = makeExpense({
     name: 'Pasta Bar dinner',
     costOriginal: 100,

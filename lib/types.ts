@@ -102,6 +102,9 @@ export type Expense = {
      *  even split. Optional: expenses cached before then lack it. Shares come
      *  from lib/expense-shares — never divide by hand. */
     ownAmounts?: { id: number; amount: number }[]
+    /** Who shares a custom split's leftover (00051): 'rest' (people without
+     *  an amount) or 'everyone'. Null/missing ⇒ 'everyone'. */
+    customLeftover?: 'rest' | 'everyone' | null
     isEveryone: boolean
     notes: string
     receiptImageUrl: string | null
