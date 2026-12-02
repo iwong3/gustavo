@@ -413,7 +413,9 @@ export function computeTripStats(input: {
     for (const exp of expenses) {
         const usd = spend.valueOf(exp)
         totalSpendUsd += usd
-        const share = expenseShareForUser(exp, currentUserId, usd, participantIds.length)
+        // Spend is gross — what was paid at the register — like Insights
+        // (useMySpendData); only debts split the cost net of a tax refund
+        const share = expenseShareForUser({ ...exp, taxRefundUsd: null }, currentUserId, usd, participantIds.length)
         yourShareUsd += share
         if (exp.date === todayIso) yourTodayUsd += share
     }

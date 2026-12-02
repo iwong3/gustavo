@@ -55,6 +55,12 @@ const formatOwn = (o: OwnItem) => `${firstName(o.name)} ${formatUsd(Number(o.amo
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v))
 
+/** A currency exchange stores the USD PAID in cost_original while `currency`
+ *  names the currency RECEIVED (local_currency_received is set only on
+ *  exchanges) — so its cost is dollars, or $200 would print as "¥200". */
+const isExchangeData = (data: Record<string, unknown> | null) =>
+    Number.isFinite(num(data?.local_currency_received))
+
 function formatFieldValue(field: string, value: unknown, data: Record<string, unknown> | null): string {
     if (value === null || value === undefined || value === '') return '—'
     if (typeof value === 'boolean') return value ? 'Yes' : 'No'
@@ -64,7 +70,8 @@ function formatFieldValue(field: string, value: unknown, data: Record<string, un
     }
     if (field === 'cost_original' || field === 'local_currency_received' || field === 'exchange_fee_local') {
         const n = num(value)
-        const currency = String(data?.currency ?? 'USD')
+        const currency =
+            field === 'cost_original' && isExchangeData(data) ? 'USD' : String(data?.currency ?? 'USD')
         return Number.isFinite(n) ? FormattedMoney(currency).format(n) : String(value)
     }
     if (field === 'amount_usd' || field === 'tax_refund_usd') return formatUsd(num(value), 2)
@@ -333,6 +340,15 @@ function amountOf(entry: ActivityEntry): { usd: string; original: string | null 
     if (entry.subject.kind !== 'expense') return null
     const currency = String(data.currency ?? 'USD')
     const cost = num(data.cost_original)
+    // An exchange: dollars paid, with the local amount it bought under them
+    if (isExchangeData(data)) {
+        return Number.isFinite(cost)
+            ? {
+                  usd: formatUsd(cost, 2),
+                  original: FormattedMoney(currency, 0).format(num(data.local_currency_received)),
+              }
+            : null
+    }
     const usd = currency === 'USD' ? cost : num(data.cost_converted_usd)
     if (!Number.isFinite(cost) && !Number.isFinite(usd)) return null
     return {

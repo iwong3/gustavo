@@ -344,9 +344,8 @@ export const DrawerReceipt = ({
     // included, and the treated shares are split across the coverers (the
     // payer by default). So the column sums to TOTAL — coverers carry their
     // own share plus their part of the treat, and nobody is charged twice.
-    const splitCount = expense.isEveryone
-        ? tripParticipantCount
-        : expense.splitBetween.length
+    // The split's own size (rows are explicit) — lib/expense-shares' divisor
+    const splitCount = expense.splitBetween.length || tripParticipantCount
     // Tax free (00049): shares split the cost NET of the refund, so the
     // people column sums to NET, not TOTAL
     const taxFree = isTaxFree(expense)

@@ -21,7 +21,7 @@ function userSummary(row: { id: number; name: string; email: string | null; avat
 /** A trip's live expenses (date, then created order), or only `onlyIds`. */
 export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
     // Independent queries in parallel: the expenses and the trip's head count
-    const [expensesRes, tpCountRes] = await Promise.all([
+    const [expensesRes, activeRes] = await Promise.all([
         // Expenses with payer + reporter + category + location
         pool.query(
             `SELECT
@@ -59,9 +59,9 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
             ORDER BY e.date, e.created_at`,
             [tripId, onlyIds ?? null]
         ),
-        // Trip participant count for "everyone" detection
+        // Current participants, for "everyone" detection
         pool.query(
-            'SELECT COUNT(*)::int AS count FROM trip_participants WHERE trip_id = $1 AND left_at IS NULL',
+            'SELECT user_id FROM trip_participants WHERE trip_id = $1 AND left_at IS NULL',
             [tripId]
         ),
     ])
@@ -88,7 +88,11 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
         participantsByExpense.set(p.expense_id, list)
     }
 
-    const tripParticipantCount: number = tpCountRes.rows[0].count
+    // "Everyone" means every CURRENT participant is in the split — by id, not
+    // headcount: a split that still holds someone who left can have the same
+    // size as the trip without being everyone (and an edit would then swap
+    // the departed person for whoever is still on the trip)
+    const activeIds: string[] = activeRes.rows.map((r: { user_id: unknown }) => String(r.user_id))
 
     return expensesRes.rows.map((e) => {
         const participants = participantsByExpense.get(e.id) ?? []
@@ -135,7 +139,9 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
             coveredParticipants,
             coveringParticipants,
             ownAmounts,
-            isEveryone: splitBetween.length === tripParticipantCount,
+            isEveryone:
+                splitBetween.length === activeIds.length &&
+                activeIds.every((id) => splitBetween.some((u) => String(u.id) === id)),
             localCurrencyReceived: e.local_currency_received ? parseFloat(e.local_currency_received) : null,
             exchangeFeeLocal: e.exchange_fee_local != null ? parseFloat(e.exchange_fee_local) : null,
             taxRefundCompany: e.tax_refund_company || null,

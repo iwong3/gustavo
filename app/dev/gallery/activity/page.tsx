@@ -29,6 +29,7 @@ const fieldLabels: Record<string, string> = {
     receipt_image_url: 'Receipt',
     role: 'Role',
     amount_usd: 'Amount',
+    local_currency_received: 'Local currency received',
     split: 'Split',
     covered: 'Covered',
     covering: 'Covering',
@@ -177,6 +178,25 @@ const customDelete = make({
 })
 const customDay = [customDelete, backToEven, customEdit, customAdd]
 
+// A currency exchange: cost_original is the USD paid, `currency` the yen
+// received — the headline reads "$200" with the yen under it, never "¥200"
+const exchangeAdd = make({
+    tableName: 'expenses', action: 'INSERT', oldData: null,
+    newData: {
+        name: '7-Eleven ATM', cost_original: 200, currency: 'JPY', local_currency_received: 29480,
+        category_id: 'Currency Exchange', paid_by: 'Ivan Wong', split: ['Ivan Wong'], covered: [],
+    },
+    changedBy: ivan, changedAt: '2026-09-25T09:15:00Z', intent: 'create',
+    subject: { kind: 'expense', name: '7-Eleven ATM' },
+})
+const exchangeEdit = make({
+    tableName: 'expenses', action: 'UPDATE',
+    oldData: { name: '7-Eleven ATM', cost_original: 150, currency: 'JPY', local_currency_received: 22110, paid_by: 'Ivan Wong' },
+    newData: { name: '7-Eleven ATM', cost_original: 200, currency: 'JPY', local_currency_received: 29480, paid_by: 'Ivan Wong' },
+    changedBy: ivan, changedAt: '2026-09-25T09:20:00Z', intent: 'update',
+    subject: { kind: 'expense', name: '7-Eleven ATM' },
+})
+
 // ── Payments ──
 
 const payment = make({
@@ -270,6 +290,9 @@ export default function ActivityGallery() {
                 </Specimen>
                 <Specimen label="custom split (00050): add “split 3 ways, custom”, Own diffs, back to even, delete snapshot">
                     <List entries={customDay} />
+                </Specimen>
+                <Specimen label="currency exchange — dollars paid (“$200”), yen under it; Cost diff in $">
+                    <List entries={[exchangeEdit, exchangeAdd]} />
                 </Specimen>
             </SpecimenGroup>
 

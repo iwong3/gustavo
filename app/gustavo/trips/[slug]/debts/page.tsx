@@ -225,7 +225,7 @@ export default function DebtsPage() {
             if (deferredSelected === 'all') byPerson.forEach((v) => (value += v))
             else value = byPerson.get(deferredSelected) ?? 0
             if (Math.abs(value) < 0.005) continue
-            const splitCount = expense.isEveryone ? participants.length : expense.splitBetween.length
+            const splitCount = expense.splitBetween.length || participants.length
             effects.push({ expense, usd, value, splitCount })
         }
         // Anchor to the chart's own rounded row(s) so the list adds up to it

@@ -79,6 +79,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
 // ── DELETE: Remove participant from trip (set left_at) ──
 
+/** Refused: the person is still on this trip's expenses (answered 409). */
+class OnExpensesError extends Error {}
+
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const { tripId } = await params
     const id = parseInt(tripId, 10)
@@ -117,6 +120,26 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
             if (targetRole === 'admin' && !canManageRoles(currentRole, authUser.isAdmin)) {
                 throw new Error('ADMIN')
             }
+            // Someone on this trip's expenses can't leave it: debts only count
+            // current participants, so what they owe or are owed would vanish
+            // from the debts page (and they couldn't be paid back in the app)
+            const onExpenses = await client.query(
+                `SELECT COUNT(*)::int AS count, MAX(split_part(u.name, ' ', 1)) AS first_name
+                 FROM expenses e
+                 JOIN users u ON u.id = $2
+                 WHERE e.trip_id = $1 AND e.deleted_at IS NULL
+                   AND (e.paid_by = $2 OR EXISTS (
+                       SELECT 1 FROM expense_participants ep
+                       WHERE ep.expense_id = e.id AND ep.user_id = $2
+                   ))`,
+                [id, body.userId]
+            )
+            const { count, first_name } = onExpenses.rows[0]
+            if (count > 0) {
+                throw new OnExpensesError(
+                    `${first_name || 'This person'} is on ${count === 1 ? '1 expense' : `${count} expenses`} in this trip. Take them off ${count === 1 ? 'it' : 'those'} first, or their debts would drop off the debts page.`
+                )
+            }
 
             await client.query(
                 `UPDATE trip_participants SET left_at = NOW()
@@ -127,6 +150,9 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
         return NextResponse.json({ success: true })
     } catch (err) {
+        if (err instanceof OnExpensesError) {
+            return NextResponse.json({ error: err.message }, { status: 409 })
+        }
         if (err instanceof Error && err.message === 'NOT_FOUND') {
             return NextResponse.json({ error: 'Participant not found' }, { status: 404 })
         }

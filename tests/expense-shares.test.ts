@@ -90,6 +90,15 @@ describe('expenseShares', () => {
         expect(total).toBeCloseTo(100)
     })
 
+    it('divides by the split itself, never a trip headcount that disagrees with it', () => {
+        // "Everyone" flagged, but the trip now has 5 people and the split 3
+        // (someone left / joined since): the 3 still cover the whole cost
+        const e = exp({ isEveryone: true, splitBetween: [ivan, jenny, bob] })
+        const shares = expenseShares(e, 90, 5)
+        expect(shares.reduce((a, s) => a + s.share, 0)).toBeCloseTo(90)
+        expect(shares.find((s) => s.id === jenny.id)?.share).toBeCloseTo(30)
+    })
+
     it('handles an empty split', () => {
         expect(expenseShares(exp({ splitBetween: [] }), 100, 0)).toEqual([])
     })

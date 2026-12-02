@@ -66,7 +66,9 @@ export function hasCustomSplit(exp: Pick<ShareExpense, 'ownAmounts' | 'splitBetw
  * returned as the expense's own id values so callers' map keys stay stable.
  */
 export function expenseShares(exp: ShareExpense, usdValue: number, participantCount: number): PersonShare[] {
-    const splitCount = exp.isEveryone ? participantCount : exp.splitBetween.length
+    // Splits are stored as explicit rows, so the split's own size is the
+    // divisor; the trip headcount is only a fallback for a bare "everyone"
+    const splitCount = exp.splitBetween.length || (exp.isEveryone ? participantCount : 0)
     if (splitCount === 0) return []
     const net = shareableUsd(exp, usdValue)
 
