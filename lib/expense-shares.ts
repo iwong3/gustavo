@@ -17,7 +17,18 @@ export type ShareExpense = {
      *  comes back to the payer's card, so it shrinks everyone's share.
      *  Null/missing ⇒ no refund. */
     taxRefundUsd?: number | null
+    /** Custom split (00050): each listed participant's own items, in the
+     *  expense's currency (USD-only for now). The rest of the cost is shared
+     *  evenly by everyone in the split. Empty or missing ⇒ an even split —
+     *  pre-00050 expenses and caches lack it. */
+    ownAmounts?: OwnAmount[]
+    /** The amount as entered, in the expense's currency. Own amounts are read
+     *  as a fraction of it, so they follow the USD value whatever the rate.
+     *  Only needed when ownAmounts is set. */
+    costOriginal?: number
 }
+
+export type OwnAmount = { id: number; amount: number }
 
 /** What the shares split: the USD value less any tax refund, never below 0. */
 export function shareableUsd(exp: Pick<ShareExpense, 'taxRefundUsd'>, usdValue: number): number {
@@ -27,11 +38,29 @@ export function shareableUsd(exp: Pick<ShareExpense, 'taxRefundUsd'>, usdValue: 
 
 export type PersonShare = { id: number; share: number }
 
+/** Own amounts that count: positive, finite, and someone in the split. */
+export function effectiveOwnAmounts(
+    exp: Pick<ShareExpense, 'ownAmounts' | 'splitBetween'>
+): OwnAmount[] {
+    if (!exp.ownAmounts || exp.ownAmounts.length === 0) return []
+    const inSplit = new Set(exp.splitBetween.map((p) => String(p.id)))
+    return exp.ownAmounts.filter(
+        (o) => Number.isFinite(o.amount) && o.amount > 0 && inSplit.has(String(o.id))
+    )
+}
+
+/** Does this expense split by custom amounts (rather than evenly)? */
+export function hasCustomSplit(exp: Pick<ShareExpense, 'ownAmounts' | 'splitBetween'>): boolean {
+    return effectiveOwnAmounts(exp).length > 0
+}
+
 /**
- * Each person's share of one expense (USD): the expense — net of its tax
- * refund — splits evenly across its participants; treated participants'
- * shares are split evenly across the coverers (the payer when nobody is
- * marked). Treated people get no entry.
+ * Each person's share of one expense (USD): their own items (custom split,
+ * 00050), plus an even slice of whatever the own items don't cover — with no
+ * own amounts that's the whole cost, i.e. an even split. A tax refund shrinks
+ * every share by the same proportion (shares sum to the NET cost). Treated
+ * participants' shares are then split evenly across the coverers (the payer
+ * when nobody is marked). Treated people get no entry.
  *
  * Ids are opaque (BIGINT strings at runtime) — compared via String(), and
  * returned as the expense's own id values so callers' map keys stay stable.
@@ -39,7 +68,27 @@ export type PersonShare = { id: number; share: number }
 export function expenseShares(exp: ShareExpense, usdValue: number, participantCount: number): PersonShare[] {
     const splitCount = exp.isEveryone ? participantCount : exp.splitBetween.length
     if (splitCount === 0) return []
-    const splitCost = shareableUsd(exp, usdValue) / splitCount
+    const net = shareableUsd(exp, usdValue)
+
+    // Own items in USD: a fraction of the expense, so they track the USD value
+    const own = new Map<string, number>()
+    const costOriginal = exp.costOriginal ?? 0
+    let ownTotal = 0
+    if (costOriginal > 0 && usdValue > 0) {
+        for (const o of effectiveOwnAmounts(exp)) {
+            const usd = (o.amount / costOriginal) * usdValue
+            own.set(String(o.id), (own.get(String(o.id)) ?? 0) + usd)
+            ownTotal += usd
+        }
+    }
+    // Over the cost can't be saved, but never let bad data mint money: shrink
+    // the own items to fit, leaving nothing shared
+    const ownScale = ownTotal > usdValue ? usdValue / ownTotal : 1
+    const sharedEach = Math.max(0, usdValue - ownTotal * ownScale) / splitCount
+    // Every share shrinks by the refund's proportion, so they sum to net
+    const netScale = usdValue > 0 ? net / usdValue : 0
+    const baseShare = (id: number) =>
+        ((own.get(String(id)) ?? 0) * ownScale + sharedEach) * netScale
 
     const inSplit = new Set(exp.splitBetween.map((p) => String(p.id)))
     const covered = new Set(
@@ -55,8 +104,8 @@ export function expenseShares(exp: ShareExpense, usdValue: number, participantCo
 
     let treatedTotal = 0
     for (const p of exp.splitBetween) {
-        if (covered.has(String(p.id))) treatedTotal += splitCost
-        else add(p.id, splitCost)
+        if (covered.has(String(p.id))) treatedTotal += baseShare(p.id)
+        else add(p.id, baseShare(p.id))
     }
 
     if (treatedTotal > 0) {

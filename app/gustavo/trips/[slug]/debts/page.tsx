@@ -17,6 +17,7 @@ import {
     roundToTotal,
     toCents,
 } from '@/lib/debt-proof'
+import { hasCustomSplit } from '@/lib/expense-shares'
 import { queryKeys } from '@/lib/query-keys'
 import type { Expense, SettlementRecord, SettlePlan, UserSummary } from '@/lib/types'
 import { BalanceCard, type PlanPaymentRow } from 'components/debt/balance-card'
@@ -240,6 +241,7 @@ export default function DebtsPage() {
             usd: e.usd,
             splitCount: e.splitCount,
             treated: e.expense.coveredParticipants.length > 0,
+            custom: hasCustomSplit(e.expense),
         }))
         const title = deferredSelected === 'all' ? 'Every expense' : `With ${nameOf(deferredSelected as unknown as number)}`
         return { rows, target, title }

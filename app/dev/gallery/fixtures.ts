@@ -278,6 +278,36 @@ export const expenses: Expense[] = [
     }),
 ]
 
+/** Custom split (00050): Ivan's and Jenny's own items; the $30 left over is
+ *  shared by all three ($10 each) — Ivan pays $40, Jenny $50, Marco $10. */
+export const customSplitExpense = makeExpense({
+    name: 'Pasta Bar dinner',
+    costOriginal: 100,
+    costConvertedUsd: 100,
+    splitBetween: [ivan, jenny, marco],
+    ownAmounts: [
+        { id: ivan.id, amount: 30 },
+        { id: jenny.id, amount: 40 },
+    ],
+})
+
+/** Custom split + tax free: own items add up to the cost; the $20 refund
+ *  shrinks both shares 10% ($108 / $72). */
+export const customTaxFreeExpense = makeExpense({
+    name: 'Bic Camera',
+    costOriginal: 200,
+    costConvertedUsd: 200,
+    categoryId: 4,
+    categoryName: 'Shopping',
+    categorySlug: 'shopping',
+    taxRefundCompany: 'Global Blue',
+    taxRefundUsd: 20,
+    ownAmounts: [
+        { id: ivan.id, amount: 120 },
+        { id: jenny.id, amount: 80 },
+    ],
+})
+
 /** debtor -> creditor -> amount (USD). Covers owed / owes / settled cases. */
 export const debtMap: Map<number, Map<number, number>> = new Map([
     [jenny.id, new Map([[ivan.id, 182.5], [priya.id, 30]])],

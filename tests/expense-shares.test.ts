@@ -146,3 +146,78 @@ describe('tax refunds (00049): shares split the net cost', () => {
         expect(debtMap.get(jenny.id)?.get(ivan.id)).toBeCloseTo(45)
     })
 })
+
+describe('custom split amounts (00050): own items + an even slice of the rest', () => {
+    const own = (who: { id: number }, amount: number) => ({ id: who.id, amount })
+    const three = [ivan, jenny, bob]
+    const custom = (o: Partial<ShareExpense> = {}) =>
+        exp({ splitBetween: three, costOriginal: 100, ...o })
+    const shares = (e: ShareExpense, usd = 100) =>
+        new Map(expenseShares(e, usd, 5).map((s) => [String(s.id), s.share]))
+
+    it('splits the leftover evenly across EVERYONE, own amounts included', () => {
+        const s = shares(custom({ ownAmounts: [own(ivan, 30), own(jenny, 40)] }))
+        expect(s.get('1')).toBeCloseTo(40)
+        expect(s.get('2')).toBeCloseTo(50)
+        expect(s.get('3')).toBeCloseTo(10) // blank: shared only
+    })
+
+    it('leaves nothing shared when own amounts add up to the cost', () => {
+        const s = shares(custom({ ownAmounts: [own(ivan, 32.5), own(jenny, 27.9), own(bob, 39.6)] }))
+        expect(s.get('1')).toBeCloseTo(32.5)
+        expect(s.get('2')).toBeCloseTo(27.9)
+        expect(s.get('3')).toBeCloseTo(39.6)
+    })
+
+    it('with no own amounts is exactly the even split', () => {
+        const s = shares(custom({ ownAmounts: [] }))
+        for (const p of three) expect(s.get(String(p.id))).toBeCloseTo(100 / 3)
+    })
+
+    it('ignores own amounts for people outside the split, and zero/NaN ones', () => {
+        const s = shares(custom({ ownAmounts: [own(carol, 50), own(jenny, 0), own(bob, NaN)] }))
+        for (const p of three) expect(s.get(String(p.id))).toBeCloseTo(100 / 3)
+    })
+
+    it('reads own amounts as a fraction of the expense, so they follow its USD value', () => {
+        // ¥10,000 valued at $70: Ivan's ¥4,000 = 40% of it
+        const s = shares(custom({ costOriginal: 10000, ownAmounts: [own(ivan, 4000)] }), 70)
+        expect(s.get('1')).toBeCloseTo(28 + 14)
+        expect(s.get('2')).toBeCloseTo(14)
+    })
+
+    it('scales every share by the refund (shares sum to net)', () => {
+        const s = shares(
+            custom({ splitBetween: [ivan, jenny], costOriginal: 200, ownAmounts: [own(ivan, 120), own(jenny, 80)], taxRefundUsd: 20 }),
+            200
+        )
+        expect(s.get('1')).toBeCloseTo(108)
+        expect(s.get('2')).toBeCloseTo(72)
+    })
+
+    it('moves a treated person’s whole share (own + shared) to the coverers', () => {
+        const e = custom({
+            ownAmounts: [own(ivan, 30), own(jenny, 40), own(bob, 20)],
+            coveredParticipants: [bob],
+        })
+        const s = shares(e)
+        expect(s.get('1')).toBeCloseTo(30 + 10 / 3 + 20 + 10 / 3)
+        expect(s.get('2')).toBeCloseTo(40 + 10 / 3)
+        expect(s.has('3')).toBe(false)
+    })
+
+    it('never mints money from own amounts over the cost (bad data): they shrink to fit', () => {
+        const s = shares(custom({ ownAmounts: [own(ivan, 150), own(jenny, 50)] }))
+        expect(s.get('1')).toBeCloseTo(75)
+        expect(s.get('2')).toBeCloseTo(25)
+        expect(s.get('3')).toBeCloseTo(0)
+        expect(Array.from(s.values()).reduce((a, b) => a + b, 0)).toBeCloseTo(100)
+    })
+
+    it('computeDebtMap owes the custom share', () => {
+        const e = custom({ ownAmounts: [own(ivan, 30), own(jenny, 40)] })
+        const { debtMap } = computeDebtMap([spend(e)], 5)
+        expect(debtMap.get(jenny.id)?.get(ivan.id)).toBeCloseTo(50)
+        expect(debtMap.get(bob.id)?.get(ivan.id)).toBeCloseTo(10)
+    })
+})

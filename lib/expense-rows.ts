@@ -72,7 +72,7 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
 
     // Fetch all expense participants in one query (including covered_by)
     const epRes = await pool.query(
-        `SELECT ep.expense_id, ep.covered_by, ep.covers, u.id, u.name, u.email, u.avatar_url, u.initials, u.icon_color, u.venmo_url
+        `SELECT ep.expense_id, ep.covered_by, ep.covers, ep.own_amount, u.id, u.name, u.email, u.avatar_url, u.initials, u.icon_color, u.venmo_url
          FROM expense_participants ep
          JOIN users u ON ep.user_id = u.id
          WHERE ep.expense_id = ANY($1)
@@ -99,6 +99,9 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
         const coveringParticipants = participants
             .filter((p) => p.covers)
             .map(userSummary)
+        const ownAmounts = participants
+            .filter((p) => p.own_amount != null)
+            .map((p) => ({ id: p.id, amount: parseFloat(p.own_amount) }))
         return {
             id: e.id,
             updatedAt: new Date(e.updated_at).toISOString(),
@@ -131,6 +134,7 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
             splitBetween,
             coveredParticipants,
             coveringParticipants,
+            ownAmounts,
             isEveryone: splitBetween.length === tripParticipantCount,
             localCurrencyReceived: e.local_currency_received ? parseFloat(e.local_currency_received) : null,
             exchangeFeeLocal: e.exchange_fee_local != null ? parseFloat(e.exchange_fee_local) : null,

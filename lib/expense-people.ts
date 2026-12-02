@@ -30,6 +30,10 @@ export type ExpensePeopleInput = {
     covered_participant_ids?: (string | number)[]
     /** Who chips in for the treated shares (none ⇒ the payer). */
     covering_participant_ids?: (string | number)[]
+    /** Custom split (00050): each person's own items, in the expense's
+     *  currency (USD only). Missing ⇒ keep what's stored (older clients don't
+     *  know the field and must not wipe it); null or [] ⇒ clear (even split). */
+    own_amounts?: { id: string | number; amount: number }[] | null
     /** Legacy: first names. */
     paid_by?: string
     split_between?: string[]
@@ -45,6 +49,9 @@ export type ResolvedPeople = {
     coveredIds?: Set<string>
     /** Set alongside coveredIds: who chips in for the treated shares. */
     coveringIds?: Set<string>
+    /** Set when the body sends own_amounts: user id → own amount (> 0, whole
+     *  cents). Empty = clear. Unset = keep what's stored. */
+    ownAmounts?: Map<string, number>
 }
 
 /** A bad request: the route answers 400 with this message. */
@@ -125,7 +132,54 @@ export function resolveExpensePeople(roster: RosterEntry[], body: ExpensePeopleI
         out.coveringIds = new Set()
     }
 
+    // Custom split own amounts. 0 (or anything that rounds to it) = blank.
+    if (body.own_amounts !== undefined) {
+        out.ownAmounts = new Map()
+        for (const o of body.own_amounts ?? []) {
+            const id = checkId(o.id, 'Someone with a custom amount')
+            const amount = Number(o.amount)
+            if (!Number.isFinite(amount) || amount < 0) {
+                throw new ExpensePeopleError('Custom amounts must be positive numbers')
+            }
+            const cents = Math.round(amount * 100)
+            if (cents > 0) out.ownAmounts.set(id, cents / 100)
+        }
+    }
+
     return out
+}
+
+/** Own amounts only count for people in the split. */
+export function effectiveOwnAmounts(own: Map<string, number>, participantIds: string[]): Map<string, number> {
+    const inSplit = new Set(participantIds)
+    return new Map(Array.from(own).filter(([id]) => inSplit.has(id)))
+}
+
+/**
+ * Custom amounts are USD-only for now, never on a currency exchange, and
+ * can't add up to more than the cost — whatever's left over is shared, so
+ * less is fine. Compared in whole cents. Throws ExpensePeopleError.
+ */
+export function validateOwnAmounts(
+    own: Map<string, number>,
+    expense: { cost: number; currency: string; isExchange: boolean }
+): void {
+    if (own.size === 0) return
+    if (expense.isExchange) {
+        throw new ExpensePeopleError("A currency exchange can't have custom amounts")
+    }
+    if (expense.currency !== 'USD') {
+        throw new ExpensePeopleError('Custom amounts are only for USD expenses for now')
+    }
+    let ownCents = 0
+    own.forEach((amount) => (ownCents += Math.round(amount * 100)))
+    const costCents = Math.round(Number(expense.cost) * 100)
+    if (ownCents > costCents) {
+        const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`
+        throw new ExpensePeopleError(
+            `Custom amounts add up to ${usd(ownCents)}, more than the ${usd(costCents)} cost`
+        )
+    }
 }
 
 /**

@@ -8,8 +8,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
     effectiveCovered,
+    effectiveOwnAmounts,
     ExpensePeopleError,
     resolveExpensePeople,
+    validateOwnAmounts,
     type RosterEntry,
 } from '../lib/expense-people'
 
@@ -98,5 +100,62 @@ describe('effectiveCovered', () => {
     it('drops anyone not in the split, and the payer', () => {
         const covered = effectiveCovered(new Set(['1', '2', '4']), ['1', '2', '3'], '1')
         expect(Array.from(covered)).toEqual(['2'])
+    })
+})
+
+describe('custom split own amounts (00050)', () => {
+    it('leaves ownAmounts unset when the body omits them (older clients keep what is stored)', () => {
+        const r = resolveExpensePeople(roster, { split_between_ids: ['1', '2'] })
+        expect(r.ownAmounts).toBeUndefined()
+    })
+
+    it('null or [] clears them', () => {
+        expect(resolveExpensePeople(roster, { own_amounts: null }).ownAmounts?.size).toBe(0)
+        expect(resolveExpensePeople(roster, { own_amounts: [] }).ownAmounts?.size).toBe(0)
+    })
+
+    it('keeps whole cents, drops zeros, and rejects strangers and negatives', () => {
+        const r = resolveExpensePeople(roster, {
+            own_amounts: [
+                { id: 1, amount: 30.004 },
+                { id: '2', amount: 0 },
+            ],
+        })
+        expect(Array.from(r.ownAmounts!)).toEqual([['1', 30]])
+        expect(() => resolveExpensePeople(roster, { own_amounts: [{ id: '99', amount: 5 }] })).toThrow(
+            ExpensePeopleError
+        )
+        expect(() => resolveExpensePeople(roster, { own_amounts: [{ id: '1', amount: -5 }] })).toThrow(
+            ExpensePeopleError
+        )
+    })
+
+    it('only counts people in the split', () => {
+        const own = new Map([
+            ['1', 10],
+            ['3', 20],
+        ])
+        expect(Array.from(effectiveOwnAmounts(own, ['1', '2']))).toEqual([['1', 10]])
+    })
+
+    it('validates against the cost in cents: equal is fine, a cent over is not', () => {
+        const usd = { currency: 'USD', isExchange: false }
+        const own = new Map([
+            ['1', 0.1],
+            ['2', 0.2],
+        ])
+        expect(() => validateOwnAmounts(own, { ...usd, cost: 0.3 })).not.toThrow()
+        expect(() => validateOwnAmounts(own, { ...usd, cost: 0.29 })).toThrow(/more than the \$0\.29 cost/)
+    })
+
+    it('is USD-only and never on a currency exchange', () => {
+        const own = new Map([['1', 10]])
+        expect(() => validateOwnAmounts(own, { cost: 100, currency: 'JPY', isExchange: false })).toThrow(
+            /USD/
+        )
+        expect(() => validateOwnAmounts(own, { cost: 100, currency: 'USD', isExchange: true })).toThrow(
+            ExpensePeopleError
+        )
+        expect(() => validateOwnAmounts(new Map(), { cost: 100, currency: 'JPY', isExchange: false })).not.toThrow()
     })
 })

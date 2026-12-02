@@ -176,25 +176,19 @@ function computeSummaries(
         // Per-date
         totalSpendByDate.set(exp.date, (totalSpendByDate.get(exp.date) ?? 0) + usdValue)
 
-        // Per-person split cost (what they owe from this expense)
-        const splitCount = exp.isEveryone ? participantCount : exp.splitBetween.length
-        const splitCost = splitCount > 0 ? usdValue / splitCount : 0
-
-        // Net spend: treated people's shares go to their coverers
+        // Per-person shares (lib/expense-shares): custom amounts, refunds and
+        // treats included — never divide the cost by hand here
         for (const { id, share } of expenseShares(exp, usdValue, participantCount)) {
+            // Net spend: treated people's shares go to their coverers
             netSpendByPerson.set(id, (netSpendByPerson.get(id) ?? 0) + share)
-        }
 
-        for (const participant of exp.splitBetween) {
-            if (isSplitFilterActive && !splitBetweenFilters.get(String(participant.id))) {
-                continue
-            }
-            filteredPeopleTotalSpend += splitCost
+            if (isSplitFilterActive && !splitBetweenFilters.get(String(id))) continue
+            filteredPeopleTotalSpend += share
 
             // Per-person-per-date
-            const personDateMap = totalSpendByDateByPerson.get(participant.id) ?? new Map()
-            personDateMap.set(exp.date, (personDateMap.get(exp.date) ?? 0) + splitCost)
-            totalSpendByDateByPerson.set(participant.id, personDateMap)
+            const personDateMap = totalSpendByDateByPerson.get(id) ?? new Map()
+            personDateMap.set(exp.date, (personDateMap.get(exp.date) ?? 0) + share)
+            totalSpendByDateByPerson.set(id, personDateMap)
         }
     }
 

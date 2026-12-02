@@ -1,7 +1,7 @@
 'use client'
 
 import { Box, Collapse, Typography } from '@mui/material'
-import { IconGift, IconUsers } from '@tabler/icons-react'
+import { IconGift, IconReceipt, IconUsers } from '@tabler/icons-react'
 import dayjs from 'dayjs'
 import { memo, useMemo, useState } from 'react'
 
@@ -27,6 +27,9 @@ export type ProofRow = {
     splitCount: number
     /** Someone in the split was treated (covered by the payer or others). */
     treated: boolean
+    /** Split by custom amounts (00050), not evenly. Optional for callers
+     *  that predate it. */
+    custom?: boolean
 }
 
 type ProofSort =
@@ -357,7 +360,7 @@ function DebtColumn({ row, width }: { row: ProofRow; width: number }) {
             </Typography>
             {/* Matches the payer avatar: 20px tall */}
             <Box
-                aria-label={`Split ${row.splitCount} ways${row.treated ? ', someone treated' : ''}`}
+                aria-label={`Split ${row.splitCount} ways${row.custom ? ', custom amounts' : ''}${row.treated ? ', someone treated' : ''}`}
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
@@ -367,6 +370,7 @@ function DebtColumn({ row, width }: { row: ProofRow; width: number }) {
                     fontWeight: 700,
                     color: colors.primaryBrown,
                 }}>
+                {row.custom && <IconReceipt size={13} stroke={2} />}
                 {row.treated && <IconGift size={13} stroke={2} />}
                 <IconUsers size={13} stroke={2} />
                 {row.splitCount}

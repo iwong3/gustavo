@@ -23,7 +23,7 @@ import { TripDataProvider } from 'providers/trip-data-provider'
 import { colors, hardShadow } from '@/lib/colors'
 import { GusMenuButton } from '../gallery-ui'
 import { queryKeys } from '@/lib/query-keys'
-import { categoriesWithMeta, expenses, GALLERY_TODAY, ivan, makeExpense, trip } from '../fixtures'
+import { categoriesWithMeta, customSplitExpense, expenses, GALLERY_TODAY, ivan, makeExpense, trip } from '../fixtures'
 
 /** An ATM withdrawal: ¥15,000 charged incl. a ¥220 refunded fee. Category id
  *  is a string — runtime truth for BIGINT ids (matches categoriesWithMeta). */
@@ -64,6 +64,7 @@ const GROUPS = [
         forms: [
             { key: 'expense-add', label: 'Expense · add', kind: 'page' },
             { key: 'expense-edit', label: 'Expense · edit', kind: 'page' },
+            { key: 'expense-custom', label: 'Expense · custom split', kind: 'page' },
             { key: 'expense-exchange', label: 'Exchange · edit (ATM fee)', kind: 'page' },
             { key: 'trip-create', label: 'Trip · create', kind: 'page' },
             { key: 'trip-edit', label: 'Trip · edit', kind: 'page' },
@@ -135,6 +136,18 @@ export default function FormsGallery() {
                                     ? expenses[0]
                                     : undefined
                             }
+                            onCancel={close}
+                            onSuccess={close}
+                        />
+                    </TripDataProvider>
+                )
+            case 'expense-custom':
+                return (
+                    <TripDataProvider trip={trip} expenses={[...expenses, customSplitExpense]}>
+                        <ExpenseForm
+                            key={selected}
+                            mode="edit"
+                            expense={customSplitExpense}
                             onCancel={close}
                             onSuccess={close}
                         />
