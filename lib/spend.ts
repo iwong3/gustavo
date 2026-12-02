@@ -39,8 +39,10 @@ export type SpendExpense = {
     coveringParticipants?: { id: number }[]
     /** Tax refund (USD, 00049): debts split the net cost; spend stays gross. */
     taxRefundUsd?: number | null
-    /** Custom split own amounts (00050); empty/missing ⇒ even. */
+    /** Custom split amounts (00050); empty/missing ⇒ even. */
     ownAmounts?: { id: number; amount: number }[]
+    /** Who shares a custom split's leftover (00051); null ⇒ 'everyone'. */
+    customLeftover?: 'rest' | 'everyone' | null
 }
 
 // --- Blended exchange rate calculation ---
@@ -354,7 +356,15 @@ export function computeDebtMap(
 export function expenseShareForUser(
     exp: Pick<
         SpendExpense,
-        'isEveryone' | 'splitBetween' | 'coveredParticipants' | 'coveringParticipants' | 'paidBy' | 'taxRefundUsd' | 'ownAmounts' | 'costOriginal'
+        | 'isEveryone'
+        | 'splitBetween'
+        | 'coveredParticipants'
+        | 'coveringParticipants'
+        | 'paidBy'
+        | 'taxRefundUsd'
+        | 'ownAmounts'
+        | 'customLeftover'
+        | 'costOriginal'
     >,
     userId: number,
     usdValue: number,

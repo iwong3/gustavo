@@ -230,3 +230,48 @@ describe('custom split amounts (00050): own items + an even slice of the rest', 
         expect(debtMap.get(bob.id)?.get(ivan.id)).toBeCloseTo(10)
     })
 })
+
+describe('custom split, leftover to the rest (00051): an amount is what that person pays', () => {
+    const three = [ivan, jenny, bob]
+    const rest = (o: Partial<ShareExpense> = {}) =>
+        exp({ splitBetween: three, costOriginal: 100, customLeftover: 'rest', ...o })
+    const shares = (e: ShareExpense, usd = 100) =>
+        new Map(expenseShares(e, usd, 5).map((s) => [String(s.id), s.share]))
+
+    it('gives typed people exactly their amount; the blank ones split what is left', () => {
+        const s = shares(rest({ ownAmounts: [{ id: ivan.id, amount: 30 }, { id: jenny.id, amount: 40 }] }))
+        expect(s.get('1')).toBeCloseTo(30)
+        expect(s.get('2')).toBeCloseTo(40)
+        expect(s.get('3')).toBeCloseTo(30)
+    })
+
+    it('splits the rest evenly across several blanks', () => {
+        const s = shares(rest({ ownAmounts: [{ id: ivan.id, amount: 40 }] }))
+        expect(s.get('1')).toBeCloseTo(40)
+        expect(s.get('2')).toBeCloseTo(30)
+        expect(s.get('3')).toBeCloseTo(30)
+    })
+
+    it('with nobody blank and money left (bad data), spreads it over everyone rather than lose it', () => {
+        const s = shares(rest({ ownAmounts: [{ id: ivan.id, amount: 30 }, { id: jenny.id, amount: 30 }, { id: bob.id, amount: 30 }] }))
+        const total = Array.from(s.values()).reduce((a, b) => a + b, 0)
+        expect(total).toBeCloseTo(100)
+        expect(s.get('1')).toBeCloseTo(30 + 10 / 3)
+    })
+
+    it('null/missing reads as everyone (how 00050 splits computed)', () => {
+        const amounts = [{ id: ivan.id, amount: 30 }, { id: jenny.id, amount: 40 }]
+        const legacy = shares(rest({ ownAmounts: amounts, customLeftover: null }))
+        expect(legacy.get('1')).toBeCloseTo(40)
+        expect(legacy.get('3')).toBeCloseTo(10)
+    })
+
+    it('a treated blank person’s rest goes to the coverers; refunds scale it all', () => {
+        const s = shares(
+            rest({ ownAmounts: [{ id: ivan.id, amount: 30 }, { id: jenny.id, amount: 40 }], coveredParticipants: [bob], taxRefundUsd: 10 })
+        )
+        expect(s.get('1')).toBeCloseTo((30 + 30) * 0.9) // payer covers Bob's $30
+        expect(s.get('2')).toBeCloseTo(40 * 0.9)
+        expect(s.has('3')).toBe(false)
+    })
+})

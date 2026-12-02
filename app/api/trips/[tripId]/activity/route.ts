@@ -38,7 +38,8 @@ const FIELD_LABELS: Record<string, string> = {
     split: 'Split',
     covered: 'Covered',
     covering: 'Covering',
-    own: 'Own',
+    own: 'Amounts',
+    custom_leftover: 'Leftover goes to',
 }
 
 // Fields to exclude from diffs (internal/noisy).

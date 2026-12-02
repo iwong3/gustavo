@@ -68,6 +68,7 @@ function formatFieldValue(field: string, value: unknown, data: Record<string, un
         const items = ownItems(value)
         return items.length ? items.map(formatOwn).join(', ') : 'Even split'
     }
+    if (field === 'custom_leftover') return value === 'rest' ? 'The rest' : 'Everyone'
     if (field === 'cost_original' || field === 'local_currency_received' || field === 'exchange_fee_local') {
         const n = num(value)
         const currency =
@@ -98,6 +99,9 @@ function computeChangedFields(
     const changes: { field: string; from: unknown; to: unknown }[] = []
     for (const key of Object.keys(newData)) {
         if (ignoredFields.has(key)) continue
+        // The leftover rule only means something alongside amounts: turning
+        // amounts on or off already shows as the Amounts row
+        if (key === 'custom_leftover' && (oldData[key] == null || newData[key] == null)) continue
         if (JSON.stringify(oldData[key]) !== JSON.stringify(newData[key])) {
             changes.push({ field: key, from: oldData[key], to: newData[key] })
         }
@@ -381,7 +385,7 @@ function snapshotRows(entry: ActivityEntry, context: ActivityContext) {
         rows.push({ label: 'Covering', value: formatFieldValue('covering', data.covering, data) })
     }
     if (ownItems(data.own).length) {
-        rows.push({ label: 'Own', value: formatFieldValue('own', data.own, data) })
+        rows.push({ label: 'Amounts', value: formatFieldValue('own', data.own, data) })
     }
     return rows
 }

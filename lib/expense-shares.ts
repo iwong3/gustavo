@@ -17,11 +17,16 @@ export type ShareExpense = {
      *  comes back to the payer's card, so it shrinks everyone's share.
      *  Null/missing ⇒ no refund. */
     taxRefundUsd?: number | null
-    /** Custom split (00050): each listed participant's own items, in the
-     *  expense's currency (USD-only for now). The rest of the cost is shared
-     *  evenly by everyone in the split. Empty or missing ⇒ an even split —
-     *  pre-00050 expenses and caches lack it. */
+    /** Custom split (00050): the amount typed for each listed participant,
+     *  in the expense's currency (USD-only for now). What the amounts don't
+     *  cover — the leftover — goes to `customLeftover`. Empty or missing ⇒ an
+     *  even split (pre-00050 expenses and caches lack it). */
     ownAmounts?: OwnAmount[]
+    /** Who shares a custom split's leftover (00051): 'rest' = the people
+     *  without an amount (so an amount is what that person pays), 'everyone'
+     *  = everyone in the split on top of their amounts (an amount is their
+     *  own items). Null/missing ⇒ 'everyone', how 00050 splits compute. */
+    customLeftover?: CustomLeftover | null
     /** The amount as entered, in the expense's currency. Own amounts are read
      *  as a fraction of it, so they follow the USD value whatever the rate.
      *  Only needed when ownAmounts is set. */
@@ -29,6 +34,12 @@ export type ShareExpense = {
 }
 
 export type OwnAmount = { id: number; amount: number }
+
+export type CustomLeftover = 'rest' | 'everyone'
+export const isCustomLeftover = (v: unknown): v is CustomLeftover => v === 'rest' || v === 'everyone'
+/** The leftover rule an expense uses — null/missing reads as 'everyone'. */
+export const leftoverModeOf = (exp: Pick<ShareExpense, 'customLeftover'>): CustomLeftover =>
+    exp.customLeftover === 'rest' ? 'rest' : 'everyone'
 
 /** What the shares split: the USD value less any tax refund, never below 0. */
 export function shareableUsd(exp: Pick<ShareExpense, 'taxRefundUsd'>, usdValue: number): number {
@@ -54,25 +65,36 @@ export function hasCustomSplit(exp: Pick<ShareExpense, 'ownAmounts' | 'splitBetw
     return effectiveOwnAmounts(exp).length > 0
 }
 
-/**
- * Each person's share of one expense (USD): their own items (custom split,
- * 00050), plus an even slice of whatever the own items don't cover — with no
- * own amounts that's the whole cost, i.e. an even split. A tax refund shrinks
- * every share by the same proportion (shares sum to the NET cost). Treated
- * participants' shares are then split evenly across the coverers (the payer
- * when nobody is marked). Treated people get no entry.
- *
- * Ids are opaque (BIGINT strings at runtime) — compared via String(), and
- * returned as the expense's own id values so callers' map keys stay stable.
- */
-export function expenseShares(exp: ShareExpense, usdValue: number, participantCount: number): PersonShare[] {
-    // Splits are stored as explicit rows, so the split's own size is the
-    // divisor; the trip headcount is only a fallback for a bare "everyone"
-    const splitCount = exp.splitBetween.length || (exp.isEveryone ? participantCount : 0)
-    if (splitCount === 0) return []
-    const net = shareableUsd(exp, usdValue)
+/** One person's part of an expense before refunds and treats (USD, gross). */
+export type SplitPart = {
+    /** Their typed amount (custom split), valued like the expense; 0 if none. */
+    own: number
+    /** Their slice of the leftover (everything, on an even split). */
+    leftover: number
+}
 
-    // Own items in USD: a fraction of the expense, so they track the USD value
+/**
+ * How one expense divides before refunds and treats: each person's typed
+ * amount (custom split) plus their slice of the leftover — the cost the
+ * amounts don't cover. The leftover goes evenly to the people without an
+ * amount ('rest') or to everyone in the split ('everyone'); with no amounts
+ * that's the whole cost to everyone, i.e. an even split. Typed amounts are a
+ * fraction of the expense, so they follow its USD value whatever the rate.
+ * Never mints money from bad data: amounts over the cost shrink to fit, and a
+ * leftover with nobody to take it goes to everyone.
+ */
+export function splitParts(
+    exp: ShareExpense,
+    usdValue: number,
+    participantCount: number
+): { parts: Map<string, SplitPart>; leftover: number; leftoverTo: CustomLeftover; leftoverCount: number } {
+    const parts = new Map<string, SplitPart>()
+    // Splits are stored as explicit rows, so the split's own size is the
+    // divisor; the trip headcount only matters for a bare "everyone"
+    const ids = exp.splitBetween.map((p) => String(p.id))
+    const splitCount = ids.length || (exp.isEveryone ? participantCount : 0)
+    if (splitCount === 0) return { parts, leftover: 0, leftoverTo: 'everyone', leftoverCount: 0 }
+
     const own = new Map<string, number>()
     const costOriginal = exp.costOriginal ?? 0
     let ownTotal = 0
@@ -83,14 +105,43 @@ export function expenseShares(exp: ShareExpense, usdValue: number, participantCo
             ownTotal += usd
         }
     }
-    // Over the cost can't be saved, but never let bad data mint money: shrink
-    // the own items to fit, leaving nothing shared
     const ownScale = ownTotal > usdValue ? usdValue / ownTotal : 1
-    const sharedEach = Math.max(0, usdValue - ownTotal * ownScale) / splitCount
+    const leftover = Math.max(0, usdValue - ownTotal * ownScale)
+
+    const mode = own.size > 0 ? leftoverModeOf(exp) : 'everyone'
+    let takers = mode === 'rest' ? ids.filter((id) => !own.has(id)) : ids
+    if (takers.length === 0) takers = ids
+    const leftoverCount = takers.length || splitCount
+    const each = leftover / leftoverCount
+    const takes = new Set(takers)
+    for (const id of ids) {
+        parts.set(id, {
+            own: (own.get(id) ?? 0) * ownScale,
+            leftover: takes.has(id) ? each : 0,
+        })
+    }
+    return { parts, leftover, leftoverTo: mode, leftoverCount }
+}
+
+/**
+ * Each person's share of one expense (USD): their part from splitParts
+ * (typed amount + slice of the leftover; an even split without amounts),
+ * shrunk by a tax refund's proportion so shares sum to the NET cost. Treated
+ * participants' shares then go evenly to the coverers (the payer when nobody
+ * is marked). Treated people get no entry.
+ *
+ * Ids are opaque (BIGINT strings at runtime) — compared via String(), and
+ * returned as the expense's own id values so callers' map keys stay stable.
+ */
+export function expenseShares(exp: ShareExpense, usdValue: number, participantCount: number): PersonShare[] {
+    const { parts } = splitParts(exp, usdValue, participantCount)
+    if (parts.size === 0) return []
     // Every share shrinks by the refund's proportion, so they sum to net
-    const netScale = usdValue > 0 ? net / usdValue : 0
-    const baseShare = (id: number) =>
-        ((own.get(String(id)) ?? 0) * ownScale + sharedEach) * netScale
+    const netScale = usdValue > 0 ? shareableUsd(exp, usdValue) / usdValue : 0
+    const baseShare = (id: number) => {
+        const part = parts.get(String(id))
+        return part ? (part.own + part.leftover) * netScale : 0
+    }
 
     const inSplit = new Set(exp.splitBetween.map((p) => String(p.id)))
     const covered = new Set(

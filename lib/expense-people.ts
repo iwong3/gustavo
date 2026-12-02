@@ -34,6 +34,9 @@ export type ExpensePeopleInput = {
      *  currency (USD only). Missing ⇒ keep what's stored (older clients don't
      *  know the field and must not wipe it); null or [] ⇒ clear (even split). */
     own_amounts?: { id: string | number; amount: number }[] | null
+    /** Who shares a custom split's leftover (00051): 'rest' | 'everyone'.
+     *  Missing ⇒ keep what's stored; null ⇒ none ('everyone'). */
+    custom_leftover?: unknown
     /** Legacy: first names. */
     paid_by?: string
     split_between?: string[]
@@ -155,14 +158,38 @@ export function effectiveOwnAmounts(own: Map<string, number>, participantIds: st
     return new Map(Array.from(own).filter(([id]) => inSplit.has(id)))
 }
 
+/** Who shares a custom split's leftover (00051); see lib/expense-shares. */
+export type CustomLeftover = 'rest' | 'everyone'
+
+/**
+ * Read `custom_leftover` from a body: undefined = not sent (keep what's
+ * stored), null = none, else 'rest' | 'everyone'. Throws ExpensePeopleError
+ * for anything else.
+ */
+export function parseCustomLeftover(raw: unknown): CustomLeftover | null | undefined {
+    if (raw === undefined) return undefined
+    if (raw === null || raw === '') return null
+    if (raw === 'rest' || raw === 'everyone') return raw
+    throw new ExpensePeopleError('custom_leftover must be "rest" or "everyone"')
+}
+
 /**
  * Custom amounts are USD-only for now, never on a currency exchange, and
- * can't add up to more than the cost — whatever's left over is shared, so
- * less is fine. Compared in whole cents. Throws ExpensePeopleError.
+ * can't add up to more than the cost. With the leftover going to the people
+ * without an amount ('rest'), an amount for EVERY participant leaves nobody
+ * to take the rest — so then they must add up to the cost exactly. Compared
+ * in whole cents. Throws ExpensePeopleError.
  */
 export function validateOwnAmounts(
     own: Map<string, number>,
-    expense: { cost: number; currency: string; isExchange: boolean }
+    expense: {
+        cost: number
+        currency: string
+        isExchange: boolean
+        /** null/undefined ⇒ 'everyone' (00050 splits) */
+        leftover?: CustomLeftover | null
+        participantIds?: string[]
+    }
 ): void {
     if (own.size === 0) return
     if (expense.isExchange) {
@@ -174,10 +201,19 @@ export function validateOwnAmounts(
     let ownCents = 0
     own.forEach((amount) => (ownCents += Math.round(amount * 100)))
     const costCents = Math.round(Number(expense.cost) * 100)
+    const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`
     if (ownCents > costCents) {
-        const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`
         throw new ExpensePeopleError(
             `Custom amounts add up to ${usd(ownCents)}, more than the ${usd(costCents)} cost`
+        )
+    }
+    const everyoneHasOne =
+        expense.participantIds !== undefined &&
+        expense.participantIds.length > 0 &&
+        expense.participantIds.every((id) => own.has(id))
+    if (expense.leftover === 'rest' && everyoneHasOne && ownCents !== costCents) {
+        throw new ExpensePeopleError(
+            `Custom amounts add up to ${usd(ownCents)}, but the cost is ${usd(costCents)}. Leave someone blank to take the rest, or make them add up.`
         )
     }
 }

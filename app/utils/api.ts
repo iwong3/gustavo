@@ -147,6 +147,8 @@ export type AddExpenseData = {
     /** Custom split (00050), USD only: own items per person. null clears
      *  them; leaving it out keeps what's stored. */
     own_amounts?: { id: string; amount: number }[] | null
+    /** Who takes the leftover (00051); null with no amounts. */
+    custom_leftover?: 'rest' | 'everyone' | null
     location?: string | null // location name; null clears it on update
     notes?: string
     local_currency_received?: number | null

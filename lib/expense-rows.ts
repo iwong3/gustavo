@@ -1,4 +1,5 @@
 import pool from '@/lib/db'
+import { isCustomLeftover } from '@/lib/expense-shares'
 
 // Server-side loader for a trip's expenses in the exact shape the client
 // caches (lib/types.ts Expense). Shared by the list GET and by POST/PUT, which
@@ -29,7 +30,7 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
                 e.cost_converted_usd, e.exchange_rate, e.conversion_error,
                 e.category_id, ec.name AS category_name, ec.slug AS category_slug,
                 ec.icon AS category_icon, ec.color AS category_color,
-                e.local_currency_received, e.exchange_fee_local, e.tax_refund_company, e.tax_refund_usd,
+                e.local_currency_received, e.exchange_fee_local, e.tax_refund_company, e.tax_refund_usd, e.custom_leftover,
                 e.location_id, l.name AS location_name,
                 e.google_place_id,
                 pd.name AS place_name, pd.address AS place_address,
@@ -139,6 +140,7 @@ export async function loadTripExpenses(tripId: number, onlyIds?: number[]) {
             coveredParticipants,
             coveringParticipants,
             ownAmounts,
+            customLeftover: isCustomLeftover(e.custom_leftover) ? e.custom_leftover : null,
             isEveryone:
                 splitBetween.length === activeIds.length &&
                 activeIds.every((id) => splitBetween.some((u) => String(u.id) === id)),

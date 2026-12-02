@@ -31,8 +31,10 @@ with `?expenseId=` that one expense's full, uncapped history.
   (DELETEs = old split, INSERTs = new) and folded into the expense's own entry
   as synthetic **`split` / `covered` / `covering`** name lists — the diff then shows
   "Split: + Marco" — plus **`own`** (custom split amounts, 00050): a
-  `[{ name, amount }]` list the card diffs per person ("Own: Jenny ~~$40~~ →
-  $45 + Marco $5"; emptied = "Even split"), and a created expense's detail
+  `[{ name, amount }]` list the card diffs per person ("Amounts: Jenny ~~$40~~ →
+  $45 + Marco $5"; emptied = "Even split"). The expense's own `custom_leftover`
+  column diffs as "Leftover goes to: The rest → Everyone" — only between two
+  set values (turning amounts on/off is the Amounts row). A created expense's detail
   line reads "split 3 ways, custom". A split saved with no expense row gets a synthesized update
   entry. Split rows are matched on `expense_id` *inside the JSON*, not
   `record_id` (deleted split rows no longer exist in the live table).

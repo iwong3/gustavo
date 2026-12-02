@@ -5,7 +5,7 @@ import { IconAlertTriangle, IconGift } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
 import { colors } from '@/lib/colors'
-import { effectiveOwnAmounts, hasCustomSplit, shareableUsd } from '@/lib/expense-shares'
+import { hasCustomSplit, shareableUsd, splitParts } from '@/lib/expense-shares'
 import { expenseShareForUser } from '@/lib/spend'
 import { isTaxFree, taxRefundUsd } from '@/lib/tax-refund'
 import { FormattedMoney } from 'utils/currency'
@@ -359,40 +359,35 @@ export const DrawerReceipt = ({
     // A coverer's row is bigger than the base share; say why. The extra is
     // whatever the engine gave them beyond their own share (none if they're
     // outside the split, e.g. a payer who isn't eating).
-    // Custom split (00050): each person's own items + an even slice of the
-    // rest (lib/expense-shares). Own amounts are a fraction of the expense,
-    // valued like it; every part shrinks by the refund's proportion.
+    // Each person's part before refunds and treats — typed amount (custom
+    // split, 00050/00051) + slice of the leftover — from the same rule the
+    // debts use (lib/expense-shares splitParts); every part shrinks by the
+    // refund's proportion
     const custom = hasCustomSplit(expense)
-    const ownUsdById = new Map<string, number>()
-    if (custom && expense.costOriginal > 0) {
-        for (const o of effectiveOwnAmounts(expense)) {
-            ownUsdById.set(String(o.id), (o.amount / expense.costOriginal) * costUsd)
-        }
-    }
-    let ownTotalUsd = 0
-    ownUsdById.forEach((v) => (ownTotalUsd += v))
-    const sharedUsd = Math.max(0, costUsd - ownTotalUsd)
-    const sharedEach = splitCount > 0 ? sharedUsd / splitCount : 0
+    const { parts, leftover, leftoverTo } = splitParts(expense, costUsd, tripParticipantCount)
     const netScale = costUsd > 0 ? netUsd / costUsd : 0
     // A person's own share before treats move it (what they'd pay untreated)
-    const baseShareOf = (user: UserSummary) =>
-        !splitIds.has(String(user.id))
-            ? 0
-            : custom
-              ? ((ownUsdById.get(String(user.id)) ?? 0) + sharedEach) * netScale
-              : splitCost
-    // "$30.00 own + $10.00 shared (− $4.00 refund)" — why a custom row is
-    // what it is. Null on even splits (the header's "each" says it).
+    const baseShareOf = (user: UserSummary) => {
+        const part = parts.get(String(user.id))
+        return part ? (part.own + part.leftover) * netScale : 0
+    }
+    // Why a custom row is what it is. Leftover to everyone: "$30.00 own +
+    // $10.00 shared". To the rest: blanks say "the rest". Either way any
+    // refund comes off. Null on even splits (the header's "each" says it).
     const breakdownFor = (user: UserSummary): string | null => {
-        if (!custom || !splitIds.has(String(user.id))) return null
+        const part = parts.get(String(user.id))
+        if (!custom || !part) return null
         const usd = FormattedMoney('USD')
-        const own = ownUsdById.get(String(user.id)) ?? 0
-        const parts: string[] = []
-        if (own > 0.005) parts.push(`${usd.format(own)} own`)
-        if (sharedEach > 0.005) parts.push(own > 0.005 ? `${usd.format(sharedEach)} shared` : 'shared only')
-        let text = parts.join(' + ')
-        const refundPart = (own + sharedEach) * (1 - netScale)
-        if (refundPart > 0.005) text += ` − ${usd.format(refundPart)} refund`
+        const items: string[] = []
+        if (leftoverTo === 'everyone') {
+            if (part.own > 0.005) items.push(`${usd.format(part.own)} own`)
+            if (part.leftover > 0.005) items.push(part.own > 0.005 ? `${usd.format(part.leftover)} shared` : 'shared only')
+        } else if (part.leftover > 0.005) {
+            items.push(part.own > 0.005 ? `${usd.format(part.own)} + the rest` : 'the rest')
+        }
+        let text = items.join(' + ')
+        const refundPart = (part.own + part.leftover) * (1 - netScale)
+        if (refundPart > 0.005) text += `${text ? ' ' : ''}− ${usd.format(refundPart)} refund`
         return text || null
     }
 
@@ -422,9 +417,9 @@ export const DrawerReceipt = ({
         (splitCount === 1 ? 'Not split' : `Split ${splitCount} ways`) + (custom ? ' · custom' : '')
     // With treats, rows differ from the even split — "each" would be a lie
     const perHeadLabel = custom
-        ? sharedUsd > 0.005
-            ? `${FormattedMoney('USD').format(sharedUsd)} shared`
-            : 'own items'
+        ? leftover > 0.005
+            ? `${FormattedMoney('USD').format(leftover)} ${leftoverTo === 'everyone' ? 'shared' : 'left over'}`
+            : 'set amounts'
         : `${FormattedMoney('USD').format(splitCost)} ${
               treatedNames.length > 0 ? 'base share' : 'each'
           }`
