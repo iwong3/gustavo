@@ -13,6 +13,8 @@ import { DrawerStatTiles } from 'components/receipts/drawer/drawer-stat-tiles'
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 import {
     currentUserId,
+    customSplitExpense,
+    customTaxFreeExpense,
     expenses,
     ivan,
     jenny,
@@ -170,6 +172,30 @@ export default function ExpenseDetailGallery() {
                         expenseIndex={4}
                         totalExpenses={32}
                         dayNumber={4}
+                        totalDays={12}
+                    />
+                </Specimen>
+                <Specimen label="custom split (00050) — own items + the shared $30 ($10 each); rows say why">
+                    <DrawerReceipt
+                        expense={customSplitExpense}
+                        costUsd={100}
+                        currentUserId={currentUserId}
+                        tripParticipantCount={participants.length}
+                        expenseIndex={6}
+                        totalExpenses={32}
+                        dayNumber={3}
+                        totalDays={12}
+                    />
+                </Specimen>
+                <Specimen label="custom split + tax free — own items add up; each row shrinks by its part of the refund">
+                    <DrawerReceipt
+                        expense={customTaxFreeExpense}
+                        costUsd={200}
+                        currentUserId={currentUserId}
+                        tripParticipantCount={participants.length}
+                        expenseIndex={4}
+                        totalExpenses={32}
+                        dayNumber={2}
                         totalDays={12}
                     />
                 </Specimen>

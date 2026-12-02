@@ -38,6 +38,7 @@ const FIELD_LABELS: Record<string, string> = {
     split: 'Split',
     covered: 'Covered',
     covering: 'Covering',
+    own: 'Own',
 }
 
 // Fields to exclude from diffs (internal/noisy).
@@ -164,11 +165,12 @@ function resolveIdFields(data: Data, maps: Maps): Data {
 // every row of a transaction with the same changed_at (now()), so grouping
 // split rows by expense + changed_at recovers each save's before/after split:
 // DELETEs are the old split, INSERTs the new one. It's then folded into the
-// expense's own entry as synthetic `split` / `covered` / `covering` fields, so the feed
+// expense's own entry as synthetic `split` / `covered` / `covering` / `own` fields, so the feed
 // shows "Split: +Marco" rather than 2N "Added/Removed X from split" rows.
 
-// participant name → covered-by name (treated) + whether they cover treats
-type SplitSide = Map<string, { by: string | null; covers: boolean }>
+// participant name → covered-by name (treated), whether they cover treats,
+// and their own amount in a custom split (00050; null = none)
+type SplitSide = Map<string, { by: string | null; covers: boolean; own: number | null }>
 type SplitGroup = {
     expenseId: number
     changedAt: string
@@ -187,8 +189,25 @@ const coveredNames = (side: SplitSide) =>
 const coveringNames = (side: SplitSide) =>
     Array.from(side.entries()).filter(([, v]) => v.covers).map(([n]) => n).sort()
 
+// Custom split own amounts, by name: [{ name, amount }] (empty = even split)
+const ownAmountsOf = (side: SplitSide) =>
+    Array.from(side.entries())
+        .filter(([, v]) => v.own !== null)
+        .map(([name, v]) => ({ name, amount: v.own as number }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+// NUMERIC arrives as a string (live rows) or a number (audit JSON)
+const ownOf = (v: unknown): number | null => {
+    const n = v === null || v === undefined ? NaN : Number(v)
+    return Number.isFinite(n) && n > 0 ? n : null
+}
+
 function splitFields(side: SplitSide): Data {
-    return { split: names(side), covered: coveredNames(side), covering: coveringNames(side) }
+    return {
+        split: names(side),
+        covered: coveredNames(side),
+        covering: coveringNames(side),
+        own: ownAmountsOf(side),
+    }
 }
 
 type AuditRow = {
@@ -242,10 +261,18 @@ function groupSplitRows(rows: AuditRow[], users: Map<number, string>): Map<strin
         const oldName = person(row.old_data?.user_id)
         const newName = person(row.new_data?.user_id)
         if (row.old_data && oldName) {
-            g.before.set(oldName, { by: person(row.old_data.covered_by), covers: Boolean(row.old_data.covers) })
+            g.before.set(oldName, {
+                by: person(row.old_data.covered_by),
+                covers: Boolean(row.old_data.covers),
+                own: ownOf(row.old_data.own_amount),
+            })
         }
         if (row.new_data && newName) {
-            g.after.set(newName, { by: person(row.new_data.covered_by), covers: Boolean(row.new_data.covers) })
+            g.after.set(newName, {
+                by: person(row.new_data.covered_by),
+                covers: Boolean(row.new_data.covers),
+                own: ownOf(row.new_data.own_amount),
+            })
         }
     }
     return groups
@@ -363,7 +390,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         const liveSplits = new Map<number, SplitSide>()
         if (deletedExpenseIds.size > 0) {
             const liveRes = await pool.query(
-                `SELECT expense_id, user_id, covered_by, covers FROM expense_participants
+                `SELECT expense_id, user_id, covered_by, covers, own_amount FROM expense_participants
                 WHERE expense_id = ANY($1::bigint[])`,
                 [Array.from(deletedExpenseIds)]
             )
@@ -374,6 +401,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                 side.set(who, {
                     by: r.covered_by ? maps.users.get(Number(r.covered_by)) ?? 'Unknown' : null,
                     covers: Boolean(r.covers),
+                    own: ownOf(r.own_amount),
                 })
                 liveSplits.set(eid, side)
             }

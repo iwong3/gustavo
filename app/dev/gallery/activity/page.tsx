@@ -31,6 +31,8 @@ const fieldLabels: Record<string, string> = {
     amount_usd: 'Amount',
     split: 'Split',
     covered: 'Covered',
+    covering: 'Covering',
+    own: 'Own',
 }
 
 const ignoredFields = new Set([
@@ -127,6 +129,54 @@ const expenseDelete = make({
     recordDeleted: true, canRestore: true,
 })
 
+// ── Custom split (00050): synthetic `own` = [{ name, amount }] ──
+
+const pastaId = 777
+const pasta = {
+    name: 'Pasta Bar dinner', cost_original: 100, currency: 'USD', category_id: 'Food',
+    paid_by: 'Ivan Wong', split: ['Ivan Wong', 'Jenny Lee', 'Marco Rossi'], covered: [],
+}
+const ownIvanJenny = [
+    { name: 'Ivan Wong', amount: 30 },
+    { name: 'Jenny Lee', amount: 40 },
+]
+const customAdd = make({
+    recordId: pastaId, tableName: 'expenses', action: 'INSERT', oldData: null,
+    newData: { ...pasta, own: ownIvanJenny },
+    changedBy: ivan, changedAt: '2026-09-25T20:12:00Z', intent: 'create',
+    subject: { kind: 'expense', name: 'Pasta Bar dinner' },
+})
+const customEdit = make({
+    recordId: pastaId, tableName: 'expenses', action: 'UPDATE',
+    oldData: { ...pasta, own: ownIvanJenny },
+    newData: {
+        ...pasta,
+        own: [
+            { name: 'Ivan Wong', amount: 30 },
+            { name: 'Jenny Lee', amount: 45 },
+            { name: 'Marco Rossi', amount: 5 },
+        ],
+    },
+    changedBy: jenny, changedAt: '2026-09-25T20:30:00Z', intent: 'update',
+    subject: { kind: 'expense', name: 'Pasta Bar dinner' },
+})
+const backToEven = make({
+    tableName: 'expenses', action: 'UPDATE',
+    oldData: { ...taxi, cost_original: 4800, split: taxiSplit4, covered: [], own: [{ name: 'Marco Rossi', amount: 20 }] },
+    newData: { ...taxi, cost_original: 4800, split: taxiSplit4, covered: [], own: [] },
+    changedBy: marco, changedAt: '2026-09-25T21:40:00Z', intent: 'update',
+    subject: { kind: 'expense', name: 'Taxi to Shinjuku' },
+})
+const customDelete = make({
+    tableName: 'expenses', action: 'UPDATE',
+    oldData: { ...pasta, name: 'Konbini run', deleted_at: null, own: [{ name: 'Marco Rossi', amount: 15.8 }] },
+    newData: { ...pasta, name: 'Konbini run', deleted_at: '2026-09-25T22:05:00Z', own: [{ name: 'Marco Rossi', amount: 15.8 }] },
+    changedBy: priya, changedAt: '2026-09-25T22:05:00Z', intent: 'delete',
+    subject: { kind: 'expense', name: 'Konbini run' },
+    recordDeleted: true, canRestore: true,
+})
+const customDay = [customDelete, backToEven, customEdit, customAdd]
+
 // ── Payments ──
 
 const payment = make({
@@ -217,6 +267,9 @@ export default function ActivityGallery() {
                 </Specimen>
                 <Specimen label="people + trip">
                     <List entries={earlier} />
+                </Specimen>
+                <Specimen label="custom split (00050): add “split 3 ways, custom”, Own diffs, back to even, delete snapshot">
+                    <List entries={customDay} />
                 </Specimen>
             </SpecimenGroup>
 

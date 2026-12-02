@@ -45,11 +45,23 @@ const PERSON_FIELDS = new Set(['paid_by', 'reported_by', 'covered_by', 'from_use
 const DATE_FIELDS = new Set(['date', 'start_date', 'end_date', 'settled_on'])
 const LIST_FIELDS = new Set(['split', 'covered', 'covering'])
 
+/** Custom split own amounts (00050), as the activity API sends them. */
+type OwnItem = { name: string; amount: number }
+const ownItems = (v: unknown): OwnItem[] =>
+    Array.isArray(v)
+        ? v.filter((o): o is OwnItem => !!o && typeof o === 'object' && 'name' in o && 'amount' in o)
+        : []
+const formatOwn = (o: OwnItem) => `${firstName(o.name)} ${formatUsd(Number(o.amount), 2)}`
+
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v))
 
 function formatFieldValue(field: string, value: unknown, data: Record<string, unknown> | null): string {
     if (value === null || value === undefined || value === '') return '—'
     if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+    if (field === 'own') {
+        const items = ownItems(value)
+        return items.length ? items.map(formatOwn).join(', ') : 'Even split'
+    }
     if (field === 'cost_original' || field === 'local_currency_received' || field === 'exchange_fee_local') {
         const n = num(value)
         const currency = String(data?.currency ?? 'USD')
@@ -96,6 +108,8 @@ type DiffRow = {
     /** split/covered: who joined and who left */
     added: string[]
     removed: string[]
+    /** own (custom split amounts): each person whose amount changed */
+    ownChanges: { name: string; from: number | null; to: number | null }[]
     time: string // only rendered on merged rows
     reverted: boolean
 }
@@ -135,10 +149,23 @@ function toDiffRow(
     time: string,
     reverted: boolean
 ): DiffRow {
-    const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : [])
+    const list = (v: unknown) => (Array.isArray(v) && c.field !== 'own' ? v.map(String) : [])
     const before = list(c.from)
     const after = list(c.to)
+    // Own amounts: per person, old → new (null = none)
+    const ownChanges: DiffRow['ownChanges'] = []
+    if (c.field === 'own') {
+        const was = new Map(ownItems(c.from).map((o) => [o.name, Number(o.amount)]))
+        const now = new Map(ownItems(c.to).map((o) => [o.name, Number(o.amount)]))
+        const people = Array.from(new Set([...Array.from(was.keys()), ...Array.from(now.keys())])).sort()
+        for (const name of people) {
+            const from = was.get(name) ?? null
+            const to = now.get(name) ?? null
+            if (from !== to) ownChanges.push({ name: firstName(name), from, to })
+        }
+    }
     return {
+        ownChanges,
         field: c.field,
         from: formatFieldValue(c.field, c.from, ent.oldData),
         to: formatFieldValue(c.field, c.to, ent.newData),
@@ -337,6 +364,9 @@ function snapshotRows(entry: ActivityEntry, context: ActivityContext) {
     if (Array.isArray(data.covering) && data.covering.length) {
         rows.push({ label: 'Covering', value: formatFieldValue('covering', data.covering, data) })
     }
+    if (ownItems(data.own).length) {
+        rows.push({ label: 'Own', value: formatFieldValue('own', data.own, data) })
+    }
     return rows
 }
 
@@ -357,7 +387,10 @@ function subLine(model: ActivityCardModel, context: ActivityContext): string {
         if (data.category_id) parts.push(String(data.category_id))
         if (data.paid_by) parts.push(`${firstName(data.paid_by)} paid`)
         if (Array.isArray(data.split) && data.split.length) {
-            parts.push(data.split.length === 1 ? 'not split' : `split ${data.split.length} ways`)
+            parts.push(
+                (data.split.length === 1 ? 'not split' : `split ${data.split.length} ways`) +
+                    (ownItems(data.own).length ? ', custom' : '')
+            )
         }
     }
     if (
@@ -395,6 +428,45 @@ const labelSx = {
 const valueSx = { fontSize: 11.5, lineHeight: 1.5, minWidth: 0, wordBreak: 'break-word' } as const
 
 function DiffValue({ row }: { row: DiffRow }) {
+    if (row.field === 'own') {
+        // Cleared entirely: the expense went back to an even split
+        if (row.to === 'Even split') {
+            return (
+                <Box component="span" sx={valueSx}>
+                    <Box component="span" sx={{ fontWeight: 700 }}>Even split</Box>
+                    {row.reverted && <Reverted />}
+                </Box>
+            )
+        }
+        const usd = (n: number) => formatUsd(n, 2)
+        return (
+            <Box component="span" sx={{ ...valueSx, display: 'flex', flexWrap: 'wrap', columnGap: 0.75 }}>
+                {row.ownChanges.map((o) => (
+                    <Box component="span" key={o.name}>
+                        {o.from === null ? (
+                            <Box component="span" sx={{ color: toneColors.positive, fontWeight: 600 }}>
+                                + {o.name} {usd(o.to as number)}
+                            </Box>
+                        ) : o.to === null ? (
+                            <Box component="span" sx={{ color: toneColors.negative, fontWeight: 600 }}>
+                                − {o.name} {usd(o.from)}
+                            </Box>
+                        ) : (
+                            <>
+                                {o.name}{' '}
+                                <Box component="span" sx={{ color: 'text.secondary', textDecoration: 'line-through' }}>
+                                    {usd(o.from)}
+                                </Box>
+                                <Box component="span" sx={{ color: 'text.secondary' }}>{' → '}</Box>
+                                <Box component="span" sx={{ fontWeight: 700 }}>{usd(o.to)}</Box>
+                            </>
+                        )}
+                    </Box>
+                ))}
+                {row.reverted && <Reverted />}
+            </Box>
+        )
+    }
     if (LIST_FIELDS.has(row.field)) {
         return (
             <Box component="span" sx={{ ...valueSx, display: 'flex', flexWrap: 'wrap', columnGap: 0.75 }}>

@@ -97,6 +97,11 @@ export type Expense = {
     /** Who chips in for the treated shares (00047); empty ⇒ the payer.
      *  Optional: expenses cached before then lack it. */
     coveringParticipants?: UserSummary[]
+    /** Custom split (00050): participants' own items, in the expense's
+     *  currency (USD-only for now); the rest is shared evenly. Empty ⇒ an
+     *  even split. Optional: expenses cached before then lack it. Shares come
+     *  from lib/expense-shares — never divide by hand. */
+    ownAmounts?: { id: number; amount: number }[]
     isEveryone: boolean
     notes: string
     receiptImageUrl: string | null

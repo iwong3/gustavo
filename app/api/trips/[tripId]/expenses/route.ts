@@ -10,9 +10,11 @@ import { upsertPlaceDetails, type PlaceUpsertBody } from '@/lib/place-details'
 import {
     effectiveCovered,
     effectiveCovering,
+    effectiveOwnAmounts,
     ExpensePeopleError,
     loadTripRoster,
     resolveExpensePeople,
+    validateOwnAmounts,
     type ExpensePeopleInput,
 } from '@/lib/expense-people'
 
@@ -110,6 +112,13 @@ export async function POST(
             const participantIds = people.participantIds!
             const coveredIds = effectiveCovered(people.coveredIds ?? new Set(), participantIds, payerId)
             const coveringIds = effectiveCovering(people.coveringIds ?? new Set(), participantIds, coveredIds)
+            // Custom split: own items, the rest shared (USD only, ≤ the cost)
+            const ownAmounts = effectiveOwnAmounts(people.ownAmounts ?? new Map(), participantIds)
+            validateOwnAmounts(ownAmounts, {
+                cost: body.cost,
+                currency: body.currency,
+                isExchange: Boolean(body.local_currency_received),
+            })
 
             // Resolve location name → location ID (optional)
             let locationId: number | null = null
@@ -138,11 +147,12 @@ export async function POST(
             const expId = expenseRes.rows[0].id
 
             // Insert expense_participants: covered_by marks the treated,
-            // covers who chips in for them (none ⇒ the payer)
+            // covers who chips in for them (none ⇒ the payer), own_amount
+            // their own items in a custom split
             for (const userId of participantIds) {
                 await client.query(
-                    `INSERT INTO expense_participants (expense_id, user_id, covered_by, covers) VALUES ($1, $2, $3, $4)`,
-                    [expId, userId, coveredIds.has(userId) ? payerId : null, coveringIds.has(userId)]
+                    `INSERT INTO expense_participants (expense_id, user_id, covered_by, covers, own_amount) VALUES ($1, $2, $3, $4, $5)`,
+                    [expId, userId, coveredIds.has(userId) ? payerId : null, coveringIds.has(userId), ownAmounts.get(userId) ?? null]
                 )
             }
 

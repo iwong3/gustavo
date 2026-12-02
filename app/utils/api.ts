@@ -144,6 +144,9 @@ export type AddExpenseData = {
     covered_participant_ids?: string[]
     /** Who chips in for the treated shares; empty ⇒ the payer covers. */
     covering_participant_ids?: string[]
+    /** Custom split (00050), USD only: own items per person. null clears
+     *  them; leaving it out keeps what's stored. */
+    own_amounts?: { id: string; amount: number }[] | null
     location?: string | null // location name; null clears it on update
     notes?: string
     local_currency_received?: number | null

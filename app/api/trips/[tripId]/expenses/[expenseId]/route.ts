@@ -12,9 +12,11 @@ import { upsertPlaceDetails, type PlaceUpsertBody } from '@/lib/place-details'
 import {
     effectiveCovered,
     effectiveCovering,
+    effectiveOwnAmounts,
     ExpensePeopleError,
     loadTripRoster,
     resolveExpensePeople,
+    validateOwnAmounts,
     type ExpensePeopleInput,
 } from '@/lib/expense-people'
 
@@ -189,29 +191,61 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                 )
             }
 
-            // Update the split and/or who's covered, if either was sent
-            if (people.participantIds !== undefined || people.coveredIds !== undefined) {
-                // Split unchanged → keep the existing participants (read
-                // before they're deleted below)
-                let participantIds = people.participantIds
-                if (participantIds === undefined) {
-                    const existingRes = await client.query(
-                        'SELECT user_id FROM expense_participants WHERE expense_id = $1',
-                        [expenseIdNum]
-                    )
-                    participantIds = existingRes.rows.map((r: { user_id: number | string }) => String(r.user_id))
-                }
+            // The split as stored: participants, treats and own amounts are
+            // one unit — whatever this update doesn't send is kept from here
+            const storedRes = await client.query(
+                'SELECT user_id, covered_by, covers, own_amount FROM expense_participants WHERE expense_id = $1',
+                [expenseIdNum]
+            )
+            const stored = storedRes.rows.map((r) => ({
+                id: String(r.user_id),
+                covered: r.covered_by != null,
+                covers: Boolean(r.covers),
+                own: r.own_amount != null ? parseFloat(r.own_amount) : null,
+            }))
+            const participantIds = people.participantIds ?? stored.map((r) => r.id)
 
-                // The payer after this update: covered shares are theirs
-                const payerIdRes = await client.query(
-                    'SELECT paid_by FROM expenses WHERE id = $1',
-                    [expenseIdNum]
+            // Custom split: a body without own_amounts (an older client)
+            // keeps the stored ones for whoever is still in the split
+            const ownAmounts = effectiveOwnAmounts(
+                people.ownAmounts ??
+                    new Map(stored.filter((r) => r.own != null).map((r) => [r.id, r.own as number])),
+                participantIds
+            )
+            // The expense after this update: the payer covers treats, and
+            // own amounts must still fit its cost and currency (a cost-only
+            // edit can push them over)
+            const expRes = await client.query(
+                'SELECT paid_by, cost_original, currency, local_currency_received FROM expenses WHERE id = $1',
+                [expenseIdNum]
+            )
+            const exp = expRes.rows[0]
+            validateOwnAmounts(ownAmounts, {
+                cost: parseFloat(exp.cost_original),
+                currency: exp.currency,
+                isExchange: exp.local_currency_received != null,
+            })
+
+            // Rewrite the split if any part of it was sent
+            if (
+                people.participantIds !== undefined ||
+                people.coveredIds !== undefined ||
+                people.ownAmounts !== undefined
+            ) {
+                const expPayerId = String(exp.paid_by)
+                // Unset only when neither split nor treats were sent (an
+                // own-amounts-only update): keep the stored treats then
+                const coveredIds = effectiveCovered(
+                    people.coveredIds ?? new Set(stored.filter((r) => r.covered).map((r) => r.id)),
+                    participantIds,
+                    expPayerId
                 )
-                const expPayerId = String(payerIdRes.rows[0].paid_by)
-                const coveredIds = effectiveCovered(people.coveredIds ?? new Set(), participantIds, expPayerId)
-                const coveringIds = effectiveCovering(people.coveringIds ?? new Set(), participantIds, coveredIds)
+                const coveringIds = effectiveCovering(
+                    people.coveringIds ?? new Set(stored.filter((r) => r.covers).map((r) => r.id)),
+                    participantIds,
+                    coveredIds
+                )
 
-                // Delete existing participants
                 await client.query(
                     'DELETE FROM expense_participants WHERE expense_id = $1',
                     [expenseIdNum]
@@ -219,8 +253,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
                 for (const uid of participantIds) {
                     await client.query(
-                        'INSERT INTO expense_participants (expense_id, user_id, covered_by, covers) VALUES ($1, $2, $3, $4)',
-                        [expenseIdNum, uid, coveredIds.has(uid) ? expPayerId : null, coveringIds.has(uid)]
+                        'INSERT INTO expense_participants (expense_id, user_id, covered_by, covers, own_amount) VALUES ($1, $2, $3, $4, $5)',
+                        [
+                            expenseIdNum,
+                            uid,
+                            coveredIds.has(uid) ? expPayerId : null,
+                            coveringIds.has(uid),
+                            ownAmounts.get(uid) ?? null,
+                        ]
                     )
                 }
             }

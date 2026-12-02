@@ -114,5 +114,7 @@ Stack: Next.js 15 (App Router) + React 19 + TypeScript, MUI v7, Zustand 5, Neon 
   re-checks it on every API request. Sign out only via `useSignOut()` (wipes the
   persisted query cache), never a bare `signOut()`.
 - Debt calculation: `lib/debt.ts` + `lib/debt-proof.ts` (plans, proof math); debt UI: `app/components/debt/`
+- Per-expense shares (even split, custom amounts, treats, tax refunds): `expenseShares()` in
+  `lib/expense-shares.ts` — the one rule every debt/spend number uses; never divide a cost by hand
 - Types: `lib/types.ts` (expenses), `lib/health-types.ts` (health)
 - Migrations: `database/migrations/` (numbered SQL, runner `scripts/db/migrate.js`)

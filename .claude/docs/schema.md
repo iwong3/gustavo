@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00049**. When you add a migration, update this doc in the same change.
+> Current through migration **00050**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -120,6 +120,7 @@ expense_participants
   user_id BIGINT FK -> users
   covered_by BIGINT FK -> users (nullable) -- set = treated: share absorbed by the coverers, no debt of its own (value = payer id)
   covers BOOLEAN NOT NULL DEFAULT false -- chips in for the treated shares, split evenly across covers rows; none = the payer covers (00047)
+  own_amount NUMERIC(12,2) (nullable, > 0) -- custom split: what this person had by themselves, USD expenses only; NULL = nothing of their own (00050)
   UNIQUE(expense_id, user_id)
 
 settlements -- recorded debt payments between trip participants (00038)
@@ -406,6 +407,7 @@ users 1──* settlements (from_user_id, to_user_id, created_by)
 - **"Everyone" split detection** — compare expense_participants count to trip_participants count for that trip. No separate flag column.
 - **Local-currency spend + exchange fees** — a currency exchange row is a cash pot (USD paid → local charged; `exchange_fee_local` is the refunded ATM fee inside it, 00048). Spend summaries count the cash once: local expenses draw down their payer's pot into their own category, the leftover stays on the exchange rows, overspend is scaled to the cash exchanged (with a warning), and refunded fees are excluded. Applies only to currencies the trip has an exchange in, so older trips keep today's valuation. Math: `computeSpendAttribution()` in `lib/spend.ts`; debts keep `getExpenseUsdValue`. Design: `.claude/docs/plans/plan-local-currency-spend.md`.
 - **Covered participants (treats)** — `expense_participants.covered_by` set marks a treated participant: their share accrues no debt of their own. The treated shares split evenly across the expense's `covers = true` rows (the "Cover" column); with no covers rows the payer absorbs them (pre-00047 behavior). Math: `expenseShares()` in `lib/spend.ts`; covered/covers people must be in the split and are mutually exclusive.
+- **Custom split amounts (00050)** — `expense_participants.own_amount` is a participant's own items. Shares = own amount + an even slice of the shared part (cost − Σ own amounts, split across EVERY participant); no own amounts = today's even split. All of it is scaled by net/gross when there's a tax refund, then treats move as usual. The API keeps own amounts USD-only (non-USD / currency-exchange rows reject them), requires each to be > 0 and in the split, and rejects a set that adds up to more than the cost (compared in cents). A PUT that omits `ownAmounts` keeps the stored ones (stale PWA clients can't wipe them). Math: `expenseShares()` in `lib/expense-shares.ts`.
 - **Users without email** — some participants don't have Google accounts. They have `email = NULL` and cannot log in, but can be referenced as payers/participants.
 - **Trip ownership** — `trips.created_by` determines the owner. The owner is also recorded as a participant with `role = 'owner'`.
 - **Multi-currency trips (00035)** — `trip_currencies` is the source of truth for the expense form's currency options; `trip_countries` records destinations. Legacy `trips.currency` is backfilled into `trip_currencies` and awaits a drop migration.
