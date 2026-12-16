@@ -13,44 +13,47 @@ export type DockTab = {
     icon: React.ComponentType<{ size?: number; stroke?: number }>
 }
 
-// Every move takes the same time, however far
-const PILL_MS = 240
-// A gentle start and a soft landing
-const BEZIER = [0.4, 0, 0.2, 1] as const
-const PILL_EASE = `cubic-bezier(${BEZIER.join(', ')})`
+// Apple-style spring (the same shape as Motion's { visualDuration: 0.4,
+// bounce: 0.2 }): it reads as arrived after ~400ms, then settles with a hint
+// of overshoot. Same time for every jump, however far. A 240ms eased slide
+// moved so far per screen redraw on long jumps that the pill seemed to land
+// on each tab it crossed.
+const VISUAL_S = 0.4
+const BOUNCE = 0.2
+const OMEGA = (2 * Math.PI) / (VISUAL_S * 1.2) // natural frequency, rad/s
+const ZETA = 1 - BOUNCE // damping ratio (<1: a little overshoot)
+const OMEGA_D = OMEGA * Math.sqrt(1 - ZETA * ZETA)
+// Run until it's within ~0.3px of a 4-tab jump; keyframes every ~16ms
+const SPRING_MS = 650
+const STEPS = 40
 
-/** PILL_EASE in JS — to know where an interrupted slide is right now */
-const ease = (() => {
-    const [x1, y1, x2, y2] = BEZIER
-    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx
-    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by
-    const sx = (t: number) => ((ax * t + bx) * t + cx) * t
-    const sy = (t: number) => ((ay * t + by) * t + cy) * t
-    return (x: number) => {
-        if (x <= 0) return 0
-        if (x >= 1) return 1
-        let t = x
-        for (let i = 0; i < 8; i++) {
-            const dx = sx(t) - x
-            const d = (3 * ax * t + 2 * bx) * t + cx
-            if (Math.abs(dx) < 1e-5 || Math.abs(d) < 1e-6) break
-            t = Math.min(1, Math.max(0, t - dx / d))
+/**
+ * Position and velocity (px, px/s) of a damped spring heading to 0, from
+ * offset x0 moving at v0. Closed form, so an interrupted slide can hand its
+ * exact position AND momentum to the next one.
+ */
+function spring(x0: number, v0: number) {
+    const a = x0
+    const b = (v0 + ZETA * OMEGA * x0) / OMEGA_D
+    return (tMs: number) => {
+        const t = tMs / 1000
+        const decay = Math.exp(-ZETA * OMEGA * t)
+        const cos = Math.cos(OMEGA_D * t)
+        const sin = Math.sin(OMEGA_D * t)
+        return {
+            x: decay * (a * cos + b * sin),
+            v: decay * ((OMEGA_D * b - ZETA * OMEGA * a) * cos - (ZETA * OMEGA * b + OMEGA_D * a) * sin),
         }
-        return sy(t)
     }
-})()
+}
 
 /**
  * The tab bar inside the bottom dock. The active marker is ONE cream pill
- * that slides between tabs.
+ * that slides between tabs on a spring.
  *
  * At rest the pill sits on the active tab by plain CSS. A move is a Web
- * Animation of `translateX` in plain pixels, from the old spot to zero. It
- * used to be a CSS transition on `translateX(calc(i * (100% + 4px)))`, but a
- * box-size-dependent calc() transform can't always run on the compositor. It
- * then ran on the main thread, which the new route was busy rendering at that
- * moment, so it dropped frames: on far jumps the pill skipped across the tabs
- * in between, which read as flicker.
+ * Animation of `translateX` in plain pixels (compositor-friendly), from the
+ * old spot to zero offset, with the spring precomputed into keyframes.
  *
  * It moves the moment a tab is tapped, not when the route has loaded: a tap
  * sets a pending target that wins until `activeHref` next changes (the
@@ -82,9 +85,13 @@ export function DockTabBar({
     const navRef = useRef<HTMLElement>(null)
     const pillRef = useRef<HTMLDivElement>(null)
     const prevIndexRef = useRef(index)
-    // The slide in flight, if any, so a tap mid-slide starts the next one
-    // from where the pill really is
-    const runRef = useRef<{ from: number; to: number; anim: Animation } | null>(null)
+    // The spring in flight, if any, so a tap mid-slide starts the next one
+    // from where the pill really is, keeping its momentum
+    const runRef = useRef<{
+        endX: number
+        at: ReturnType<typeof spring>
+        anim: Animation
+    } | null>(null)
 
     // Before paint: the pill has already jumped to the new tab (its CSS), so
     // the animation runs from the old spot back to zero offset
@@ -95,26 +102,30 @@ export function DockTabBar({
         const pill = pillRef.current
         if (from === index || !nav || !pill) return
 
-        // Where the slide in flight (if any) has got to, read before cancelling
+        // Where the spring in flight (if any) has got to, read before cancelling
         const run = runRef.current
-        const elapsed = run && run.anim.playState === 'running' ? Number(run.anim.currentTime) : null
+        const elapsed = run && run.anim.playState === 'running' ? Number(run.anim.currentTime) : NaN
         runRef.current = null
         pill.getAnimations().forEach((a) => a.cancel())
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
         const tabW = (nav.clientWidth - 2 * DOCK_PAD - (n - 1) * DOCK_GAP) / n
         const xOf = (i: number) => DOCK_PAD + i * (tabW + DOCK_GAP)
-        const startX =
-            run && elapsed !== null && Number.isFinite(elapsed)
-                ? run.from + (run.to - run.from) * ease(elapsed / PILL_MS)
-                : xOf(from)
         const endX = xOf(index)
+        let startX = xOf(from)
+        let v0 = 0
+        if (run && Number.isFinite(elapsed)) {
+            const now = run.at(elapsed)
+            startX = run.endX + now.x
+            v0 = now.v
+        }
 
-        const anim = pill.animate(
-            [{ transform: `translateX(${startX - endX}px)` }, { transform: 'translateX(0px)' }],
-            { duration: PILL_MS, easing: PILL_EASE },
-        )
-        runRef.current = { from: startX, to: endX, anim }
+        const at = spring(startX - endX, v0)
+        const frames = Array.from({ length: STEPS + 1 }, (_, k) => ({
+            transform: `translateX(${k === STEPS ? 0 : at((k / STEPS) * SPRING_MS).x}px)`,
+        }))
+        const anim = pill.animate(frames, { duration: SPRING_MS, easing: 'linear' })
+        runRef.current = { endX, at, anim }
     }, [index, n])
 
     // Resting geometry, in CSS so it tracks the dock's width with no JS
