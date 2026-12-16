@@ -1,6 +1,6 @@
 'use client'
 
-import { Box, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import {
     IconArrowLeft,
     IconHeartbeat,
@@ -13,12 +13,13 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 
-import { DOCK_SPACE, dockItemSx, dockShellSx } from '@/lib/bottom-dock'
-import { colors, hardShadow, pressIconSx } from '@/lib/colors'
+import { DOCK_SPACE } from '@/lib/bottom-dock'
+import { colors, hardShadow } from '@/lib/colors'
 import { columnPaddingX } from '@/lib/layout'
 import { Fab } from '@mui/material'
 import { IconPlus } from '@tabler/icons-react'
 import { ClientOnly } from 'components/client-only'
+import { DockTabBar, type DockTab } from 'components/dock-tab-bar'
 import { useAccessGuard } from 'hooks/use-access-guard'
 import { useExitTo, useTrackPreviousPath } from 'hooks/use-exit-to'
 import { scrollMainToTop, useScrollRestoration } from 'hooks/use-scroll-restoration'
@@ -141,39 +142,16 @@ function BottomTabBar({
     const actionBarActive = usePageActionBarActive()
     if (actionBarActive) return null
     return (
-        <Box component="nav" sx={dockShellSx}>
-            {tabs.map((tab) => {
-                const isActive = activeTab === tab.href
-                const Icon = tab.icon
-                return (
-                    <Box
-                        key={tab.href}
-                        component={Link}
-                        href={tab.href}
-                        aria-current={isActive ? 'page' : undefined}
-                        // Re-tapping the tab you're on scrolls it to the top
-                        onClick={(e: React.MouseEvent) => {
-                            if (pathname !== tab.href) return
-                            e.preventDefault()
-                            scrollMainToTop()
-                        }}
-                        sx={{ ...dockItemSx(isActive), ...pressIconSx }}>
-                        <Icon
-                            size={22}
-                            stroke={isActive ? 2 : 1.75}
-                        />
-                        <Typography
-                            sx={{
-                                fontSize: 11,
-                                fontWeight: isActive ? 700 : 500,
-                                lineHeight: 1,
-                            }}>
-                            {tab.label}
-                        </Typography>
-                    </Box>
-                )
-            })}
-        </Box>
+        <DockTabBar
+            tabs={tabs}
+            activeHref={activeTab}
+            // Re-tapping the tab you're on scrolls it to the top
+            onTabClick={(e, href) => {
+                if (pathname !== href) return
+                e.preventDefault()
+                scrollMainToTop()
+            }}
+        />
     )
 }
 
@@ -304,7 +282,7 @@ function HomeCornerGus() {
     )
 }
 
-const tabs = [
+const tabs: DockTab[] = [
     { label: 'Home', href: '/gustavo', icon: IconHome },
     { label: 'Trips', href: '/gustavo/trips', icon: IconPlaneDeparture },
     { label: 'Health', href: '/gustavo/health', icon: IconHeartbeat },
