@@ -193,16 +193,13 @@ export function OngoingTripsFab({ trips, defaultOpen = false, inline = false }: 
 
     return createPortal(
         <>
-            {/* Scrim: dims the list a touch, and a tap anywhere outside closes */}
+            {/* Invisible scrim: the list stays as-is, a tap anywhere outside closes */}
             <Box
                 onClick={() => setOpen(false)}
                 sx={{
                     ...contentBox,
                     zIndex: 6,
-                    backgroundColor: `${colors.primaryBlack}1f`,
-                    opacity: open ? 1 : 0,
                     pointerEvents: open ? 'auto' : 'none',
-                    transition: `opacity ${MORPH_MS}ms ${EASE}`,
                 }}
             />
             <Box
