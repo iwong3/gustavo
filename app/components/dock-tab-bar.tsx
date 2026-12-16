@@ -13,9 +13,11 @@ export type DockTab = {
     icon: React.ComponentType<{ size?: number; stroke?: number }>
 }
 
-// Snappy: most of the travel happens in the first ~100ms, then it settles
-const PILL_EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
-const PILL_MS = 240
+// Smooth ease-in-out: a gentle start and a soft landing. A front-loaded
+// ease-out (the first version) covered ~40% of the trip in two frames, which
+// read as a jump followed by a crawl.
+const PILL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
+const PILL_MS = 360
 
 /**
  * The tab bar inside the bottom dock. The active marker is ONE cream pill
@@ -53,6 +55,13 @@ export function DockTabBar({
             {/* The sliding pill — one tab wide, moved by whole tab+gap steps */}
             <Box
                 aria-hidden
+                // transform is inline, not in sx: an sx value per index means
+                // emotion injects a new class on the first tap to each tab, and
+                // that whole-document style recalc lands on the transition's
+                // first frames (on top of the route render), so it hitched
+                style={{
+                    transform: `translateX(calc(${index} * (100% + ${DOCK_GAP}px)))`,
+                }}
                 sx={{
                     'position': 'absolute',
                     'top': DOCK_PAD,
@@ -61,8 +70,10 @@ export function DockTabBar({
                     'width': `calc((100% - ${2 * DOCK_PAD + (n - 1) * DOCK_GAP}px) / ${n})`,
                     'borderRadius': '9px',
                     'backgroundColor': colors.secondaryYellow,
-                    'transform': `translateX(calc(${index} * (100% + ${DOCK_GAP}px)))`,
                     'transition': `transform ${PILL_MS}ms ${PILL_EASE}`,
+                    // Keep it on its own layer up front, so the first frame
+                    // doesn't wait on a layer promotion
+                    'willChange': 'transform',
                     '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
                 }}
             />
