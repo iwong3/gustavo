@@ -15,7 +15,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors, hardShadow } from '@/lib/colors'
-import { columnPaddingX } from '@/lib/layout'
+import { FAB_INSET, columnPaddingX } from '@/lib/layout'
 import { Fab } from '@mui/material'
 import { IconPlus } from '@tabler/icons-react'
 import { ClientOnly } from 'components/client-only'
@@ -52,7 +52,7 @@ function ContentFab() {
                 justifyContent: 'flex-end',
                 // Sits at the content column's corner, not the screen's
                 paddingY: 2,
-                paddingX: columnPaddingX(16),
+                paddingX: columnPaddingX(FAB_INSET),
                 zIndex: 5,
             }}>
             <Fab

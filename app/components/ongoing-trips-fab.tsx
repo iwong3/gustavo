@@ -31,7 +31,7 @@ import { createPortal } from 'react-dom'
 
 import { colors, hardShadow, pressRowSx, pressShadowSx } from '@/lib/colors'
 import { DOCK_SPACE } from '@/lib/bottom-dock'
-import { columnPaddingX } from '@/lib/layout'
+import { FAB_INSET, columnPaddingX } from '@/lib/layout'
 import type { TripSummary } from '@/lib/types'
 import { canAddExpense } from 'utils/permissions'
 import { formatRelativeTime } from 'utils/time'
@@ -182,7 +182,7 @@ export function OngoingTripsFab({ trips, defaultOpen = false, inline = false }: 
     }
 
     // Same content box as the shell's ContentFab: between the header and the
-    // tab bar, column-padded, 16px in from the corner — lifted above the +.
+    // tab bar, column-padded, FAB_INSET in from the corner — lifted above the +.
     const contentBox = {
         position: 'fixed',
         top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
@@ -214,7 +214,7 @@ export function OngoingTripsFab({ trips, defaultOpen = false, inline = false }: 
                     alignItems: 'flex-end',
                     justifyContent: 'flex-end',
                     paddingY: 2,
-                    paddingX: columnPaddingX(16),
+                    paddingX: columnPaddingX(FAB_INSET),
                     // Sit above the + FAB, which keeps the corner
                     paddingBottom: `${16 + FAB + GAP}px`,
                 }}>
