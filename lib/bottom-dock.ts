@@ -65,4 +65,8 @@ export const dockItemSx = (active: boolean) =>
         textDecoration: 'none',
         color: active ? colors.primaryBlack : colors.primaryBrown,
         transition: 'color 0.15s, transform 0.1s ease-out',
+        // Its own compositor layer, always. Otherwise the browser re-decides
+        // layering (and text antialiasing) for each tab as the sliding pill
+        // passes under it, and the icons/labels flicker mid-slide.
+        willChange: 'transform',
     }) as const

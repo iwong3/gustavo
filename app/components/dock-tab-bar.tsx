@@ -13,11 +13,11 @@ export type DockTab = {
     icon: React.ComponentType<{ size?: number; stroke?: number }>
 }
 
-// Smooth ease-in-out: a gentle start and a soft landing. A front-loaded
-// ease-out (the first version) covered ~40% of the trip in two frames, which
-// read as a jump followed by a crawl.
+// Ease-in-out: a gentle start and a soft landing. A front-loaded ease-out
+// (the first version) covered ~40% of the trip in two frames, which read as
+// a jump followed by a crawl.
 const PILL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'
-const PILL_MS = 360
+const PILL_MS = 240
 
 /**
  * The tab bar inside the bottom dock. The active marker is ONE cream pill
