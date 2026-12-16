@@ -146,8 +146,8 @@ export default function PWAInstallPrompt() {
             <style jsx>{`
                 .pwa-install-prompt {
                     position: fixed;
-                    /* above the 64px tab / action bar */
-                    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 12px);
+                    /* above the bottom dock — DOCK_SPACE (lib/bottom-dock.ts) + 12px */
+                    bottom: calc(60px + max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px)) + 12px);
                     left: 20px;
                     right: 20px;
                     z-index: 1000;

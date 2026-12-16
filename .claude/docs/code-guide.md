@@ -254,6 +254,10 @@ const { loading, fetchDataError } = useTripsStore(useShallow((s) => s))
 - **Bottom tab bar** (`BottomTabBar` in `app/gustavo/app-shell.tsx`): Home |
   Trips | Health | Settings. Leaf pages swap it for a `PageActionBar`
   (Cancel | Save, Delete | Edit …). Re-tapping the active tab scrolls to top.
+  Both render in the floating **bottom dock** (`lib/bottom-dock.ts`): a yellow
+  card floating just above the iPhone home bar, active tab = inset cream pill.
+  `#main-scroll` ends at the dock's top edge — anything fixed above the bar
+  (FAB, toasts) offsets by `DOCK_SPACE`, never a hard-coded height.
 - **Header top-left** (`HeaderCornerButton`): empty on Home, Gus on tab roots
   (tap → Home), ← everywhere deeper. Its target is `getBackHref()` in
   `utils/back-href.ts` — add a rule there for new routes.

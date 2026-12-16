@@ -13,8 +13,9 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 
+import { DOCK_SPACE, dockItemSx, dockShellSx } from '@/lib/bottom-dock'
 import { colors, hardShadow, pressIconSx } from '@/lib/colors'
-import { APP_MAX_WIDTH, columnPaddingX } from '@/lib/layout'
+import { columnPaddingX } from '@/lib/layout'
 import { Fab } from '@mui/material'
 import { IconPlus } from '@tabler/icons-react'
 import { ClientOnly } from 'components/client-only'
@@ -41,7 +42,7 @@ function ContentFab() {
             sx={{
                 position: 'fixed',
                 top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
-                bottom: `calc(64px + env(safe-area-inset-bottom, 0px))`,
+                bottom: DOCK_SPACE,
                 left: 0,
                 right: 0,
                 pointerEvents: 'none',
@@ -94,7 +95,7 @@ function MainScroll({ children }: { children: React.ReactNode }) {
             sx={{
                 position: 'fixed',
                 top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
-                bottom: `calc(64px + env(safe-area-inset-bottom, 0px))`,
+                bottom: DOCK_SPACE,
                 left: 0,
                 right: 0,
                 overflowY: 'auto',
@@ -140,25 +141,7 @@ function BottomTabBar({
     const actionBarActive = usePageActionBarActive()
     if (actionBarActive) return null
     return (
-        <Box
-            sx={{
-                display: 'flex',
-                justifyContent: 'space-around',
-                alignItems: 'center',
-                position: 'fixed',
-                bottom: 0,
-                // The bar itself is the app column's width, centered
-                left: 0,
-                right: 0,
-                maxWidth: APP_MAX_WIDTH,
-                mx: 'auto',
-                height: `calc(64px + env(safe-area-inset-bottom, 0px))`,
-                paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-                backgroundColor: colors.primaryYellow,
-                borderTopLeftRadius: 32,
-                borderTopRightRadius: 32,
-                zIndex: 10,
-            }}>
+        <Box component="nav" sx={dockShellSx}>
             {tabs.map((tab) => {
                 const isActive = activeTab === tab.href
                 const Icon = tab.icon
@@ -167,38 +150,22 @@ function BottomTabBar({
                         key={tab.href}
                         component={Link}
                         href={tab.href}
+                        aria-current={isActive ? 'page' : undefined}
                         // Re-tapping the tab you're on scrolls it to the top
                         onClick={(e: React.MouseEvent) => {
                             if (pathname !== tab.href) return
                             e.preventDefault()
                             scrollMainToTop()
                         }}
-                        sx={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 0.5,
-                            flex: 1,
-                            height: '100%',
-                            textDecoration: 'none',
-                            color: colors.primaryBrown,
-                            ...pressIconSx,
-                        }}>
+                        sx={{ ...dockItemSx(isActive), ...pressIconSx }}>
                         <Icon
                             size={22}
-                            stroke={isActive ? 2 : 1.5}
-                            fill={
-                                isActive
-                                    ? colors.secondaryYellow
-                                    : 'none'
-                            }
-                            color={colors.primaryBrown}
+                            stroke={isActive ? 2 : 1.75}
                         />
                         <Typography
                             sx={{
                                 fontSize: 11,
-                                fontWeight: isActive ? 700 : 400,
+                                fontWeight: isActive ? 700 : 500,
                                 lineHeight: 1,
                             }}>
                             {tab.label}
@@ -624,22 +591,6 @@ export default function AppShell({
 
                         {/* Main content — fills space between header and bottom nav, scrolls within */}
                         <MainScroll>{children}</MainScroll>
-
-                        {/* Safe-area fill — extends nav background into iOS home indicator area */}
-                        <Box
-                            sx={{
-                                position: 'fixed',
-                                bottom: 0,
-                                left: 0,
-                                right: 0,
-                                height: 'env(safe-area-inset-bottom, 0px)',
-                                // Under the bottom bar, so the same width
-                                maxWidth: APP_MAX_WIDTH,
-                                mx: 'auto',
-                                backgroundColor: colors.primaryYellow,
-                                zIndex: 9,
-                            }}
-                        />
 
                         {/* Bottom tab bar (hidden while a leaf page's action bar is up) */}
                         <BottomTabBar activeTab={activeTab} pathname={pathname} />

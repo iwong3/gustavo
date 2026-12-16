@@ -5,6 +5,7 @@ import { IconCheck, IconRestore } from '@tabler/icons-react'
 import { startTransition, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors } from '@/lib/colors'
 import { TripToolbar } from 'components/menu/trip-toolbar'
 import { REFINE_EXIT_MS, RefinePanel } from 'components/menu/refine-panel'
@@ -142,7 +143,7 @@ export default function ExpensesPage() {
                         sx={{
                             display: panelShown ? 'flex' : 'none',
                             flexDirection: 'column',
-                            paddingBottom: 'calc(64px + env(safe-area-inset-bottom, 0px))',
+                            paddingBottom: DOCK_SPACE,
                             ...(refineOpen
                                 ? { flex: 1, minHeight: 0 }
                                 : { position: 'absolute', inset: 0, zIndex: 2 }),

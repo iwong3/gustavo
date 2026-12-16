@@ -30,6 +30,7 @@ import {
 import { createPortal } from 'react-dom'
 
 import { colors, hardShadow, pressRowSx, pressShadowSx } from '@/lib/colors'
+import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { columnPaddingX } from '@/lib/layout'
 import type { TripSummary } from '@/lib/types'
 import { canAddExpense } from 'utils/permissions'
@@ -45,7 +46,6 @@ const FAB = 48
 const GAP = 14
 const CARD_WIDTH = 264
 const HEADER_HEIGHT = 56 // the shell's header (app-shell.tsx)
-const TAB_BAR_HEIGHT = 64
 const EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
 const MORPH_MS = 260
 
@@ -186,7 +186,7 @@ export function OngoingTripsFab({ trips, defaultOpen = false, inline = false }: 
     const contentBox = {
         position: 'fixed',
         top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
-        bottom: `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px))`,
+        bottom: DOCK_SPACE,
         left: 0,
         right: 0,
     } as const

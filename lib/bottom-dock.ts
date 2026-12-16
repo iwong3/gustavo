@@ -1,0 +1,60 @@
+import { colors } from '@/lib/colors'
+import { APP_MAX_WIDTH } from '@/lib/layout'
+
+// ── Bottom dock ─────────────────────────────────────────────────────────────
+// The floating bar at the bottom of the app: the tab bar on tab pages, a
+// PageActionBar (Cancel | Save …) on leaf pages. Both use this one shell so
+// swapping between them never changes the bar's shape.
+//
+// A yellow card (house border + 3px hard shadow) floating 10px off the sides
+// of the app column (lib/layout.ts).
+// On phones with a home bar it sits just above it (34px inset → 20px up);
+// elsewhere 10px off the bottom. The item you're on is an inset cream pill.
+// Page scroll (#main-scroll) ends at the dock's top edge — content doesn't
+// run behind it, so full-height pages and sticky-bottom inputs stay put.
+
+export const DOCK_HEIGHT = 60
+
+/** Gap between the dock's bottom edge and the screen's. */
+export const DOCK_BOTTOM = 'max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px))'
+
+/** Room the dock takes at the bottom of the screen — where #main-scroll ends. */
+export const DOCK_SPACE = `calc(${DOCK_HEIGHT}px + ${DOCK_BOTTOM})`
+
+/** The dock's own box. Children are flex: 1 items (tabs / action buttons). */
+export const dockShellSx = {
+    position: 'fixed',
+    left: 10,
+    right: 10,
+    bottom: DOCK_BOTTOM,
+    // Inside the app column, keeping the 10px gutters
+    maxWidth: APP_MAX_WIDTH - 20,
+    mx: 'auto',
+    height: DOCK_HEIGHT,
+    boxSizing: 'border-box',
+    padding: '5px',
+    display: 'flex',
+    gap: '4px',
+    backgroundColor: colors.primaryYellow,
+    border: `1px solid ${colors.primaryBlack}`,
+    boxShadow: `3px 3px 0px ${colors.primaryBlack}`,
+    borderRadius: '14px',
+    zIndex: 10,
+} as const
+
+/** Rounded item inside the dock; `active` gets the cream pill. */
+export const dockItemSx = (active: boolean) =>
+    ({
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 0.5,
+        flex: 1,
+        minWidth: 0,
+        height: '100%',
+        borderRadius: '9px',
+        textDecoration: 'none',
+        backgroundColor: active ? colors.secondaryYellow : 'transparent',
+        color: active ? colors.primaryBlack : colors.primaryBrown,
+    }) as const

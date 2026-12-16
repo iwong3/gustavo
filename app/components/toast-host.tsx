@@ -5,6 +5,7 @@ import { IconAlertTriangle, IconCircleCheck, IconInfoCircle } from '@tabler/icon
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors, toneColors } from '@/lib/colors'
 import { useToastStore, type Toast } from 'components/toast-store'
 
@@ -62,7 +63,7 @@ function ToastView({ toast, dismiss }: { toast: Toast; dismiss: () => void }) {
                 'position': 'fixed',
                 'left': 16,
                 'right': 16,
-                'bottom': 'calc(64px + env(safe-area-inset-bottom, 0px) + 12px)',
+                'bottom': `calc(${DOCK_SPACE} + 12px)`,
                 'maxWidth': 450,
                 'mx': 'auto',
                 'zIndex': 1500,

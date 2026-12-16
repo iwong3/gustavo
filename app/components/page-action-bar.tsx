@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom'
 import { Box, Typography } from '@mui/material'
 
 import { colors, pressIconSx } from '@/lib/colors'
-import { APP_MAX_WIDTH } from '@/lib/layout'
+import { dockShellSx } from '@/lib/bottom-dock'
 
 type ActionBarContextValue = {
     active: boolean
@@ -87,27 +87,8 @@ export function PageActionBar({ children }: { children: React.ReactNode }) {
     // this bar entirely outside its clip — invisible on the phone. Rendering
     // it beside the tab bar it replaces keeps it viewport-anchored everywhere.
     return createPortal(
-        <Box
-            sx={{
-                display: 'flex',
-                justifyContent: 'space-around',
-                alignItems: 'center',
-                position: 'fixed',
-                bottom: 0,
-                // Same width as the tab bar it replaces: the app column
-                left: 0,
-                right: 0,
-                maxWidth: APP_MAX_WIDTH,
-                mx: 'auto',
-                height: `calc(64px + env(safe-area-inset-bottom, 0px))`,
-                paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-                backgroundColor: colors.primaryYellow,
-                borderTopLeftRadius: 32,
-                borderTopRightRadius: 32,
-                zIndex: 10,
-            }}>
-            {children}
-        </Box>,
+        // Same dock shell as the tab bar, so the swap keeps the bar's shape.
+        <Box sx={dockShellSx}>{children}</Box>,
         document.body
     )
 }
