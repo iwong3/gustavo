@@ -62,6 +62,8 @@ const isExchangeData = (data: Record<string, unknown> | null) =>
     Number.isFinite(num(data?.local_currency_received))
 
 function formatFieldValue(field: string, value: unknown, data: Record<string, unknown> | null): string {
+    // A trip with no end date is ongoing (lib/trip-dates.ts)
+    if (field === 'end_date' && (value === null || value === undefined)) return 'Ongoing'
     if (value === null || value === undefined || value === '') return '—'
     if (typeof value === 'boolean') return value ? 'Yes' : 'No'
     if (field === 'own') {

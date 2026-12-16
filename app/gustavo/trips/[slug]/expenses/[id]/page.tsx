@@ -9,6 +9,7 @@ import dayjs from 'dayjs'
 import type { Expense } from '@/lib/types'
 
 import { colors } from '@/lib/colors'
+import { tripLengthDays } from '@/lib/trip-dates'
 import { useRefresh } from 'providers/refresh-provider'
 import { useSpendData } from 'providers/spend-data-provider'
 import { useTripData } from 'providers/trip-data-provider'
@@ -113,11 +114,11 @@ export default function ExpenseDetailPage() {
 
     // Day number calculation
     const tripStart = dayjs(trip.startDate + 'T00:00:00')
-    const tripEnd = dayjs(trip.endDate + 'T00:00:00')
     const expenseDate = dayjs(expense.date + 'T00:00:00')
-    const totalDays = tripEnd.diff(tripStart, 'day') + 1
+    // null for an ongoing trip (no end date): no "Day X of Y" label
+    const totalDays = tripLengthDays(trip)
     const dayNumber = expenseDate.diff(tripStart, 'day') + 1
-    const isWithinTrip = dayNumber >= 1 && dayNumber <= totalDays
+    const isWithinTrip = totalDays !== null && dayNumber >= 1 && dayNumber <= totalDays
 
     return (
         <Box

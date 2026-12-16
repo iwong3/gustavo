@@ -222,12 +222,12 @@ export async function GET() {
         return Array.from(byKey.values())
     }
 
-    const tripFields = (r: { trip_id: string; trip_name: string; trip_slug: string; trip_start: string | Date; trip_end: string | Date }) => ({
+    const tripFields = (r: { trip_id: string; trip_name: string; trip_slug: string; trip_start: string | Date; trip_end: string | Date | null }) => ({
         tripId: String(r.trip_id),
         tripName: r.trip_name,
         tripSlug: r.trip_slug,
         tripStart: toDay(r.trip_start),
-        tripEnd: toDay(r.trip_end),
+        tripEnd: r.trip_end == null ? null : toDay(r.trip_end),
     })
 
     const placeRows = collect(

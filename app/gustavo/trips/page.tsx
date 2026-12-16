@@ -7,6 +7,7 @@ import { useCallback, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import BoardingPass from 'components/boarding-pass'
+import { ONGOING_FAB_CLEARANCE, OngoingTripsFab } from 'components/ongoing-trips-fab'
 import { TripsListSkeleton } from 'components/skeleton/trip-skeletons'
 import { PullToRefresh } from 'components/pull-to-refresh'
 import { PrefetchOnVisible } from 'components/prefetch-on-visible'
@@ -15,6 +16,7 @@ import { fetchTrips } from 'utils/api'
 import { useToday } from 'hooks/use-today'
 
 import { queryKeys } from '@/lib/query-keys'
+import { isDatedTrip, sortOngoingTrips } from '@/lib/trip-dates'
 import type { TripSummary } from '@/lib/types'
 
 // Trip edit/delete live inside the trip (tap its name in the header → Edit
@@ -73,8 +75,16 @@ export default function TripsPage() {
 
     // Local date, kept current (UTC would move trips a day early on US evenings)
     const now = useToday()
-    const myTrips = trips.filter((t) => t.userRole !== null)
-    const otherTrips = trips.filter((t) => t.userRole === null)
+    // Ongoing trips (no end date — e.g. a local eats log) never take a spot in
+    // the sections below: they live behind the ticket button by the +. Yours
+    // first, then any public ones you can see; most recently used first.
+    const datedTrips = trips.filter(isDatedTrip)
+    const ongoingTrips = [
+        ...sortOngoingTrips(trips.filter((t) => t.endDate == null && t.userRole !== null)),
+        ...sortOngoingTrips(trips.filter((t) => t.endDate == null && t.userRole === null)),
+    ]
+    const myTrips = datedTrips.filter((t) => t.userRole !== null)
+    const otherTrips = datedTrips.filter((t) => t.userRole === null)
     const travellingTrips = myTrips.filter((t) => t.startDate <= now && t.endDate >= now)
     const upcomingTrips = myTrips.filter((t) => t.startDate > now)
     const pastTrips = myTrips.filter((t) => t.endDate < now)
@@ -101,6 +111,7 @@ export default function TripsPage() {
         otherTrips.length === 0
 
     return (
+        <>
         <PullToRefresh onRefresh={invalidateTrips} sx={{ minHeight: '100%' }}>
         <Box
             sx={{
@@ -135,7 +146,9 @@ export default function TripsPage() {
                             fontSize: 14,
                             color: 'text.secondary',
                         }}>
-                        Tap the + button to create your first trip.
+                        {ongoingTrips.length > 0
+                            ? 'Your ongoing trips are behind the ticket button.'
+                            : 'Tap the + button to create your first trip.'}
                     </Box>
                 </Box>
             )}
@@ -143,7 +156,11 @@ export default function TripsPage() {
             <TripSection title="Upcoming Trips" trips={upcomingTrips} />
             <TripSection title="Past Trips" trips={pastTrips} />
             <TripSection title="Other Trips" trips={otherTrips} />
+            {/* Extra scroll room so the last pass clears the ticket button */}
+            {ongoingTrips.length > 0 && <Box sx={{ height: ONGOING_FAB_CLEARANCE, flexShrink: 0 }} />}
         </Box>
         </PullToRefresh>
+        <OngoingTripsFab trips={ongoingTrips} />
+        </>
     )
 }

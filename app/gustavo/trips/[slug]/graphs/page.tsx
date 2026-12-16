@@ -55,6 +55,7 @@ export default function MySpendPage() {
         totalRefund,
         overallTotal,
         tripDays,
+        averageDays,
         expenseCount,
         hasActiveFilters,
     } = useMySpendData()
@@ -94,7 +95,7 @@ export default function MySpendPage() {
     const pctOfAll = overallTotal > 0 ? Math.round((totalShare / overallTotal) * 100) : 0
     const summaryLine = hasActiveFilters
         ? `${pctOfAll}% of ${possessive} ${formatUsd(overallTotal)} · ${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'}`
-        : `${possessive} share of ${formatUsd(totalSpend)} · ${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'} · ${formatUsd(overallTotal / tripDays)}/day`
+        : `${possessive} share of ${formatUsd(totalSpend)} · ${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'} · ${formatUsd(overallTotal / averageDays)}/day`
 
     const View = dimension === 'day' ? DayCalendar : dimension === 'location' ? PlaceRoute : CategoryBreakdown
 
@@ -262,7 +263,7 @@ export default function MySpendPage() {
                     rowHref={expenseHref}
                     soloLabel={isMe ? 'just you' : `just ${person?.firstName ?? 'them'}`}
                     tripStartDate={trip.startDate}
-                    tripDays={tripDays}
+                    tripDays={tripDays ?? undefined}
                 />
             </Box>
         </Box>

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 
 import { colors } from '@/lib/colors'
+import { tripLengthDays } from '@/lib/trip-dates'
 import type { Settlement } from '@/lib/debt'
 import {
     balanceSteps,
@@ -254,10 +255,8 @@ export default function DebtsPage() {
     )
     const openExpense = useCallback((expense: Expense) => router.push(expenseHref(expense)), [router, expenseHref])
 
-    const tripDays =
-        trip.startDate && trip.endDate
-            ? dayjs(trip.endDate + 'T00:00:00').diff(dayjs(trip.startDate + 'T00:00:00'), 'day') + 1
-            : undefined
+    // undefined for an ongoing trip (no end date): no "Day X of Y" labels
+    const tripDays = trip.startDate ? (tripLengthDays(trip) ?? undefined) : undefined
 
     const summary =
         totalCents === 0

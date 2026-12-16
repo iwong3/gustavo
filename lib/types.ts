@@ -7,7 +7,8 @@ export type TripSummary = {
     name: string
     slug: string
     startDate: string  // ISO YYYY-MM-DD
-    endDate: string    // ISO YYYY-MM-DD
+    /** ISO YYYY-MM-DD; null = an ongoing trip (no end date) — see `isOngoingTrip` */
+    endDate: string | null
     description: string | null
     /** Legacy single-currency field; superseded by `currencies`. Kept until
      *  migration drops the column. New code should read from `currencies`. */
