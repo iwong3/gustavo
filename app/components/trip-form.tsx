@@ -9,11 +9,11 @@ import {
     TextField,
     Typography,
 } from '@mui/material'
-import { IconCirclePlus, IconCheck, IconSearch, IconX } from '@tabler/icons-react'
+import { IconCirclePlus, IconCheck, IconSearch, IconTicket, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { colors } from '@/lib/colors'
+import { colors, pressTextSx } from '@/lib/colors'
 import {
     dropdownMenuItemSx,
     dropdownPaperSx,
@@ -234,7 +234,12 @@ export default function TripForm({
         mode === 'edit' && trip ? trip.startDate : todayISO()
     )
     const [endDate, setEndDate] = useState(() =>
-        mode === 'edit' && trip ? trip.endDate : ''
+        mode === 'edit' && trip ? (trip.endDate ?? '') : ''
+    )
+    // Ongoing = no end date (a standing log, e.g. local eats). endDate keeps
+    // its value underneath so toggling back restores it.
+    const [ongoing, setOngoing] = useState(() =>
+        mode === 'edit' && trip ? trip.endDate == null : false
     )
     const [description, setDescription] = useState('')
     const [selectedUserIds, setSelectedUserIds] = useState<number[]>([])
@@ -283,7 +288,8 @@ export default function TripForm({
         if (mode === 'edit' && trip) {
             setName(trip.name)
             setStartDate(trip.startDate)
-            setEndDate(trip.endDate)
+            setEndDate(trip.endDate ?? '')
+            setOngoing(trip.endDate == null)
             setDescription(trip.description ?? '')
             setCountryCodes(trip.countries ?? [])
             setSelectedUserIds(trip.participants.map((p) => p.id))
@@ -386,11 +392,11 @@ export default function TripForm({
     const handleSubmit = async () => {
         setAttempted(true)
 
-        if (!name.trim() || !startDate || !endDate) {
+        if (!name.trim() || !startDate || (!ongoing && !endDate)) {
             setError('Please fill in all required fields.')
             return
         }
-        if (endDate < startDate) {
+        if (!ongoing && endDate < startDate) {
             setError('End date must be on or after start date.')
             return
         }
@@ -422,7 +428,7 @@ export default function TripForm({
                 await updateTrip(trip.id, {
                     name: name.trim(),
                     startDate,
-                    endDate,
+                    endDate: ongoing ? null : endDate,
                     description: description.trim() || undefined,
                     visibility,
                     countries: countryCodes,
@@ -513,7 +519,7 @@ export default function TripForm({
                     (await createTrip({
                         name: name.trim(),
                         startDate,
-                        endDate,
+                        endDate: ongoing ? null : endDate,
                         description: description.trim() || undefined,
                         participantIds:
                             selectedUserIds.length > 0
@@ -585,7 +591,7 @@ export default function TripForm({
     // Validation state
     const nameError = attempted && !name.trim()
     const startDateError = attempted && !startDate
-    const endDateError = attempted && !endDate
+    const endDateError = attempted && !ongoing && !endDate
 
     // Compute sorted selected participants for the role list
     const ownerId =
@@ -768,25 +774,71 @@ export default function TripForm({
                         sx={startDateError ? errorFieldSx : fieldSx}
                     />
                 </Box>
-                <Box sx={{ flex: 1 }}>
-                    <Typography sx={endDateError ? errorLabelSx : labelSx}>
-                        End date *
-                    </Typography>
-                    <TextField
-                        type="date"
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        required
-                        fullWidth
-                        size="small"
-                        slotProps={{
-                            inputLabel: { shrink: true },
-                            // Opens the picker at the start date (and blocks
-                            // choosing a day before it) instead of today.
-                            htmlInput: { min: startDate || undefined },
-                        }}
-                        sx={endDateError ? errorFieldSx : fieldSx}
-                    />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}>
+                        <Typography sx={endDateError ? errorLabelSx : labelSx}>
+                            {ongoing ? 'End date' : 'End date *'}
+                        </Typography>
+                        {/* Ongoing = no end date: the trip lives behind the
+                            trips page's ticket button, not in its sections */}
+                        <Box
+                            component="button"
+                            type="button"
+                            onClick={() => setOngoing((v) => !v)}
+                            sx={{
+                                ...pressTextSx,
+                                border: 'none',
+                                background: 'none',
+                                // 34px hit area without moving the label row
+                                padding: '10px 0',
+                                margin: '-10px 0',
+                                cursor: 'pointer',
+                                fontSize: 12,
+                                fontWeight: 600,
+                                color: colors.primaryBlack,
+                                opacity: 0.7,
+                                textDecoration: 'underline',
+                                textUnderlineOffset: '2px',
+                                whiteSpace: 'nowrap',
+                            }}>
+                            {ongoing ? 'Set end date' : 'No end date'}
+                        </Box>
+                    </Box>
+                    {ongoing ? (
+                        <Box
+                            sx={{
+                                height: 40,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.75,
+                                paddingX: 1.5,
+                                boxSizing: 'border-box',
+                                border: `1px dashed ${colors.primaryBlack}`,
+                                borderRadius: '4px',
+                                backgroundColor: colors.primaryWhite,
+                                fontSize: 14,
+                                fontWeight: 600,
+                            }}>
+                            <IconTicket size={16} stroke={2} />
+                            Ongoing
+                        </Box>
+                    ) : (
+                        <TextField
+                            type="date"
+                            value={endDate}
+                            onChange={(e) => setEndDate(e.target.value)}
+                            required
+                            fullWidth
+                            size="small"
+                            slotProps={{
+                                inputLabel: { shrink: true },
+                                // Opens the picker at the start date (and blocks
+                                // choosing a day before it) instead of today.
+                                htmlInput: { min: startDate || undefined },
+                            }}
+                            sx={endDateError ? errorFieldSx : fieldSx}
+                        />
+                    )}
                 </Box>
             </Box>
 

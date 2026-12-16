@@ -38,7 +38,7 @@ export type TripMapPlace = {
     tripName: string
     tripSlug: string
     tripStart: string
-    tripEnd: string
+    tripEnd: string | null
     spendUsd: number
     /** Non-USD spend in its own currencies (e.g. { JPY: 6200 }), shown beside
      *  the USD figure. */
@@ -65,7 +65,7 @@ export type TripMapCityTrip = {
     name: string
     slug: string
     startDate: string
-    endDate: string
+    endDate: string | null
     spendUsd: number
     spendLocal: LocalSpend
     unconverted: boolean

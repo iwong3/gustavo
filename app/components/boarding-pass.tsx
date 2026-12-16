@@ -46,7 +46,7 @@ export type PassState = 'upcoming' | 'travelling' | 'complete'
 
 export function getPassState(trip: Pick<TripSummary, 'startDate' | 'endDate'>, todayIso: string): PassState {
     if (todayIso < trip.startDate) return 'upcoming'
-    if (todayIso > trip.endDate) return 'complete'
+    if (trip.endDate != null && todayIso > trip.endDate) return 'complete'
     return 'travelling'
 }
 
@@ -287,12 +287,16 @@ type BoardingPassProps = {
 export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
     const today = todayIso ?? localDateString()
     const state = getPassState(trip, today)
+    // Passes are for dated trips — the trips page keeps ongoing ones (no end
+    // date) behind the ticket button — but read a missing end as today rather
+    // than crash if one ever lands here.
+    const endDate = trip.endDate ?? (today > trip.startDate ? today : trip.startDate)
     const stats = trip.stats
 
     const expensesHref = `/gustavo/trips/${trip.slug}/expenses`
     const activityHref = `/gustavo/trips/${trip.slug}/activity`
 
-    const days = Math.max(1, diffDays(trip.startDate, trip.endDate) + 1)
+    const days = Math.max(1, diffDays(trip.startDate, endDate) + 1)
     const dayOfTrip = Math.min(days, Math.max(1, diffDays(trip.startDate, today) + 1))
     const daysUntil = diffDays(today, trip.startDate)
 
@@ -317,7 +321,7 @@ export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
     const net = safeNum(stats?.yourNetUsd)
     // One entry stamp per country, on every trip card (upcoming/travelling/complete).
     const entryCountries = trip.countries
-    const stampMonthYear = parseDay(trip.endDate)
+    const stampMonthYear = parseDay(endDate)
         .toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
         .toUpperCase()
 
@@ -443,7 +447,7 @@ export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
                 <Box sx={{ position: 'relative', zIndex: 2, display: 'flex', gap: 2.25, marginTop: 1.25, alignItems: 'flex-start' }}>
                     <Field label="Dates">
                         <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-                            {formatDateRange(trip.startDate, trip.endDate)}
+                            {formatDateRange(trip.startDate, endDate)}
                         </Box>
                     </Field>
                     <Field label="Passengers">
@@ -502,7 +506,7 @@ export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
                                 )}
                             </Box>
                         )}
-                        <JourneyBar startDate={trip.startDate} endDate={trip.endDate} todayIso={today} />
+                        <JourneyBar startDate={trip.startDate} endDate={endDate} todayIso={today} />
                     </>
                 )}
             </Box>

@@ -25,7 +25,9 @@ trips
   slug TEXT (unique)
   description TEXT
   start_date DATE
-  end_date DATE
+  end_date DATE (nullable) -- NULL = an ongoing trip (e.g. a local eats log): out of the trips-list
+                           -- sections (behind the ticket button), off the departures board, no "Day X of Y".
+                           -- Always nullable (00002); app support Dec 2026 — see lib/trip-dates.ts
   visibility TEXT (default 'participants')
   currency TEXT (default 'USD') -- legacy; superseded by trip_currencies, kept until nothing reads it
   created_by BIGINT FK -> users
@@ -410,6 +412,7 @@ users 1──* settlements (from_user_id, to_user_id, created_by)
 - **Covered participants (treats)** — `expense_participants.covered_by` set marks a treated participant: their share accrues no debt of their own. The treated shares split evenly across the expense's `covers = true` rows (the "Cover" column); with no covers rows the payer absorbs them (pre-00047 behavior). Math: `expenseShares()` in `lib/spend.ts`; covered/covers people must be in the split and are mutually exclusive.
 - **Custom split amounts (00050, 00051)** — tap someone's Pays amount in the expense form to set it (`expense_participants.own_amount`). What the amounts don't cover — the leftover — goes evenly to `expenses.custom_leftover`: `'rest'` = the people without an amount (the default; an amount is then exactly what that person pays, and if everyone has one they must add up to the cost) or `'everyone'` = everyone in the split on top of their amounts (an amount is then their own items; NULL reads as this — how 00050 splits computed). No amounts = today's even split. Every part is scaled by net/gross when there's a tax refund, then treats move as usual. The API keeps amounts USD-only (non-USD / currency-exchange rows reject them), requires each > 0 and in the split, never over the cost (cents), re-checks when a PUT changes the cost or currency, and keeps stored amounts/leftover when a body omits them (stale PWA clients can't wipe them). Math: `splitParts()` / `expenseShares()` in `lib/expense-shares.ts`.
 - **Users without email** — some participants don't have Google accounts. They have `email = NULL` and cannot log in, but can be referenced as payers/participants.
+- **Ongoing trips** — `trips.end_date IS NULL` means the trip has no end (a standing log, e.g. "Bay Area Eats"). The trips page keeps them out of Now/Upcoming/Past and lists them in the ticket button's Ongoing card (`components/ongoing-trips-fab.tsx`); the home Add-expense button picks a trip you're on, then an ongoing trip, then an upcoming one; day-of-trip labels and the departures board skip them. Helpers: `lib/trip-dates.ts`. The API accepts `endDate: null` on create/update.
 - **Trip ownership** — `trips.created_by` determines the owner. The owner is also recorded as a participant with `role = 'owner'`.
 - **Multi-currency trips (00035)** — `trip_currencies` is the source of truth for the expense form's currency options; `trip_countries` records destinations. Legacy `trips.currency` is backfilled into `trip_currencies` and awaits a drop migration.
 - **Google Places (00019–00020, 00039)** — expenses store only `google_place_id`; all place metadata is cached in `place_details` (PK = Google's place id, refreshable via `fetched_at`). Every field comes from ONE Details call made when the place is picked in the expense form — the app never re-fetches a place it already has, which is what keeps Places usage inside the free credit.

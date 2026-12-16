@@ -6,6 +6,7 @@ import { Box } from '@mui/material'
 import BoardingPass from 'components/boarding-pass'
 import { BoardingPassSkeleton } from 'components/skeleton/trip-skeletons'
 import DeparturesBoard from 'components/departures-board'
+import { OngoingTripsFab } from 'components/ongoing-trips-fab'
 import { TripsMap } from 'components/trips-map'
 import type { TripMapCity, TripMapSummary } from '@/lib/trip-map'
 
@@ -266,6 +267,29 @@ const boardLongName = makePassTrip({
     endDate: '2027-01-03',
 })
 
+// Ongoing trips (no end date) — behind the trips page's ticket button
+const ongoingEats = makePassTrip({
+    name: 'Bay Area Eats',
+    startDate: '2025-03-01',
+    endDate: null,
+    stats: makeTripStats({
+        expenseCount: 38,
+        latestExpense: { name: 'Tartine', byFirstName: 'Ivan', reportedAt: '2026-07-12T19:30:00Z' },
+    }),
+})
+const ongoingNj = makePassTrip({
+    name: 'NJ Eats',
+    startDate: '2025-11-20',
+    endDate: null,
+    stats: makeTripStats({ expenseCount: 1, latestExpense: null }),
+})
+const ongoingViewOnly = makePassTrip({
+    name: 'Jenny’s Coffee Log — every café in the city, ranked',
+    startDate: '2026-01-04',
+    endDate: null,
+    userRole: null, // a public trip you can see but not add to: no +
+})
+
 // The width the board renders at on the home page (content minus its padding).
 const HOME_WIDTH = 326
 
@@ -287,6 +311,18 @@ export default function TripsGallery() {
                 </Specimen>
                 <Specimen label="long name truncated · cross-year range" width={HOME_WIDTH}>
                     <DeparturesBoard trips={[boardLongName]} todayIso={GALLERY_TODAY} />
+                </Specimen>
+            </SpecimenGroup>
+
+            <SpecimenGroup title="Ongoing trips — ticket button by the + (tap it)">
+                <Specimen label="closed — the 40px ticket" width={HOME_WIDTH}>
+                    <OngoingTripsFab trips={[ongoingEats]} inline />
+                </Specimen>
+                <Specimen label="open — one trip" width={HOME_WIDTH}>
+                    <OngoingTripsFab trips={[ongoingEats]} inline defaultOpen />
+                </Specimen>
+                <Specimen label="open — three trips · long name · view-only (no +)" width={HOME_WIDTH}>
+                    <OngoingTripsFab trips={[ongoingEats, ongoingNj, ongoingViewOnly]} inline defaultOpen />
                 </Specimen>
             </SpecimenGroup>
 

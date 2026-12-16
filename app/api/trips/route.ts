@@ -11,6 +11,13 @@ function formatDate(d: string | Date): string {
     return typeof d === 'string' ? d.slice(0, 10) : new Date(d).toISOString().slice(0, 10)
 }
 
+/** A trip's end date — NULL is an ongoing trip (no end), never 1970-01-01. */
+function formatEndDate(d: string | Date | null): string | null {
+    return d == null ? null : formatDate(d)
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
 function mapUser(u: { id: number; name: string; first_name: string; email: string | null; avatar_url: string | null; initials: string | null; icon_color: string | null; venmo_url: string | null }) {
     return {
         id: u.id,
@@ -84,7 +91,7 @@ export async function GET(request: NextRequest) {
             slug: trip.slug,
             description: trip.description,
             startDate: formatDate(trip.start_date),
-            endDate: formatDate(trip.end_date),
+            endDate: formatEndDate(trip.end_date),
             createdBy: trip.created_by,
             visibility: trip.visibility,
             currency: trip.currency,
@@ -290,7 +297,7 @@ export async function GET(request: NextRequest) {
             slug: t.slug,
             description: t.description,
             startDate: formatDate(t.start_date),
-            endDate: formatDate(t.end_date),
+            endDate: formatEndDate(t.end_date),
             createdBy: t.created_by,
             visibility: t.visibility,
             currency: t.currency,
@@ -316,7 +323,8 @@ type CreateTripBody = {
     name: string
     slug: string
     startDate: string // YYYY-MM-DD
-    endDate: string   // YYYY-MM-DD
+    /** YYYY-MM-DD, or null for an ongoing trip (no end date) */
+    endDate: string | null
     description?: string
     participantIds?: number[]
     /** Chosen roles by user id (admin/editor/viewer); anyone unlisted gets the
@@ -349,8 +357,15 @@ export async function POST(request: NextRequest) {
     const creatorId = authUser.userId
 
     const body: CreateTripBody = await request.json()
-    if (!body.name || !body.startDate || !body.endDate) {
+    // endDate must be sent: a date, or null for an ongoing trip
+    if (!body.name || !body.startDate || body.endDate === undefined) {
         return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+    }
+    if (
+        !ISO_DATE.test(body.startDate) ||
+        (body.endDate !== null && (!ISO_DATE.test(body.endDate) || body.endDate < body.startDate))
+    ) {
+        return NextResponse.json({ error: 'Invalid dates' }, { status: 400 })
     }
 
     const slug = body.slug || slugify(body.name)

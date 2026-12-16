@@ -12,7 +12,8 @@ type UpdateTripBody = {
     name?: string
     slug?: string
     startDate?: string
-    endDate?: string
+    /** YYYY-MM-DD, or null to make the trip ongoing (no end date) */
+    endDate?: string | null
     description?: string | null
     visibility?: 'participants' | 'all_users'
     currency?: string
@@ -42,6 +43,15 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     }
 
     const body: UpdateTripBody = await request.json()
+
+    const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+    if (
+        (body.startDate !== undefined && !ISO_DATE.test(body.startDate)) ||
+        (body.endDate != null && !ISO_DATE.test(body.endDate)) ||
+        (body.startDate && body.endDate && body.endDate < body.startDate)
+    ) {
+        return NextResponse.json({ error: 'Invalid dates' }, { status: 400 })
+    }
 
     try {
         await withAuditUser(userId, async (client) => {

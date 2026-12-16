@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 
 import { cardSx, colors } from '@/lib/colors'
+import { tripLengthDays } from '@/lib/trip-dates'
 import { sortSpec, useSortStore } from 'components/menu/sort/sort-store'
 import { ExpenseRow } from 'components/receipts/expense-row'
 import { DateGroupHeader } from 'components/receipts/date-group-header'
@@ -176,8 +177,8 @@ export const ReceiptsList = ({ expenses }: ReceiptsListProps) => {
     // Trip day calculation
     // Append T00:00:00 to parse as local time (bare YYYY-MM-DD is parsed as UTC)
     const tripStart = dayjs(trip.startDate + 'T00:00:00')
-    const tripEnd = dayjs(trip.endDate + 'T00:00:00')
-    const totalDays = tripEnd.diff(tripStart, 'day') + 1
+    // null for an ongoing trip (no end date): no "Day X of Y" labels
+    const totalDays = tripLengthDays(trip)
 
     const detailHref = useCallback(
         (expense: Expense) => `/gustavo/trips/${trip.slug}/expenses/${expense.id}`,
@@ -312,7 +313,7 @@ export const ReceiptsList = ({ expenses }: ReceiptsListProps) => {
                 ) : shownGroups.map((group) => {
                     const expenseDate = dayjs(group.date + 'T00:00:00')
                     const dayNumber = expenseDate.diff(tripStart, 'day') + 1
-                    const isWithinTrip = dayNumber >= 1 && dayNumber <= totalDays
+                    const isWithinTrip = totalDays !== null && dayNumber >= 1 && dayNumber <= totalDays
                     const isCollapsed = collapsedDates.has(group.date)
 
                     return (

@@ -51,7 +51,8 @@ export type CreateTripData = {
     name: string
     slug?: string
     startDate: string
-    endDate: string
+    /** YYYY-MM-DD, or null for an ongoing trip (no end date) */
+    endDate: string | null
     description?: string
     participantIds?: number[]
     /** Create only: chosen roles by user id (admin/editor/viewer). */

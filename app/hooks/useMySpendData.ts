@@ -11,6 +11,8 @@ import { colors } from '@/lib/colors'
 import { FormattedMoney } from 'utils/currency'
 import { expenseShareForUser } from '@/lib/spend'
 import { taxRefundUsd } from '@/lib/tax-refund'
+import { tripLengthDays } from '@/lib/trip-dates'
+import { useToday } from 'hooks/use-today'
 import type { Expense, UserSummary } from '@/lib/types'
 
 export type MySpendDimension = 'day' | 'category' | 'location'
@@ -155,16 +157,20 @@ export function useMySpendData() {
 
     const chartData = useMemo((): MySpendChartDatum[] => {
         if (dimension === 'day') {
-            // Domain: every trip day, plus any out-of-range expense dates
+            // Domain: every trip day, plus any out-of-range expense dates.
+            // An ongoing trip (no end date) has no fixed span — just the
+            // days with spend.
             const totals = new Map<string, number>()
-            const start = dayjs(trip.startDate + 'T00:00:00')
-            const end = dayjs(trip.endDate + 'T00:00:00')
-            for (
-                let d = start;
-                !d.isAfter(end);
-                d = d.add(1, 'day')
-            ) {
-                totals.set(d.format('YYYY-MM-DD'), 0)
+            if (trip.endDate != null) {
+                const start = dayjs(trip.startDate + 'T00:00:00')
+                const end = dayjs(trip.endDate + 'T00:00:00')
+                for (
+                    let d = start;
+                    !d.isAfter(end);
+                    d = d.add(1, 'day')
+                ) {
+                    totals.set(d.format('YYYY-MM-DD'), 0)
+                }
             }
             for (const r of chartRows) {
                 totals.set(
@@ -288,10 +294,14 @@ export function useMySpendData() {
         [shareRows]
     )
 
-    const tripDays = Math.max(
-        1,
-        dayjs(trip.endDate + 'T00:00:00').diff(dayjs(trip.startDate + 'T00:00:00'), 'day') + 1
-    )
+    // Trip length for "Day X of Y" labels — null for an ongoing trip (no end
+    // date). The per-day average still needs a span: an ongoing trip's is
+    // start → today.
+    const today = useToday()
+    const tripDays = tripLengthDays(trip)
+    const averageDays =
+        tripDays ??
+        Math.max(1, dayjs(today + 'T00:00:00').diff(dayjs(trip.startDate + 'T00:00:00'), 'day') + 1)
 
     const hasActiveFilters =
         filters.category !== null ||
@@ -319,6 +329,7 @@ export function useMySpendData() {
         totalRefund,
         overallTotal,
         tripDays,
+        averageDays,
         expenseCount: filteredRows.length,
         hasActiveFilters,
     }

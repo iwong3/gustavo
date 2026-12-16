@@ -22,6 +22,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 
 import { colors } from '@/lib/colors'
+import { isDatedTrip } from '@/lib/trip-dates'
 import type { TripSummary } from '@/lib/types'
 import { localDateString } from 'utils/time'
 
@@ -51,6 +52,9 @@ const STATUS_LABEL: Record<PassState, string> = {
 
 const RANK: Record<PassState, number> = { travelling: 0, upcoming: 1, complete: 2 }
 
+/** Ongoing trips (no end date) never ride the board — it's for departures. */
+type DatedTrip = TripSummary & { endDate: string }
+
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
 const MS_PER_DAY = 86400000
 const parseDay = (iso: string) => new Date(iso + 'T00:00:00')
@@ -60,7 +64,7 @@ const diffDays = (fromIso: string, toIso: string) =>
 const dd = (n: number) => String(n).padStart(2, '0')
 const yy = (d: Date) => `’${String(d.getFullYear()).slice(-2)}`
 
-function passState(trip: Pick<TripSummary, 'startDate' | 'endDate'>, today: string): PassState {
+function passState(trip: Pick<DatedTrip, 'startDate' | 'endDate'>, today: string): PassState {
     if (today < trip.startDate) return 'upcoming'
     if (today > trip.endDate) return 'complete'
     return 'travelling'
@@ -68,7 +72,7 @@ function passState(trip: Pick<TripSummary, 'startDate' | 'endDate'>, today: stri
 
 // Most relevant first: currently travelling, then soonest upcoming, then most
 // recently finished — so index 0 (the first thing shown) is the trip that matters.
-function orderTrips(trips: TripSummary[], today: string): TripSummary[] {
+function orderTrips(trips: DatedTrip[], today: string): DatedTrip[] {
     return [...trips].sort((a, b) => {
         const sa = passState(a, today)
         const sb = passState(b, today)
@@ -123,7 +127,7 @@ function humanDelta(days: number): { n: number; unit: string } {
     return { n: Math.round(days / 365), unit: 'YR' }
 }
 
-function relLabel(trip: TripSummary, today: string, state: PassState): string {
+function relLabel(trip: DatedTrip, today: string, state: PassState): string {
     if (state === 'travelling') {
         const days = Math.max(1, diffDays(trip.startDate, trip.endDate) + 1)
         const dayOfTrip = Math.min(days, Math.max(1, diffDays(trip.startDate, today) + 1))
@@ -246,7 +250,7 @@ export default function DeparturesBoard({
     href = '/gustavo/trips',
 }: DeparturesBoardProps) {
     const today = todayIso ?? localDateString()
-    const ordered = useMemo(() => orderTrips(trips, today), [trips, today])
+    const ordered = useMemo(() => orderTrips(trips.filter(isDatedTrip), today), [trips, today])
     const count = ordered.length
 
     const [index, setIndex] = useState(0)
