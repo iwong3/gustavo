@@ -13,22 +13,15 @@ export type DockTab = {
     icon: React.ComponentType<{ size?: number; stroke?: number }>
 }
 
-// Every move takes the same time, however far.
+// Every move takes the same time, however far
 const PILL_MS = 240
-// On a jump of 2+ tabs the back edge starts this share of the time late and
-// the front edge lands this much early, so the pill stretches into one shape
-// that sweeps across instead of blinking past each tab in 3-4 frames
-// (which read as a flicker). One-tab moves keep a plain slide.
-const STRETCH_LAG = 0.3
-const RADIUS = 9
-const CAP = 2 * RADIUS
-// Keyframe samples per slide (the edges follow separate curves, so the
-// shapes are precomputed rather than left to one CSS easing)
-const STEPS = 24
+// A gentle start and a soft landing
+const BEZIER = [0.4, 0, 0.2, 1] as const
+const PILL_EASE = `cubic-bezier(${BEZIER.join(', ')})`
 
-/** cubic-bezier(0.4, 0, 0.2, 1): a gentle start and a soft landing */
+/** PILL_EASE in JS — to know where an interrupted slide is right now */
 const ease = (() => {
-    const [x1, y1, x2, y2] = [0.4, 0, 0.2, 1]
+    const [x1, y1, x2, y2] = BEZIER
     const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx
     const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by
     const sx = (t: number) => ((ax * t + bx) * t + cx) * t
@@ -46,16 +39,18 @@ const ease = (() => {
         return sy(t)
     }
 })()
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-
-type Edges = { l: number; r: number }
 
 /**
- * The tab bar inside the bottom dock. The active marker is a cream pill that
- * slides between tabs, built from three solid pieces — two rounded caps and
- * a plain middle — so it can stretch without squashing its corners. At rest
- * the pieces sit at the active tab by plain CSS; a move runs one Web
- * Animation per piece (transforms only, so it stays on the compositor).
+ * The tab bar inside the bottom dock. The active marker is ONE cream pill
+ * that slides between tabs.
+ *
+ * At rest the pill sits on the active tab by plain CSS. A move is a Web
+ * Animation of `translateX` in plain pixels, from the old spot to zero. It
+ * used to be a CSS transition on `translateX(calc(i * (100% + 4px)))`, but a
+ * box-size-dependent calc() transform can't always run on the compositor. It
+ * then ran on the main thread, which the new route was busy rendering at that
+ * moment, so it dropped frames: on far jumps the pill skipped across the tabs
+ * in between, which read as flicker.
  *
  * It moves the moment a tab is tapped, not when the route has loaded: a tap
  * sets a pending target that wins until `activeHref` next changes (the
@@ -85,109 +80,65 @@ export function DockTabBar({
     const n = tabs.length
 
     const navRef = useRef<HTMLElement>(null)
-    const leftRef = useRef<HTMLDivElement>(null)
-    const midRef = useRef<HTMLDivElement>(null)
-    const rightRef = useRef<HTMLDivElement>(null)
+    const pillRef = useRef<HTMLDivElement>(null)
     const prevIndexRef = useRef(index)
-    // The slide in flight, if any: where its edges are at a given moment,
-    // so a tap mid-slide starts the next one from where the pill really is
-    const runRef = useRef<{ edgesAt: (now: number) => Edges; done: number } | null>(null)
+    // The slide in flight, if any, so a tap mid-slide starts the next one
+    // from where the pill really is
+    const runRef = useRef<{ from: number; to: number; anim: Animation } | null>(null)
 
-    // Before paint: the pieces have already jumped to the new tab (their
-    // CSS), so each animation runs from the old spot back to zero offset
+    // Before paint: the pill has already jumped to the new tab (its CSS), so
+    // the animation runs from the old spot back to zero offset
     useLayoutEffect(() => {
         const from = prevIndexRef.current
         prevIndexRef.current = index
-        if (from === index) return
         const nav = navRef.current
-        const pieces = [leftRef.current, midRef.current, rightRef.current]
-        if (!nav || pieces.some((p) => !p)) return
-        const [left, mid, right] = pieces as HTMLDivElement[]
+        const pill = pillRef.current
+        if (from === index || !nav || !pill) return
 
-        const now = performance.now()
+        // Where the slide in flight (if any) has got to, read before cancelling
         const run = runRef.current
+        const elapsed = run && run.anim.playState === 'running' ? Number(run.anim.currentTime) : null
         runRef.current = null
-        for (const p of pieces) p?.getAnimations().forEach((a) => a.cancel())
+        pill.getAnimations().forEach((a) => a.cancel())
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
         const tabW = (nav.clientWidth - 2 * DOCK_PAD - (n - 1) * DOCK_GAP) / n
-        const edgesOf = (i: number): Edges => {
-            const l = DOCK_PAD + i * (tabW + DOCK_GAP)
-            return { l, r: l + tabW }
-        }
-        const start = run && now < run.done ? run.edgesAt(now) : edgesOf(from)
-        const end = edgesOf(index)
-        const goingRight = end.l > start.l
-        const lag = Math.abs(end.l - start.l) > tabW + DOCK_GAP + 1 ? STRETCH_LAG : 0
+        const xOf = (i: number) => DOCK_PAD + i * (tabW + DOCK_GAP)
+        const startX =
+            run && elapsed !== null && Number.isFinite(elapsed)
+                ? run.from + (run.to - run.from) * ease(elapsed / PILL_MS)
+                : xOf(from)
+        const endX = xOf(index)
 
-        const edgesAt = (t: number): Edges => {
-            const lead = ease(clamp01(t / (1 - lag)))
-            const trail = ease(clamp01((t - lag) / (1 - lag)))
-            const pl = goingRight ? trail : lead
-            const pr = goingRight ? lead : trail
-            return {
-                l: start.l + (end.l - start.l) * pl,
-                r: start.r + (end.r - start.r) * pr,
-            }
-        }
-        runRef.current = {
-            edgesAt: (at) => edgesAt(clamp01((at - now) / PILL_MS)),
-            done: now + PILL_MS,
-        }
-
-        const frames = Array.from({ length: STEPS + 1 }, (_, k) => edgesAt(k / STEPS))
-        const opts: KeyframeAnimationOptions = { duration: PILL_MS, easing: 'linear' }
-        left.animate(
-            frames.map((e) => ({ transform: `translateX(${e.l - end.l}px)` })),
-            opts,
+        const anim = pill.animate(
+            [{ transform: `translateX(${startX - endX}px)` }, { transform: 'translateX(0px)' }],
+            { duration: PILL_MS, easing: PILL_EASE },
         )
-        right.animate(
-            frames.map((e) => ({ transform: `translateX(${e.r - end.r}px)` })),
-            opts,
-        )
-        mid.animate(
-            frames.map((e) => ({
-                transform: `translateX(${e.l - end.l}px) scaleX(${(e.r - e.l - CAP) / (tabW - CAP)})`,
-            })),
-            opts,
-        )
+        runRef.current = { from: startX, to: endX, anim }
     }, [index, n])
 
     // Resting geometry, in CSS so it tracks the dock's width with no JS
     const tabW = `((100% - ${2 * DOCK_PAD + (n - 1) * DOCK_GAP}px) / ${n})`
-    const tabX = `(${DOCK_PAD}px + ${index} * (${tabW} + ${DOCK_GAP}px))`
-    const pieceSx = {
-        position: 'absolute',
-        top: DOCK_PAD,
-        bottom: DOCK_PAD,
-        backgroundColor: colors.secondaryYellow,
-        // Own layers up front, so a slide's first frame doesn't wait on promotion
-        willChange: 'transform',
-    } as const
 
     return (
         <Box component="nav" ref={navRef} sx={dockShellSx}>
-            {/* The pill: caps + middle. Positions are inline, not sx — an sx
-                value per index makes emotion inject a class on the first tap
-                to each tab, a whole-document style recalc on the slide's
-                first frames */}
             <Box
                 aria-hidden
-                ref={leftRef}
-                style={{ left: `calc(${tabX})` }}
-                sx={{ ...pieceSx, width: CAP, borderRadius: `${RADIUS}px` }}
-            />
-            <Box
-                aria-hidden
-                ref={midRef}
-                style={{ left: `calc(${tabX} + ${RADIUS}px)` }}
-                sx={{ ...pieceSx, width: `calc(${tabW} - ${CAP}px)`, transformOrigin: 'left center' }}
-            />
-            <Box
-                aria-hidden
-                ref={rightRef}
-                style={{ left: `calc(${tabX} + ${tabW} - ${CAP}px)` }}
-                sx={{ ...pieceSx, width: CAP, borderRadius: `${RADIUS}px` }}
+                ref={pillRef}
+                // Inline, not sx: an sx value per index makes emotion inject a
+                // class on the first tap to each tab (a whole-document style
+                // recalc on the slide's first frames)
+                style={{ left: `calc(${DOCK_PAD}px + ${index} * (${tabW} + ${DOCK_GAP}px))` }}
+                sx={{
+                    position: 'absolute',
+                    top: DOCK_PAD,
+                    bottom: DOCK_PAD,
+                    width: `calc(${tabW})`,
+                    borderRadius: '9px',
+                    backgroundColor: colors.secondaryYellow,
+                    // Own layer up front, so the first frame doesn't wait on promotion
+                    willChange: 'transform',
+                }}
             />
             {tabs.map((tab, i) => {
                 const isActive = i === index
