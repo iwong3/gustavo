@@ -1,11 +1,11 @@
 'use client'
 
 /**
- * WeightCard — Home's weigh-in, in a BoardCard frame whose strip shows the
- * 7-day average. Today's number sits big in the middle, between your last
- * weigh-in (left) and a small Log button (right), with a drag ruler under it:
- * slide the tape sideways to move in 0.1 lb steps, like a bathroom scale's
- * dial. It starts on your last weight, so most days it's a nudge and a tap.
+ * WeightCard — Home's weigh-in, in a BoardCard frame whose strip shows your
+ * last weigh-in. Today's number sits big in the middle with a drag ruler
+ * under it — slide the tape sideways to move in 0.1 lb steps, like a bathroom
+ * scale's dial — then the Log button, centred on its own row. It starts on
+ * your last weight, so most days it's a nudge and a tap.
  *
  * Once today is logged the button reads Logged; move the ruler and it turns
  * into Update (that log, not a second one).
@@ -30,7 +30,7 @@ const MAX_LBS = 600
 const TICK_SPAN_LBS = 2.2
 /** Axis-lock distance (touch gesture conventions). */
 const LOCK_PX = 5
-const BTN_H = 30
+const BTN_H = 36
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 const clamp = (n: number) => Math.min(MAX_LBS, Math.max(MIN_LBS, n))
@@ -41,7 +41,13 @@ const clamp = (n: number) => Math.min(MAX_LBS, Math.max(MIN_LBS, n))
  * horizontal drags (pan-y + preventDefault after the axis lock), so Home's
  * page swipe yields to it; vertical drags scroll the page as usual.
  */
-function ScaleRuler({ value, onChange }: { value: number; onChange: (lbs: number) => void }) {
+function ScaleRuler({
+    value,
+    onChange,
+}: {
+    value: number
+    onChange: (lbs: number) => void
+}) {
     const ref = useRef<HTMLDivElement>(null)
     // The tape's exact position while dragging; null = resting on `value`
     const [live, setLive] = useState<number | null>(null)
@@ -65,7 +71,8 @@ function ScaleRuler({ value, onChange }: { value: number; onChange: (lbs: number
             const v = clamp(start - (x - x0) / PX_PER_LB)
             setLive(v)
             const snapped = round1(v)
-            if (snapped !== latest.current.value) latest.current.onChange(snapped)
+            if (snapped !== latest.current.value)
+                latest.current.onChange(snapped)
         }
         const begin = (x: number, y: number) => {
             x0 = x
@@ -79,7 +86,8 @@ function ScaleRuler({ value, onChange }: { value: number; onChange: (lbs: number
             setLive(null)
         }
 
-        const onTouchStart = (e: TouchEvent) => begin(e.touches[0].clientX, e.touches[0].clientY)
+        const onTouchStart = (e: TouchEvent) =>
+            begin(e.touches[0].clientX, e.touches[0].clientY)
         const onTouchMove = (e: TouchEvent) => {
             if (e.defaultPrevented) return
             const { clientX: x, clientY: y } = e.touches[0]
@@ -178,7 +186,12 @@ function ScaleRuler({ value, onChange }: { value: number; onChange: (lbs: number
             aria-valuenow={value}
             aria-valuetext={`${value.toFixed(1)} pounds`}
             onKeyDown={(e) => {
-                const step = e.key === 'ArrowRight' ? 0.1 : e.key === 'ArrowLeft' ? -0.1 : 0
+                const step =
+                    e.key === 'ArrowRight'
+                        ? 0.1
+                        : e.key === 'ArrowLeft'
+                          ? -0.1
+                          : 0
                 if (!step) return
                 e.preventDefault()
                 onChange(clamp(round1(value + step)))
@@ -194,7 +207,10 @@ function ScaleRuler({ value, onChange }: { value: number; onChange: (lbs: number
                 'cursor': live === null ? 'grab' : 'grabbing',
                 'userSelect': 'none',
                 'WebkitUserSelect': 'none',
-                '&:focus-visible': { outline: `2px solid ${weightColors.line}`, outlineOffset: 1 },
+                '&:focus-visible': {
+                    outline: `2px solid ${weightColors.line}`,
+                    outlineOffset: 1,
+                },
                 // The tape fades out at both ends
                 '&::after': {
                     content: '""',
@@ -222,7 +238,10 @@ function ScaleRuler({ value, onChange }: { value: number; onChange: (lbs: number
     )
 }
 
-export type WeightSave = { lbs: number; /** Today's log, to update instead of adding one. */ id?: number }
+export type WeightSave = {
+    lbs: number
+    /** Today's log, to update instead of adding one. */ id?: number
+}
 
 export default function WeightCard({
     logs,
@@ -237,18 +256,16 @@ export default function WeightCard({
     saving: boolean
     onSave: (save: WeightSave) => void
 }) {
-    const { todayLog, last, avg7 } = useMemo(() => {
-        const byDate = [...logs].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
-        const weekStart = new Date(today + 'T00:00:00')
-        weekStart.setDate(weekStart.getDate() - 6)
-        const weekIso = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`
-        const week = byDate.filter(
-            (l) => l.date >= weekIso && l.date <= today && Number.isFinite(l.weightLbs)
+    const { todayLog, last } = useMemo(() => {
+        const byDate = [...logs].sort((a, b) =>
+            a.date < b.date ? 1 : a.date > b.date ? -1 : 0
         )
         return {
             todayLog: byDate.find((l) => l.date === today) ?? null,
-            last: byDate.find((l) => l.date < today && Number.isFinite(l.weightLbs)) ?? null,
-            avg7: week.length ? week.reduce((s, l) => s + l.weightLbs, 0) / week.length : null,
+            last:
+                byDate.find(
+                    (l) => l.date < today && Number.isFinite(l.weightLbs)
+                ) ?? null,
         }
     }, [logs, today])
 
@@ -257,7 +274,13 @@ export default function WeightCard({
     const base = todayLog?.weightLbs ?? last?.weightLbs ?? 170
     const value = round1(draft ?? (Number.isFinite(base) ? base : 170))
     const logged = !!todayLog && round1(todayLog.weightLbs) === value
-    const label = saving ? 'Saving' : logged ? 'Logged' : todayLog ? 'Update' : 'Log'
+    const label = saving
+        ? 'Saving'
+        : logged
+          ? 'Logged'
+          : todayLog
+            ? 'Update'
+            : 'Log'
 
     return (
         <BoardCard
@@ -266,82 +289,81 @@ export default function WeightCard({
             icon={<IconScale size={14} stroke={2.3} />}
             title="Weight"
             right={
-                avg7 !== null && (
-                    <StripText label={`7-day average ${avg7.toFixed(1)} pounds`}>
+                last && (
+                    <StripText
+                        label={`Last weigh-in ${last.weightLbs.toFixed(1)} pounds, ${lcdDayLabel(last.date, today)}`}>
                         <Box component="span" sx={stripWordSx}>
-                            7-day avg
+                            Last
                         </Box>
                         <Box component="span" sx={stripNumSx}>
-                            {avg7.toFixed(1)}
+                            {last.weightLbs.toFixed(1)}
+                        </Box>
+                        <Box component="span" sx={stripWordSx}>
+                            · {lcdDayLabel(last.date, today)}
                         </Box>
                     </StripText>
                 )
             }>
-            <Box
+            <Typography
+                aria-live="polite"
                 sx={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr auto 1fr',
-                    alignItems: 'center',
-                    gap: 1,
+                    alignSelf: 'center',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    fontSize: 30,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
                 }}>
-                <Box sx={{ minWidth: 0 }}>
-                    {last && (
-                        <>
-                            <Typography sx={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: colors.primaryBrown, lineHeight: 1.3 }}>
-                                Last
-                            </Typography>
-                            <Typography sx={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1.3 }}>
-                                {last.weightLbs.toFixed(1)} · {lcdDayLabel(last.date, today)}
-                            </Typography>
-                        </>
-                    )}
-                </Box>
-                <Typography
-                    aria-live="polite"
+                {value.toFixed(1)}
+                <Box
+                    component="span"
                     sx={{
-                        fontFamily: 'var(--font-mono, monospace)',
-                        fontSize: 30,
-                        fontWeight: 700,
-                        lineHeight: 1,
-                        fontVariantNumeric: 'tabular-nums',
-                        whiteSpace: 'nowrap',
+                        fontFamily: 'inherit',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: colors.primaryBrown,
+                        marginLeft: '3px',
                     }}>
-                    {value.toFixed(1)}
-                    <Box component="span" sx={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: colors.primaryBrown, marginLeft: '3px' }}>
-                        lb
-                    </Box>
-                </Typography>
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Box
-                        component="button"
-                        type="button"
-                        disabled={logged || saving}
-                        onClick={() => onSave({ lbs: value, id: todayLog?.id })}
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.5,
-                            height: BTN_H,
-                            paddingX: 1.25,
-                            font: 'inherit',
-                            fontSize: 12.5,
-                            fontWeight: 700,
-                            whiteSpace: 'nowrap',
-                            color: colors.primaryBlack,
-                            border: `1px solid ${colors.primaryBlack}`,
-                            borderRadius: '8px',
-                            boxShadow: logged ? 'none' : `2px 2px 0px ${colors.primaryBlack}`,
-                            backgroundColor: logged ? '#c8e6c9' : colors.primaryYellow,
-                            cursor: logged || saving ? 'default' : 'pointer',
-                            opacity: saving ? 0.6 : 1,
-                            ...(!logged && pressShadowSx),
-                        }}>
-                        <IconCheck size={13} stroke={3} />
-                        {label}
-                    </Box>
+                    lb
+                </Box>
+            </Typography>
+            <ScaleRuler value={value} onChange={setDraft} />
+            <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                <Box
+                    component="button"
+                    type="button"
+                    disabled={logged || saving}
+                    onClick={() => onSave({ lbs: value, id: todayLog?.id })}
+                    sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '60%',
+                        gap: 0.5,
+                        height: BTN_H,
+                        paddingX: 1.25,
+                        font: 'inherit',
+                        fontSize: 14,
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                        color: colors.primaryBlack,
+                        border: `1px solid ${colors.primaryBlack}`,
+                        borderRadius: '8px',
+                        boxShadow: logged
+                            ? 'none'
+                            : `2px 2px 0px ${colors.primaryBlack}`,
+                        backgroundColor: logged
+                            ? '#c8e6c9'
+                            : colors.primaryYellow,
+                        cursor: logged || saving ? 'default' : 'pointer',
+                        opacity: saving ? 0.6 : 1,
+                        ...(!logged && pressShadowSx),
+                    }}>
+                    <IconCheck size={15} stroke={3} />
+                    {label}
                 </Box>
             </Box>
-            <ScaleRuler value={value} onChange={setDraft} />
         </BoardCard>
     )
 }
