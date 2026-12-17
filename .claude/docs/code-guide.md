@@ -709,6 +709,13 @@ these rules so gestures never fight each other or the browser:
 Reference implementations: `swipeable-row.tsx` (horizontal, rules 1–4) and
 `pull-to-refresh.tsx` (vertical, rules 1, 3–5).
 
+Nested horizontal handlers: Home's page swipe (`components/home/home-pager.tsx`)
+is an ancestor of supplement rows and the Latest deck. It decides ownership
+one move *after* its axis lock, so inner handlers (which lock on the same move)
+claim first; it also yields to a sideways scroller that can still scroll. A
+closed `SwipeableRow` ignores a drag toward a side with no action, so that drag
+reaches the pager instead of rubber-banding.
+
 ### Swipe actions and delete feedback
 
 - **One swipe pattern app-wide: `SwipeableRow`** — swipe reveals Edit (right)

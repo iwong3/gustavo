@@ -7,7 +7,7 @@ export async function GET() {
     if (!authUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const res = await pool.query(
-        'SELECT default_trip_visibility, default_participant_role, initials, icon_color, is_admin, alphabet_index_side FROM users WHERE id = $1',
+        'SELECT default_trip_visibility, default_participant_role, initials, icon_color, is_admin, alphabet_index_side, home_opens_on FROM users WHERE id = $1',
         [authUser.userId]
     )
     if (res.rows.length === 0) {
@@ -21,6 +21,7 @@ export async function GET() {
         iconColor: res.rows[0].icon_color,
         isAdmin: res.rows[0].is_admin ?? false,
         alphabetIndexSide: res.rows[0].alphabet_index_side ?? 'right',
+        homeOpensOn: res.rows[0].home_opens_on ?? 'trips',
     })
 }
 
@@ -63,6 +64,14 @@ export async function PUT(request: NextRequest) {
         }
         sets.push(`alphabet_index_side = $${idx++}`)
         values.push(body.alphabetIndexSide)
+    }
+
+    if (body.homeOpensOn !== undefined) {
+        if (body.homeOpensOn !== 'trips' && body.homeOpensOn !== 'health') {
+            return NextResponse.json({ error: 'Invalid home page value' }, { status: 400 })
+        }
+        sets.push(`home_opens_on = ${idx++}`)
+        values.push(body.homeOpensOn)
     }
 
     if (body.iconColor !== undefined) {

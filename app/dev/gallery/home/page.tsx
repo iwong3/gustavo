@@ -5,7 +5,7 @@
  *  (workouts, daily stack). The
  *  real home page is auth-gated; verify these here. */
 import { Box } from '@mui/material'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import DeparturesBoard from 'components/departures-board'
 import ActivityDeck from 'components/home/activity-deck'
@@ -13,6 +13,9 @@ import { FlapScaleButton, ReceiptButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
 import HomeLayout from 'components/home/home-layout'
 import { useHomeHeaderStore } from 'components/home/home-header-store'
+import HomePager from 'components/home/home-pager'
+import { useHomePagerStore } from 'components/home/home-pager-store'
+import { HomeSideRail } from 'components/home/home-side-rail'
 import { HeaderQuote } from 'components/home/home-quote'
 import WorkoutsCard from 'components/home/workouts-card'
 import type { DaysSince, Workout, WorkoutPreset } from '@/lib/health-types'
@@ -224,20 +227,37 @@ function LiveWorkouts({ presetList }: { presetList: WorkoutPreset[] }) {
 }
 
 /**
- * The compact-greeting behaviour: a phone-sized scroll area with the id the
- * app shell uses (#main-scroll), a mock header that reads the same store, and
- * buttons to grow/shrink the content. Few cards → big Gus + quote; enough that
- * it wouldn't all fit → the greeting moves up into the header.
+ * Home's frame, phone-sized: a scroll area with the id the app shell uses
+ * (#main-scroll), a mock header that reads the same stores (compact quote +
+ * the page rail), and the two-page pager. Trips: the board, the Latest deck
+ * and filler cards (+/− to grow it until the greeting moves up). Health: the
+ * live workouts + daily stack. Swipe on a touch screen, or tap the rail.
+ * "Trips only" drops the Health page (no pager, no rail).
  */
 function CompactHarness() {
     const [cards, setCards] = useState(2)
+    const [hasHealth, setHasHealth] = useState(true)
     const compact = useHomeHeaderStore((st) => st.compact)
+    const setStoreHealth = useHomePagerStore((st) => st.setHasHealth)
+    useEffect(() => setStoreHealth(hasHealth), [hasHealth, setStoreHealth])
+    const tripsPage = (
+        <>
+            <DeparturesBoard trips={trips} todayIso={GALLERY_TODAY} />
+            <ActivityDeck entries={activity} now={NOW} autoAdvance={false} />
+            {Array.from({ length: cards }, (_, i) => (
+                <Box key={i} sx={{ height: 110, border: '1px solid #090401', borderRadius: 1, boxShadow: '2px 2px 0 #090401', background: '#fffdf7', display: 'grid', placeItems: 'center', fontSize: 13 }}>
+                    Card {i + 1}
+                </Box>
+            ))}
+        </>
+    )
     const btn = { font: 'inherit', fontSize: 13, padding: '4px 10px', border: '1px solid #090401', borderRadius: 4, background: '#f7cd83', cursor: 'pointer' }
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                 <button type="button" style={btn} onClick={() => setCards((n) => Math.max(0, n - 1))}>− card</button>
                 <button type="button" style={btn} onClick={() => setCards((n) => n + 1)}>+ card</button>
+                <button type="button" style={btn} onClick={() => setHasHealth((h) => !h)}>{hasHealth ? 'Trips only' : 'Add Health'}</button>
                 <span style={{ fontSize: 12, fontFamily: 'monospace' }}>{cards} cards · compact: {String(compact)}</span>
             </Box>
             <Box sx={{ border: '2px solid #090401', borderRadius: 3, overflow: 'hidden', background: '#fefae0' }}>
@@ -250,14 +270,24 @@ function CompactHarness() {
                             </Box>
                         </>
                     )}
+                    <Box sx={{ flex: 1 }} />
+                    <HomeSideRail />
                 </Box>
                 <Box id="main-scroll" sx={{ height: 560, overflowY: 'auto' }}>
                     <HomeLayout>
-                        {Array.from({ length: cards }, (_, i) => (
-                            <Box key={i} sx={{ height: 110, border: '1px solid #090401', borderRadius: 1, boxShadow: '2px 2px 0 #090401', background: '#fffdf7', display: 'grid', placeItems: 'center', fontSize: 13 }}>
-                                Card {i + 1}
-                            </Box>
-                        ))}
+                        {hasHealth ? (
+                            <HomePager
+                                trips={tripsPage}
+                                health={
+                                    <>
+                                        <LiveWorkouts presetList={presets} />
+                                        <LiveStack start={initialStack} />
+                                    </>
+                                }
+                            />
+                        ) : (
+                            tripsPage
+                        )}
                     </HomeLayout>
                 </Box>
             </Box>
@@ -268,8 +298,8 @@ function CompactHarness() {
 export default function HomeGallery() {
     return (
         <GalleryPage title="Home">
-            <SpecimenGroup title="Compact greeting (quote in header when content won't fit)">
-                <Specimen label="add cards until it overflows — the greeting moves up" width={HOME_WIDTH + 64}>
+            <SpecimenGroup title="Home frame: Trips ⇄ Health pager, compact greeting">
+                <Specimen label="swipe or tap the rail · add cards until the greeting moves up" width={HOME_WIDTH + 64}>
                     <CompactHarness />
                 </Specimen>
             </SpecimenGroup>

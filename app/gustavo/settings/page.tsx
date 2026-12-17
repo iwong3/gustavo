@@ -12,6 +12,8 @@ import { queryKeys, staleTimes } from '@/lib/query-keys'
 import type { UserPreferences } from '@/lib/types'
 import { ConfirmDeleteDialog } from 'components/confirm-delete-dialog'
 import { HeaderTitle } from 'components/header-title'
+import { useHomePagerStore } from 'components/home/home-pager-store'
+import { HEALTH_PAGE_SEEN, wasSeenBefore } from 'components/home/use-seen-section'
 import { SlidingToggle } from 'components/sliding-toggle'
 import { Circle, TextBone } from 'components/skeleton/bones'
 import { useSignOut } from 'hooks/use-sign-out'
@@ -136,6 +138,10 @@ export default function SettingsPage() {
     const { prefs, update: updatePrefs } = useUserPreferences()
     const [logoutOpen, setLogoutOpen] = useState(false)
     const signOutAndClear = useSignOut()
+    // Home has a Health page this session, or did last time on this device
+    const homeHasHealth = useHomePagerStore((st) => st.hasHealth)
+    const [hadHealthPage] = useState(() => wasSeenBefore(HEALTH_PAGE_SEEN))
+    const hasHealthPage = homeHasHealth || hadHealthPage
 
     // Row values — the same queries the sub-pages read, so they open warm
     const { data: categories } = useQuery({
@@ -229,6 +235,23 @@ export default function SettingsPage() {
                     )}
                 </Box>
             </Box>
+
+            {/* Only once Home has a Health page to open on */}
+            {hasHealthPage && (
+                <Section title="Home">
+                    <ControlRow label="Opens on">
+                        <MiniToggle
+                            loading={!prefs}
+                            value={prefs?.homeOpensOn ?? 'trips'}
+                            options={[
+                                { value: 'trips', label: 'Trips' },
+                                { value: 'health', label: 'Health' },
+                            ]}
+                            onChange={(val) => handlePrefChange('homeOpensOn', val)}
+                        />
+                    </ControlRow>
+                </Section>
+            )}
 
             <Section title="Trips" hint="defaults for new trips">
                 <ControlRow label="Visibility">

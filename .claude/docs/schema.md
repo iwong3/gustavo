@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00051**. When you add a migration, update this doc in the same change.
+> Current through migration **00052**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -17,6 +17,7 @@ users
   default_trip_visibility TEXT (default 'participants')
   default_participant_role TEXT (default 'viewer')
   alphabet_index_side TEXT (default 'right')
+  home_opens_on TEXT (default 'trips') -- 'trips' | 'health': Home's starting page
   created_at, updated_at, deleted_at
 
 trips

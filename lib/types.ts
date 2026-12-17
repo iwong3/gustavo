@@ -266,6 +266,8 @@ export type UserPreferences = {
     iconColor: string | null
     isAdmin: boolean
     alphabetIndexSide: 'left' | 'right'
+    /** Which page Home opens on (Health only applies once you use Health). */
+    homeOpensOn: 'trips' | 'health'
 }
 
 /** One row of the home page's "Latest" deck — an expense someone else added,

@@ -14,14 +14,16 @@ import type { HomeActivityEntry } from '@/lib/types'
 import { Box, Typography } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { getTablerIcon } from 'utils/icons'
 import { fetchTrips } from 'utils/api'
 
 import DeparturesBoard from 'components/departures-board'
 import ActivityDeck from 'components/home/activity-deck'
 import HomeLayout from 'components/home/home-layout'
-import { useSeenBefore } from 'components/home/use-seen-section'
+import HomePager from 'components/home/home-pager'
+import { useHomePagerStore } from 'components/home/home-pager-store'
+import { HEALTH_PAGE_SEEN, useSeenBefore } from 'components/home/use-seen-section'
 import {
     BoardSkeleton,
     HomeCardSkeleton,
@@ -42,14 +44,17 @@ import { useStackDay } from 'hooks/use-stack-day'
 import { useDoseTaps, useReorderStack } from 'hooks/use-supplement-dose'
 import { localDateString } from 'utils/time'
 import { allSupplementsKey } from 'hooks/useSupplementData'
+import { useUserPreferences } from 'hooks/useUserPreferences'
 import { useWeightLogs } from 'hooks/useWeightLogs'
 
 /**
- * Home: the trips board, a row of one-tap shortcuts (Add expense while a trip
- * is on or coming up; Track weight once you weigh in), the latest changes other
- * people made to your trips, then cards for the Health features you use. Every section after the
- * board only shows when it has something to do — Health sections appear once
- * you've used that feature, so trips-only people get a short page.
+ * Home: two pages you swipe between (HomePager; the header's rail switches
+ * too). Trips: the board, Add expense (while a trip is on or coming up), and
+ * the latest changes other people made to your trips. Health: Track weight,
+ * then cards for the Health features you use. The Health page appears once
+ * you've used a Health feature, so trips-only people get one page and no
+ * switch. Where Home opens is a setting (`homeOpensOn`, Trips by default).
+ * Every section after the board only shows when it has something to do.
  *
  * Queries reuse the keys (and endpoints) of the pages they link to, so their
  * caches are shared both ways: saving a workout elsewhere updates home, and
@@ -132,50 +137,46 @@ function TripsSection({ today }: { today: string }) {
     return <DeparturesBoard trips={myTrips} todayIso={today} />
 }
 
-/**
- * One-tap shortcuts, side by side: Add expense (to the ongoing trip,
- * else the next one — hidden with neither) and Track weight (once you've
- * weighed in). Renders nothing when neither applies.
- */
-function QuickActions({ today }: { today: string }) {
-    const { myTrips, isPending: tripsPending } = useMyTrips()
+/** A one-tap shortcut's slot: half the width, like the pair it used to be. */
+const actionRowSx = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 } as const
+
+/** Add expense, to the ongoing trip, else the next one — hidden with neither. */
+function ExpenseAction({ today }: { today: string }) {
+    const { myTrips, isPending } = useMyTrips()
     const target = useMemo(
         () => pickExpenseTrip(myTrips, today),
         [myTrips, today]
     )
-    const { logs, loading: weightPending } = useWeightLogs()
-    const latest = logs[0]
-    const weightValue =
-        latest && Number.isFinite(latest.weightLbs)
-            ? latest.weightLbs.toFixed(1)
-            : null
-    const pending = tripsPending || weightPending
-    // Placeholders only for the buttons this device showed last time
-    const hadExpense = useSeenBefore('expense', pending ? null : !!target)
-    const hadWeight = useSeenBefore('weight', pending ? null : !!latest)
-
-    if (pending) {
-        const count = Number(hadExpense) + Number(hadWeight)
-        return count > 0 ? <QuickActionsSkeleton count={count as 1 | 2} /> : null
-    }
-    if (!target && !latest) return null
+    // A placeholder only if this device showed the button last time
+    const hadExpense = useSeenBefore('expense', isPending ? null : !!target)
+    if (isPending) return hadExpense ? <QuickActionsSkeleton count={1} /> : null
+    if (!target) return null
     return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
-            {target && (
-                <ReceiptButton
-                    href={`/gustavo/trips/${target.slug}/expenses/new?${FROM_HOME}`}
-                    tripName={target.name}
-                    tripWhen={tripWhenLabel(target, today)}
-                />
-            )}
-            {latest && (
-                <FlapScaleButton
-                    href={`/gustavo/health/weight/new?${FROM_HOME}`}
-                    reading={weightValue}
-                    when={lcdDayLabel(latest.date, today)}
-                    done={latest.date === today}
-                />
-            )}
+        <Box sx={actionRowSx}>
+            <ReceiptButton
+                href={`/gustavo/trips/${target.slug}/expenses/new?${FROM_HOME}`}
+                tripName={target.name}
+                tripWhen={tripWhenLabel(target, today)}
+            />
+        </Box>
+    )
+}
+
+/** Track weight, once you've weighed in. */
+function WeightAction({ today }: { today: string }) {
+    const { logs, loading } = useWeightLogs()
+    const latest = logs[0]
+    const hadWeight = useSeenBefore('weight', loading ? null : !!latest)
+    if (loading) return hadWeight ? <QuickActionsSkeleton count={1} /> : null
+    if (!latest) return null
+    return (
+        <Box sx={actionRowSx}>
+            <FlapScaleButton
+                href={`/gustavo/health/weight/new?${FROM_HOME}`}
+                reading={Number.isFinite(latest.weightLbs) ? latest.weightLbs.toFixed(1) : null}
+                when={lcdDayLabel(latest.date, today)}
+                done={latest.date === today}
+            />
         </Box>
     )
 }
@@ -293,17 +294,92 @@ function SupplementsSection() {
     )
 }
 
+/**
+ * Whether you get a Health page: you've logged a workout, have a daily stack,
+ * or have weighed in. The same queries as the Health sections (shared
+ * cache). While they load, it's whatever this device saw last time, so the
+ * page doesn't flash in or out.
+ */
+function useHasHealth(today: string): boolean {
+    const daysSinceQ = useQuery({
+        queryKey: queryKeys.health.workouts.daysSince,
+        queryFn: () =>
+            fetchJson<DaysSince[]>(`/api/health/workouts/days-since?today=${today}`),
+    })
+    const { date } = useStackDay()
+    const supplementsQ = useQuery({
+        queryKey: allSupplementsKey,
+        queryFn: () => fetchJson<Supplement[]>('/api/health/supplements?all=true'),
+    })
+    const logsQ = useQuery({
+        queryKey: queryKeys.health.supplementLogs.byDate(date),
+        queryFn: () => fetchJson<SupplementLog[]>(`/api/health/supplement-logs?date=${date}`),
+    })
+    const { logs: weightLogs, loading: weightPending } = useWeightLogs()
+
+    const hasWorkouts = (daysSinceQ.data ?? []).some((d) => d.daysSince !== null)
+    const hasStack = useMemo(
+        () => buildStack(supplementsQ.data ?? [], logsQ.data ?? []).length > 0,
+        [supplementsQ.data, logsQ.data]
+    )
+    const any = hasWorkouts || hasStack || weightLogs.length > 0
+    const pending =
+        daysSinceQ.isPending || supplementsQ.isPending || logsQ.isPending || weightPending
+    const known = any || !pending
+    const hadHealth = useSeenBefore(HEALTH_PAGE_SEEN, known ? any : null)
+    return known ? any : hadHealth
+}
+
+/** Trips page: the board, Add expense, and what others changed on your trips. */
+function TripsPage({ today }: { today: string }) {
+    return (
+        <>
+            <TripsSection today={today} />
+            <ExpenseAction today={today} />
+            <LatestSection />
+        </>
+    )
+}
+
+/** Health page: Track weight, then the cards for the features you use. */
+function HealthPage({ today }: { today: string }) {
+    return (
+        <>
+            <WeightAction today={today} />
+            <WorkoutsSection today={today} />
+            <SupplementsSection />
+        </>
+    )
+}
+
 export default function GustavoHomePage() {
     // Kept current: the home page can sit open overnight in the PWA
     const today = useToday()
+    const hasHealth = useHasHealth(today)
+    const { prefs } = useUserPreferences()
+    const side = useHomePagerStore((st) => st.side)
+    const setSide = useHomePagerStore((st) => st.setSide)
+    const setHasHealth = useHomePagerStore((st) => st.setHasHealth)
 
+    // The header's rail shows only with a Health page to switch to
+    useEffect(() => setHasHealth(hasHealth), [hasHealth, setHasHealth])
+    // First visit this session: open on your chosen page
+    useEffect(() => {
+        if (side !== null || !prefs) return
+        setSide(prefs.homeOpensOn === 'health' && hasHealth ? 'health' : 'trips')
+    }, [side, prefs, hasHealth, setSide])
+
+    // Trips-only people get one page: no pager, no rail
     return (
         <HomeLayout>
-            <TripsSection today={today} />
-            <QuickActions today={today} />
-            <LatestSection />
-            <WorkoutsSection today={today} />
-            <SupplementsSection />
+            {hasHealth ? (
+                <HomePager
+                    trips={<TripsPage today={today} />}
+                    health={<HealthPage today={today} />}
+                />
+            ) : (
+                <TripsPage today={today} />
+            )}
         </HomeLayout>
     )
 }

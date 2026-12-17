@@ -24,6 +24,7 @@ const PREFS: UserPreferences = {
     iconColor: '#fbbc04',
     isAdmin: true,
     alphabetIndexSide: 'right',
+    homeOpensOn: 'health',
 }
 
 const GALLERY_CATEGORIES = categoriesWithMeta

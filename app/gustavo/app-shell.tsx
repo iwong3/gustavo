@@ -31,6 +31,7 @@ import {
 import { ToastHost } from 'components/toast-host'
 import { useHomeHeaderStore } from 'components/home/home-header-store'
 import { HeaderQuote } from 'components/home/home-quote'
+import { HomeSideRail } from 'components/home/home-side-rail'
 import { TripHeaderControls } from 'components/trip-header-controls'
 import { HeaderSlotProvider, HeaderSlotTarget } from 'components/header-slot'
 import { FabProvider, useFabClick } from 'providers/fab-provider'
@@ -532,6 +533,9 @@ export default function AppShell({
                                     </Box>
                                 )}
                             </Box>
+
+                            {/* Home: switch between its Trips and Health pages */}
+                            {isHome && <HomeSideRail />}
 
                             {/* Trips map — square button, same chrome as the
                                 header back button. Only on the trips list

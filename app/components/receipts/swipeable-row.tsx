@@ -128,7 +128,12 @@ export const SwipeableRow = ({
             // Axis-lock on the first significant move
             if (isHorizontalRef.current === null) {
                 if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-                    isHorizontalRef.current = Math.abs(dx) > Math.abs(dy)
+                    // A closed row lets a drag toward a side with no action
+                    // pass through, to an ancestor that wants it (Home's
+                    // page swipe) — instead of a rubber band that eats it
+                    const actionable =
+                        startOffsetRef.current !== 0 || (dx < 0 ? canDelete : canEdit)
+                    isHorizontalRef.current = Math.abs(dx) > Math.abs(dy) && actionable
                 }
                 return
             }
