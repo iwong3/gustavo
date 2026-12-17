@@ -43,6 +43,17 @@ export function tripWhenLabel(trip: Pick<TripSummary, 'startDate' | 'endDate'>, 
     return `IN ${Math.round(d / 30)} MO`
 }
 
+/** The trip you're on today (latest start wins), any role — Home shows its
+*  pass and visa page in place of the board. Dated trips only. */
+export function pickTravellingTrip(trips: TripSummary[], today: string): TripSummary | null {
+    return (
+        trips
+            .filter(isDatedTrip)
+            .filter((t) => t.startDate <= today && today <= t.endDate)
+            .sort((a, b) => b.startDate.localeCompare(a.startDate))[0] ?? null
+    )
+}
+
 /**
  * The trip the home "Add expense" button adds to, first match wins:
  *   1. a trip you're on right now (latest start wins if several overlap)

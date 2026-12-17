@@ -21,6 +21,7 @@ import type { TripStats, TripSummary } from '@/lib/types'
 import { FormattedMoney } from 'utils/currency'
 import { InitialsIcon } from 'utils/icons'
 import { formatRelativeTime, localDateString } from 'utils/time'
+import { inkForCountry } from '@/lib/stamp-inks'
 
 // Strip colors per state — same family as the home page app tiles.
 const STRIP_SAGE = '#e8edca'
@@ -31,16 +32,7 @@ const STRIP_SLATE = '#cdd9e3'
 const STAMP_RED = toneColors.negative
 const STAMP_GREEN = toneColors.positive
 
-// Passport-ink palette for the per-country entry stamps. Dedicated saturated
-// inks (not the earthy brand palette, which is too low-chroma to read as colour
-// once faded) — classic rubber-stamp red / blue / green / violet. Assigned by a
-// stable hash of the country code so a country always gets the same ink.
-const STAMP_INKS = ['#b23a2e', '#2f6d8f', '#3f7a3a', '#7a4a86']
-const inkForCountry = (code: string) => {
-    let sum = 0
-    for (let i = 0; i < code.length; i++) sum += code.charCodeAt(i)
-    return STAMP_INKS[sum % STAMP_INKS.length]
-}
+// Per-country entry stamp inks: lib/stamp-inks.ts
 
 export type PassState = 'upcoming' | 'travelling' | 'complete'
 

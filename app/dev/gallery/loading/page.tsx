@@ -64,7 +64,7 @@ export default function LoadingGallery() {
                     <Frame>
                         <Box sx={{ width: '100%', paddingX: 4, paddingY: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
                             <BoardSkeleton />
-                            <QuickActionsSkeleton count={2} />
+                            <QuickActionsSkeleton />
                             <HomeCardSkeleton headerBg={healthColors.workouts} rows={10} logRow />
                             <HomeCardSkeleton headerBg={healthColors.supplements} rows={4} meter />
                         </Box>

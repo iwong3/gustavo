@@ -16,7 +16,7 @@ import type { ReactNode } from 'react'
 
 import { colors, toneColors } from '@/lib/colors'
 
-const HEADER_BG = '#c9a877'
+export const HEADER_BG = '#c9a877'
 /** Strip height, and the height every right-side pill uses. */
 export const STRIP_H = 34
 export const PILL_H = 22

@@ -11,16 +11,18 @@ import type {
 import { buildStack } from '@/lib/health/supplement-stack'
 import { queryKeys } from '@/lib/query-keys'
 import type { WeightLog } from '@/lib/health-types'
-import type { HomeActivityEntry } from '@/lib/types'
+import type { TripSummary } from '@/lib/types'
+import { buildVisaPage } from '@/lib/visa-page'
 import { Box, Typography } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useEffect, useMemo } from 'react'
 import { getTablerIcon } from 'utils/icons'
-import { fetchTrips } from 'utils/api'
+import { fetchExpenses, fetchTrips } from 'utils/api'
 
+import BoardingPass from 'components/boarding-pass'
 import DeparturesBoard from 'components/departures-board'
-import ActivityDeck from 'components/home/activity-deck'
+import { HEADER_BG } from 'components/home/board-card'
 import HomeLayout from 'components/home/home-layout'
 import HomePager from 'components/home/home-pager'
 import { useHomePagerStore } from 'components/home/home-pager-store'
@@ -33,12 +35,16 @@ import {
 import {
     FROM_HOME,
     pickExpenseTrip,
+    pickTravellingTrip,
     tripWhenLabel,
 } from 'components/home/home-utils'
 import { ReceiptButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
 import WeightCard, { type WeightSave } from 'components/home/weight-card'
+import VisaPageCard from 'components/home/visa-page-card'
 import WorkoutsCard from 'components/home/workouts-card'
+import { PrefetchOnVisible } from 'components/prefetch-on-visible'
+import { prefetchTripData } from 'utils/trip-prefetch'
 import { useApplyWorkoutRoutine } from 'components/health/workout-presets'
 import { useToday } from 'hooks/use-today'
 import { useStackDay } from 'hooks/use-stack-day'
@@ -50,8 +56,9 @@ import { useWeightLogs } from 'hooks/useWeightLogs'
 
 /**
  * Home: two pages you swipe between (HomePager; the header's rail switches
- * too). Trips: the board, Add expense (while a trip is on or coming up), and
- * the latest changes other people made to your trips. Health: supplements,
+ * too). Trips: on a trip, its pass, Add expense and its visa page (a stamp
+ * per day with spend); otherwise the board and Add expense (while a trip is
+ * ongoing or coming up). Health: supplements,
  * workouts, then weight — the Health features you use, most-used first. The Health page appears once
  * you've used a Health feature, so trips-only people get one page and no
  * switch. Where Home opens is a setting (`homeOpensOn`, Trips by default).
@@ -138,9 +145,6 @@ function TripsSection({ today }: { today: string }) {
     return <DeparturesBoard trips={myTrips} todayIso={today} />
 }
 
-/** A one-tap shortcut's slot: half the width, like the pair it used to be. */
-const actionRowSx = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 } as const
-
 /** Add expense, to the ongoing trip, else the next one — hidden with neither. */
 function ExpenseAction({ today }: { today: string }) {
     const { myTrips, isPending } = useMyTrips()
@@ -150,16 +154,14 @@ function ExpenseAction({ today }: { today: string }) {
     )
     // A placeholder only if this device showed the button last time
     const hadExpense = useSeenBefore('expense', isPending ? null : !!target)
-    if (isPending) return hadExpense ? <QuickActionsSkeleton count={1} /> : null
+    if (isPending) return hadExpense ? <QuickActionsSkeleton /> : null
     if (!target) return null
     return (
-        <Box sx={actionRowSx}>
-            <ReceiptButton
-                href={`/gustavo/trips/${target.slug}/expenses/new?${FROM_HOME}`}
-                tripName={target.name}
-                tripWhen={tripWhenLabel(target, today)}
-            />
-        </Box>
+        <ReceiptButton
+            href={`/gustavo/trips/${target.slug}/expenses/new?${FROM_HOME}`}
+            tripName={target.name}
+            tripWhen={tripWhenLabel(target, today)}
+        />
     )
 }
 
@@ -205,14 +207,33 @@ function WeightSection({ today }: { today: string }) {
     return <WeightCard logs={logs} today={today} saving={isPending} onSave={mutate} />
 }
 
-/** What other people changed on your trips this week; hidden when nothing. */
-function LatestSection() {
-    const { data = [] } = useQuery({
-        queryKey: queryKeys.home.activity,
-        queryFn: () => fetchJson<HomeActivityEntry[]>('/api/home/activity'),
+/** The trip you're on: its pass, as on the Trips page (taps through to
+*  its expenses, warming them on the way). */
+function TravellingPass({ trip, today }: { trip: TripSummary; today: string }) {
+    const queryClient = useQueryClient()
+    return (
+        <PrefetchOnVisible
+            href={`/gustavo/trips/${trip.slug}/expenses`}
+            onVisible={() => prefetchTripData(queryClient, trip.id)}>
+            <BoardingPass trip={trip} todayIso={today} />
+        </PrefetchOnVisible>
+    )
+}
+
+/** The visa page for the trip you're on — its expenses query is the
+*  Expenses page's own, so either one loads the other. */
+function VisaSection({ trip, today }: { trip: TripSummary & { endDate: string }; today: string }) {
+    const { data, isPending } = useQuery({
+        queryKey: queryKeys.trips.expenses(trip.id),
+        queryFn: () => fetchExpenses(trip.id),
     })
-    if (data.length === 0) return null
-    return <ActivityDeck entries={data} />
+    const page = useMemo(
+        () => (data ? buildVisaPage(data, trip.startDate, trip.endDate) : null),
+        [data, trip.startDate, trip.endDate]
+    )
+    if (isPending) return <HomeCardSkeleton headerBg={HEADER_BG} rows={2} />
+    if (!page) return null
+    return <VisaPageCard page={page} today={today} href={`/gustavo/trips/${trip.slug}/expenses`} />
 }
 
 /**
@@ -355,13 +376,25 @@ function useHasHealth(today: string): boolean {
     return known ? any : hadHealth
 }
 
-/** Trips page: the board, Add expense, and what others changed on your trips. */
+/** Trips page. On a trip: its pass, Add expense, then its visa page.
+*  Otherwise: the departures board and Add expense. */
 function TripsPage({ today }: { today: string }) {
+    const { myTrips } = useMyTrips()
+    const travelling = useMemo(() => pickTravellingTrip(myTrips, today), [myTrips, today])
+    if (travelling?.endDate == null) {
+        return (
+            <>
+                <TripsSection today={today} />
+                <ExpenseAction today={today} />
+            </>
+        )
+    }
+    const trip = travelling as TripSummary & { endDate: string }
     return (
         <>
-            <TripsSection today={today} />
+            <TravellingPass trip={trip} today={today} />
             <ExpenseAction today={today} />
-            <LatestSection />
+            <VisaSection trip={trip} today={today} />
         </>
     )
 }

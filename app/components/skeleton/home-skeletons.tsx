@@ -71,20 +71,13 @@ export function BoardSkeleton() {
     )
 }
 
-/** The Add expense / Weigh-in row: `count` outlined shells, two to a row. */
-export function QuickActionsSkeleton({ count }: { count: 1 | 2 }) {
+/** The Add expense receipt row: one full-width bar. */
+export function QuickActionsSkeleton() {
     return (
-        <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
-            {Array.from({ length: count }, (_, i) => (
-                <ChromeBox
-                    key={i}
-                    height={70}
-                    sx={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                    <TextBone fontSize={15} lineHeight={1.1} width="70%" />
-                    <TextBone fontSize={10.5} lineHeight={1.3} width="85%" />
-                </ChromeBox>
-            ))}
-        </Box>
+        <ChromeBox height={50} sx={{ paddingX: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <TextBone fontSize={15} lineHeight={1.1} width="34%" />
+            <TextBone fontSize={10.5} lineHeight={1.3} width="30%" />
+        </ChromeBox>
     )
 }
 

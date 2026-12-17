@@ -1,15 +1,15 @@
 'use client'
 
-/** Gallery specimens for the home page — the board, the quick actions
- *  (receipt-style Add expense, split-flap Track weight), the Latest deck, and the Health cards
- *  (workouts, daily stack). The
- *  real home page is auth-gated; verify these here. */
+/** Gallery specimens for the home page — Trips (the board or the pass you're
+*  on, the Add expense receipt, the visa page) and the Health cards
+*  (supplements, workouts, weight). The real home page is auth-gated; verify
+*  these here. */
 import { Box } from '@mui/material'
 import { useEffect, useState } from 'react'
 
 import DeparturesBoard from 'components/departures-board'
-import ActivityDeck from 'components/home/activity-deck'
-import { FlapScaleButton, ReceiptButton } from 'components/home/quick-actions'
+import BoardingPass from 'components/boarding-pass'
+import { ReceiptButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
 import HomeLayout from 'components/home/home-layout'
 import { useHomeHeaderStore } from 'components/home/home-header-store'
@@ -18,19 +18,18 @@ import { useHomePagerStore } from 'components/home/home-pager-store'
 import { HomeSideRail } from 'components/home/home-side-rail'
 import { HeaderQuote } from 'components/home/home-quote'
 import WeightCard from 'components/home/weight-card'
+import VisaPageCard from 'components/home/visa-page-card'
 import WorkoutsCard from 'components/home/workouts-card'
 import type { DaysSince, WeightLog, Workout, WorkoutPreset } from '@/lib/health-types'
 import { isDone, type StackItem } from '@/lib/health/supplement-stack'
-import type { HomeActivityEntry } from '@/lib/types'
+import type { Expense } from '@/lib/types'
+import { buildVisaPage } from '@/lib/visa-page'
 
 import { GALLERY_TODAY, makePassTrip } from '../fixtures'
 import { presets } from '../health-fixtures'
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 
 const HOME_WIDTH = 311
-const NOW = new Date(`${GALLERY_TODAY}T19:12:00`)
-const hoursAgo = (h: number) =>
-    new Date(NOW.getTime() - h * 3600000).toISOString()
 
 const trips = [
     makePassTrip({
@@ -51,53 +50,74 @@ const trips = [
     }),
 ]
 
-const actor = (name: string, initials: string, iconColor: string) => ({
-    name,
-    initials,
-    iconColor,
-})
-const jenny = actor('Jenny', 'JL', '#e5989b')
-const mika = actor('Mika', 'MK', '#64b5f6')
+// --- Visa page: lean expenses through the real buildVisaPage ---
+let nextExpenseId = 900
+const ex = (date: string, usd: number, city: string | null, spot: string, category = 'Food'): Expense =>
+    ({
+        id: String(nextExpenseId++),
+        date,
+        name: spot,
+        costOriginal: usd,
+        currency: 'USD',
+        costConvertedUsd: usd,
+        categorySlug: null,
+        categoryName: category,
+        locationName: city,
+        place: null,
+        paidBy: { id: '1' },
+        isEveryone: true,
+        splitBetween: [],
+        coveredParticipants: [],
+        localCurrencyReceived: null,
+    }) as unknown as Expense
 
-const entry = (
-    id: string,
-    who: HomeActivityEntry['actor'],
-    intent: HomeActivityEntry['intent'],
-    expenseName: string,
-    cost: number | null,
-    currency: string,
-    h: number
-): HomeActivityEntry => ({
-    id,
-    tripId: '1',
-    tripSlug: 'tokyo-kyoto',
-    tripName: 'Tokyo & Kyoto',
-    expenseId: id,
-    intent,
-    expenseName,
-    costOriginal: cost,
-    currency,
-    actor: who,
-    changedAt: hoursAgo(h),
-})
+/** Japan, day 7 of 12: Tokyo → Kyoto (a two-city day) → a three-city day
+ *  (+1); day 3 missed; the hotel (Lodging) is left out. */
+const japanTrip = makePassTrip({ name: 'Japan ’26', slug: 'japan-26', startDate: '2026-07-08', endDate: '2026-07-19' })
+const japanVisa = buildVisaPage(
+    [
+        ex('2026-07-08', 900, 'Tokyo', 'Park Hotel', 'Lodging'),
+        ex('2026-07-08', 96, 'Tokyo', 'Ichiran Shibuya'),
+        ex('2026-07-08', 46, 'Tokyo', 'Suica top-up', 'Transit'),
+        ex('2026-07-09', 88, 'Tokyo', 'teamLab Planets', 'Attraction'),
+        ex('2026-07-11', 64, 'Tokyo', 'Tsukiji breakfast'),
+        ex('2026-07-11', 120, 'Kyoto', 'Shinkansen', 'Transit'),
+        ex('2026-07-12', 210, 'Kyoto', 'Nishiki Market'),
+        ex('2026-07-13', 55, 'Kyoto', 'Fushimi Inari snacks'),
+        ex('2026-07-13', 30, 'Nara', 'Deer crackers'),
+        ex('2026-07-13', 70, 'Osaka', 'Dotonbori'),
+    ],
+    japanTrip.startDate,
+    japanTrip.endDate!
+)
 
-const activity: HomeActivityEntry[] = [
-    entry('1', jenny, 'create', 'Hotel deposit', 180, 'USD', 50),
-    entry('2', jenny, 'update', 'JR Pass ×2', 460, 'USD', 96),
-    entry('3', mika, 'create', 'Sumo tickets', 24000, 'JPY', 140),
-]
-const activityEdge: HomeActivityEntry[] = [
-    entry(
-        '4',
-        mika,
-        'delete',
-        'Konbini run with a very long name that should truncate',
-        1120,
-        'JPY',
-        3
-    ),
-    entry('5', jenny, 'create', 'Taxi', null, 'USD', 0.2),
-]
+/** One city: stamps name the day's top spot instead. */
+const lisbonVisa = buildVisaPage(
+    [
+        ex('2026-07-10', 48, 'Lisbon', 'Time Out Market'),
+        ex('2026-07-10', 12, 'Lisbon', 'Tram 28', 'Transit'),
+        ex('2026-07-11', 36, 'Lisbon', 'Pastéis de Belém'),
+        ex('2026-07-11', 61, 'Lisbon', 'Jerónimos Monastery', 'Attraction'),
+        ex('2026-07-13', 95, 'Lisbon', 'Cervejaria Ramiro'),
+        ex('2026-07-14', 22, 'Lisbon', 'A Ginjinha'),
+    ],
+    '2026-07-10',
+    '2026-07-16'
+)
+
+const dayAfter = (iso: string, n: number) => {
+    const d = new Date(iso + 'T00:00:00')
+    d.setDate(d.getDate() + n)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+/** 30 days, logged on and off: cut to today + a row, then "+N days". */
+const longVisa = buildVisaPage(
+    Array.from({ length: 20 }, (_, i) => i)
+        .filter((i) => i % 4 !== 2)
+        .map((i) => ex(dayAfter('2026-06-25', i), 40 + ((i * 37) % 120), i < 9 ? 'Hanoi' : 'Hoi An', 'Street food')),
+    '2026-06-25',
+    '2026-07-24'
+)
 
 const ds = (muscleGroup: string, daysSince: number | null): DaysSince => ({
     muscleGroup,
@@ -267,7 +287,7 @@ function LiveWorkouts({ presetList }: { presetList: WorkoutPreset[] }) {
 /**
  * Home's frame, phone-sized: a scroll area with the id the app shell uses
  * (#main-scroll), a mock header that reads the same stores (compact quote +
- * the page rail), and the two-page pager. Trips: the board, the Latest deck
+ * the page rail), and the two-page pager. Trips: the board, Add expense
  * and filler cards (+/− to grow it until the greeting moves up). Health: the
  * live workouts + daily stack. Swipe on a touch screen, or tap the rail.
  * "Trips only" drops the Health page (no pager, no rail).
@@ -281,7 +301,7 @@ function CompactHarness() {
     const tripsPage = (
         <>
             <DeparturesBoard trips={trips} todayIso={GALLERY_TODAY} />
-            <ActivityDeck entries={activity} now={NOW} autoAdvance={false} />
+            <ReceiptButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
             {Array.from({ length: cards }, (_, i) => (
                 <Box key={i} sx={{ height: 110, border: '1px solid #090401', borderRadius: 1, boxShadow: '2px 2px 0 #090401', background: '#fffdf7', display: 'grid', placeItems: 'center', fontSize: 13 }}>
                     Card {i + 1}
@@ -343,97 +363,31 @@ export default function HomeGallery() {
                 </Specimen>
             </SpecimenGroup>
 
-            <SpecimenGroup title="Board + quick actions">
-                <Specimen
-                    label="trip coming up · weighed in earlier this week"
-                    width={HOME_WIDTH}>
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 2,
-                        }}>
-                        <DeparturesBoard
-                            trips={trips}
-                            todayIso={GALLERY_TODAY}
-                        />
-                        <Box
-                            sx={{
-                                display: 'grid',
-                                gridTemplateColumns: '1fr 1fr',
-                                gap: 1.5,
-                            }}>
-                            <ReceiptButton
-                                href="#"
-                                tripName="Tokyo & Kyoto"
-                                tripWhen="IN 12 DAYS"
-                            />
-                            <FlapScaleButton
-                                href="#"
-                                reading="172.4"
-                                when="FRI"
-                                done={false}
-                            />
-                        </Box>
+            <SpecimenGroup title="Trips — on a trip">
+                <Specimen label="the pass, Add expense, the visa page · two- and three-city days, day 3 missed" width={HOME_WIDTH}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <BoardingPass trip={japanTrip} todayIso={GALLERY_TODAY} />
+                        <ReceiptButton href="#" tripName={japanTrip.name} tripWhen="DAY 7/12" />
+                        <VisaPageCard page={japanVisa} today={GALLERY_TODAY} href="#" />
                     </Box>
                 </Specimen>
-                <Specimen
-                    label="weighed in today · long trip name"
-                    width={HOME_WIDTH}>
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: '1fr 1fr',
-                            gap: 1.5,
-                        }}>
-                        <ReceiptButton
-                            href="#"
-                            tripName="Southeast Asia Backpacking Extravaganza"
-                            tripWhen="DAY 3/13"
-                        />
-                        <FlapScaleButton
-                            href="#"
-                            reading="170.8"
-                            when="TODAY"
-                            done
-                        />
-                    </Box>
+                <Specimen label="one city — stamps name the day's top spot" width={HOME_WIDTH}>
+                    <VisaPageCard page={lisbonVisa} today={GALLERY_TODAY} href="#" />
                 </Specimen>
-                <Specimen
-                    label="trips only — Add expense alone"
-                    width={HOME_WIDTH}>
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: '1fr 1fr',
-                            gap: 1.5,
-                        }}>
-                        <ReceiptButton
-                            href="#"
-                            tripName="Tokyo & Kyoto"
-                            tripWhen="IN 12 DAYS"
-                        />
-                    </Box>
+                <Specimen label="30-day trip — through today and a row, then +N" width={HOME_WIDTH}>
+                    <VisaPageCard page={longVisa} today={GALLERY_TODAY} href="#" />
                 </Specimen>
             </SpecimenGroup>
 
-            <SpecimenGroup title="Latest deck">
-                <Specimen
-                    label="3 cards — auto-advances; swipe on a phone"
-                    width={HOME_WIDTH}>
-                    <ActivityDeck entries={activity} now={NOW} />
+            <SpecimenGroup title="Trips — nothing on">
+                <Specimen label="the board, then Add expense to the next trip" width={HOME_WIDTH}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <DeparturesBoard trips={trips} todayIso={GALLERY_TODAY} />
+                        <ReceiptButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
+                    </Box>
                 </Specimen>
-                <Specimen
-                    label="2 cards · delete (struck amount) · no amount · long name"
-                    width={HOME_WIDTH}>
-                    <ActivityDeck
-                        entries={activityEdge}
-                        now={NOW}
-                        autoAdvance={false}
-                    />
-                </Specimen>
-                <Specimen label="1 card — no stack, no pips" width={HOME_WIDTH}>
-                    <ActivityDeck entries={[activity[0]]} now={NOW} />
+                <Specimen label="Add expense · long trip name" width={HOME_WIDTH}>
+                    <ReceiptButton href="#" tripName="Southeast Asia Backpacking Extravaganza" tripWhen="ONGOING" />
                 </Specimen>
             </SpecimenGroup>
 
