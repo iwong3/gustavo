@@ -63,11 +63,11 @@ export function HomeSideRail() {
                 'display': 'flex',
                 'flexShrink': 0,
                 'height': HEIGHT,
-                'padding': '2px',
-                'gap': '2px',
                 'marginLeft': 1,
                 'border': `1px solid ${colors.primaryBlack}`,
                 'borderRadius': 999,
+                // The active fill runs to the border — no inner ring of white
+                'overflow': 'hidden',
                 'backgroundColor': colors.primaryWhite,
                 'cursor': 'pointer',
                 // How close the swipe is to each cell's page (1 = on it)
@@ -90,7 +90,7 @@ export function HomeSideRail() {
                             'position': 'relative',
                             'display': 'flex',
                             'alignItems': 'center',
-                            'paddingX': '7px',
+                            'paddingX': '9px',
                             'border': 'none',
                             'borderRadius': 999,
                             'background': 'none',
