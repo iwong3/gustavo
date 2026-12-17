@@ -17,8 +17,9 @@ import HomePager from 'components/home/home-pager'
 import { useHomePagerStore } from 'components/home/home-pager-store'
 import { HomeSideRail } from 'components/home/home-side-rail'
 import { HeaderQuote } from 'components/home/home-quote'
+import WeightCard from 'components/home/weight-card'
 import WorkoutsCard from 'components/home/workouts-card'
-import type { DaysSince, Workout, WorkoutPreset } from '@/lib/health-types'
+import type { DaysSince, WeightLog, Workout, WorkoutPreset } from '@/lib/health-types'
 import { isDone, type StackItem } from '@/lib/health/supplement-stack'
 import type { HomeActivityEntry } from '@/lib/types'
 
@@ -204,8 +205,45 @@ function LiveStack({ start, night }: { start: StackItem[]; night?: boolean }) {
                     )
                 )
             }
+            onTakeRest={(rest) =>
+                setItems((cur) =>
+                    cur.map((i) =>
+                        rest.some((r) => r.supplementId === i.supplementId)
+                            ? { ...i, taken: i.dosesPerDay }
+                            : i
+                    )
+                )
+            }
             onReorder={(ids) =>
                 setItems((cur) => ids.map((id) => cur.find((i) => i.supplementId === id)!))
+            }
+        />
+    )
+}
+
+/** Weight logs as the API returns them (newest first); string ids like runtime. */
+const weightLogs = (withToday: boolean): WeightLog[] =>
+    [...(withToday ? [[0, 171.9]] : []), [2, 172.6], [3, 172.3], [5, 173.0], [9, 173.4]].map(([d, w], i) => ({
+        id: ('w' + i) as unknown as number,
+        date: daysAgoIso(d),
+        weightLbs: w,
+        createdAt: '',
+    }))
+
+/** Weigh-in with local state: Log adds today, Update edits it. */
+function LiveWeight({ withToday = false }: { withToday?: boolean }) {
+    const [logs, setLogs] = useState(() => weightLogs(withToday))
+    return (
+        <WeightCard
+            logs={logs}
+            today={GALLERY_TODAY}
+            saving={false}
+            onSave={({ lbs, id }) =>
+                setLogs((cur) =>
+                    id != null
+                        ? cur.map((l) => (String(l.id) === String(id) ? { ...l, weightLbs: lbs } : l))
+                        : [{ id: -1, date: GALLERY_TODAY, weightLbs: lbs, createdAt: '' }, ...cur]
+                )
             }
         />
     )
@@ -280,8 +318,9 @@ function CompactHarness() {
                                 trips={tripsPage}
                                 health={
                                     <>
-                                        <LiveWorkouts presetList={presets} />
                                         <LiveStack start={initialStack} />
+                                        <LiveWorkouts presetList={presets} />
+                                        <LiveWeight />
                                     </>
                                 }
                             />
@@ -400,7 +439,7 @@ export default function HomeGallery() {
 
             <SpecimenGroup title="Workouts">
                 <Specimen
-                    label="history strip · left bar = suggested routine's groups; tap a routine to mark it logged"
+                    label="two columns, full names · tap a routine to mark it logged"
                     width={HOME_WIDTH}>
                     <LiveWorkouts presetList={presets} />
                 </Specimen>
@@ -411,9 +450,18 @@ export default function HomeGallery() {
                 </Specimen>
             </SpecimenGroup>
 
+            <SpecimenGroup title="Weight">
+                <Specimen label="not weighed today — drag the ruler, then Log" width={HOME_WIDTH}>
+                    <LiveWeight />
+                </Specimen>
+                <Specimen label="weighed today — Logged; drag to Update" width={HOME_WIDTH}>
+                    <LiveWeight withToday />
+                </Specimen>
+            </SpecimenGroup>
+
             <SpecimenGroup title="Daily supplement stack">
                 <Specimen
-                    label="mixed — tap to take a dose; swipe a row left to Undo"
+                    label="mixed — tap to take a dose; swipe a row left to Undo; Take the other N"
                     width={HOME_WIDTH}>
                     <LiveStack start={initialStack} />
                 </Specimen>

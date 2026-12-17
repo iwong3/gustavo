@@ -18,6 +18,11 @@ let closeOpenRow: (() => void) | null = null
 // it doesn't also open that row's detail (iOS Mail behaviour)
 let swallowClicksUntil = 0
 
+/** A row is open, or a tap that closed one is still being swallowed — taps
+ *  right now belong to SwipeableRow's own click handling (closing a row),
+ *  so a list that resolves taps itself should leave this one alone. */
+export const swipeRowOwnsTap = () => closeOpenRow !== null || Date.now() < swallowClicksUntil
+
 interface SwipeableRowProps {
     children: React.ReactNode
     canEdit: boolean

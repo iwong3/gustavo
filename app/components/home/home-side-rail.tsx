@@ -5,7 +5,8 @@
  * a small pill with the Trips and Health icons, the current page's cell
  * filled yellow and showing its name. It follows a swipe frame by frame
  * (the fill and name cross-fade, the name's width grows and shrinks) and
- * switches pages on tap. Hidden until you have a Health page.
+ * switches pages on tap — anywhere on the pill, not just the other cell (the
+ * inactive one is small). Hidden until you have a Health page.
  *
  * Swipe progress arrives through a store subscription and is written to a
  * CSS variable (--p: 0 = Trips, 1 = Health), so a swipe never re-renders
@@ -56,6 +57,8 @@ export function HomeSideRail() {
             ref={rootRef}
             role="tablist"
             aria-label="Home page"
+            // A tap anywhere on the pill switches to the other page
+            onClick={() => setSide(side === 'trips' ? 'health' : 'trips')}
             sx={{
                 'display': 'flex',
                 'flexShrink': 0,
@@ -66,6 +69,7 @@ export function HomeSideRail() {
                 'border': `1px solid ${colors.primaryBlack}`,
                 'borderRadius': 999,
                 'backgroundColor': colors.primaryWhite,
+                'cursor': 'pointer',
                 // How close the swipe is to each cell's page (1 = on it)
                 '--k0': 'calc(1 - var(--p, 0))',
                 '--k1': 'var(--p, 0)',
@@ -82,7 +86,6 @@ export function HomeSideRail() {
                         role="tab"
                         aria-selected={side === cellSide}
                         aria-label={label}
-                        onClick={() => setSide(cellSide)}
                         sx={{
                             'position': 'relative',
                             'display': 'flex',

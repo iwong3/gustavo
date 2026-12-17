@@ -10,9 +10,10 @@ import type {
 } from '@/lib/health-types'
 import { buildStack } from '@/lib/health/supplement-stack'
 import { queryKeys } from '@/lib/query-keys'
+import type { WeightLog } from '@/lib/health-types'
 import type { HomeActivityEntry } from '@/lib/types'
 import { Box, Typography } from '@mui/material'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useEffect, useMemo } from 'react'
 import { getTablerIcon } from 'utils/icons'
@@ -31,12 +32,12 @@ import {
 } from 'components/skeleton/home-skeletons'
 import {
     FROM_HOME,
-    lcdDayLabel,
     pickExpenseTrip,
     tripWhenLabel,
 } from 'components/home/home-utils'
-import { FlapScaleButton, ReceiptButton } from 'components/home/quick-actions'
+import { ReceiptButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
+import WeightCard, { type WeightSave } from 'components/home/weight-card'
 import WorkoutsCard from 'components/home/workouts-card'
 import { useApplyWorkoutRoutine } from 'components/health/workout-presets'
 import { useToday } from 'hooks/use-today'
@@ -50,8 +51,8 @@ import { useWeightLogs } from 'hooks/useWeightLogs'
 /**
  * Home: two pages you swipe between (HomePager; the header's rail switches
  * too). Trips: the board, Add expense (while a trip is on or coming up), and
- * the latest changes other people made to your trips. Health: Track weight,
- * then cards for the Health features you use. The Health page appears once
+ * the latest changes other people made to your trips. Health: supplements,
+ * workouts, then weight — the Health features you use, most-used first. The Health page appears once
  * you've used a Health feature, so trips-only people get one page and no
  * switch. Where Home opens is a setting (`homeOpensOn`, Trips by default).
  * Every section after the board only shows when it has something to do.
@@ -162,23 +163,46 @@ function ExpenseAction({ today }: { today: string }) {
     )
 }
 
-/** Track weight, once you've weighed in. */
-function WeightAction({ today }: { today: string }) {
+/** Log today's weight from Home: POST a new log, or PUT today's. Optimistic,
+ *  so the button turns to Logged at once; refetched after. */
+function useSaveWeight(today: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: async ({ lbs, id }: WeightSave) => {
+            const res = await fetch(id != null ? `/api/health/weight-logs/${id}` : '/api/health/weight-logs', {
+                method: id != null ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ date: today, weightLbs: lbs }),
+            })
+            if (!res.ok) throw new Error('Weight save failed')
+        },
+        onMutate: async ({ lbs, id }: WeightSave) => {
+            const key = queryKeys.health.weightLogs
+            await queryClient.cancelQueries({ queryKey: key })
+            const prev = queryClient.getQueryData<WeightLog[]>(key)
+            queryClient.setQueryData<WeightLog[]>(key, (logs = []) =>
+                id != null
+                    ? logs.map((l) => (String(l.id) === String(id) ? { ...l, weightLbs: lbs } : l))
+                    : [{ id: -Date.now(), date: today, weightLbs: lbs, createdAt: new Date().toISOString() }, ...logs]
+            )
+            return { prev }
+        },
+        onError: (_e, _v, ctx) => {
+            if (ctx?.prev) queryClient.setQueryData(queryKeys.health.weightLogs, ctx.prev)
+        },
+        onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.health.weightLogs }),
+        meta: { errorToast: "Couldn't log your weight. Try again." },
+    })
+}
+
+/** Weigh-in with the drag ruler, once you've weighed in before. */
+function WeightSection({ today }: { today: string }) {
     const { logs, loading } = useWeightLogs()
-    const latest = logs[0]
-    const hadWeight = useSeenBefore('weight', loading ? null : !!latest)
-    if (loading) return hadWeight ? <QuickActionsSkeleton count={1} /> : null
-    if (!latest) return null
-    return (
-        <Box sx={actionRowSx}>
-            <FlapScaleButton
-                href={`/gustavo/health/weight/new?${FROM_HOME}`}
-                reading={Number.isFinite(latest.weightLbs) ? latest.weightLbs.toFixed(1) : null}
-                when={lcdDayLabel(latest.date, today)}
-                done={latest.date === today}
-            />
-        </Box>
-    )
+    const { mutate, isPending } = useSaveWeight(today)
+    const hadWeight = useSeenBefore('weight', loading ? null : logs.length > 0)
+    if (loading) return hadWeight ? <HomeCardSkeleton headerBg={healthColors.weight} rows={2} /> : null
+    if (logs.length === 0) return null
+    return <WeightCard logs={logs} today={today} saving={isPending} onSave={mutate} />
 }
 
 /** What other people changed on your trips this week; hidden when nothing. */
@@ -234,7 +258,7 @@ function WorkoutsSection({ today }: { today: string }) {
     const hasWorkouts = daysSince.some((d) => d.daysSince !== null)
     const hadWorkouts = useSeenBefore('workouts', daysSinceQ.isPending ? null : hasWorkouts)
     if (daysSinceQ.isPending) {
-        return hadWorkouts ? <HomeCardSkeleton headerBg={healthColors.workouts} rows={10} logRow /> : null
+        return hadWorkouts ? <HomeCardSkeleton headerBg={healthColors.workouts} rows={5} logRow /> : null
     }
     if (!hasWorkouts) return null
     return (
@@ -269,7 +293,7 @@ function SupplementsSection() {
     // No Undo toast: it pops up over the bottom rows, so a quick tap on the
     // next supplement hit its Undo instead. The card shows each dose, and
     // Undo stays one tap (done row) or a swipe away.
-    const { onTap, onUndo } = useDoseTaps(date, { undoToast: false })
+    const { onTap, onUndo, onTakeRest } = useDoseTaps(date, { undoToast: false })
     const onReorder = useReorderStack()
 
     const items = useMemo(
@@ -288,6 +312,7 @@ function SupplementsSection() {
             items={items}
             onTap={onTap}
             onUndo={onUndo}
+            onTakeRest={onTakeRest}
             onReorder={onReorder}
             nightNote={nightNote}
         />
@@ -341,13 +366,13 @@ function TripsPage({ today }: { today: string }) {
     )
 }
 
-/** Health page: Track weight, then the cards for the features you use. */
+/** Health page: the cards for the features you use, most-used first. */
 function HealthPage({ today }: { today: string }) {
     return (
         <>
-            <WeightAction today={today} />
-            <WorkoutsSection today={today} />
             <SupplementsSection />
+            <WorkoutsSection today={today} />
+            <WeightSection today={today} />
         </>
     )
 }

@@ -105,7 +105,20 @@ export function useDoseTaps(date: string, { undoToast = true }: { undoToast?: bo
         [mutate, date]
     )
 
-    return { onTap, onUndo }
+    /** Take every dose still left on these, one ±1 request each (the same
+     *  atomic endpoint, so it can't overshoot what a tap would do). */
+    const onTakeRest = useCallback(
+        (ts: DoseTarget[]) => {
+            for (const t of ts) {
+                for (let k = t.taken; k < t.dosesPerDay; k++) {
+                    mutate({ supplementId: t.supplementId, name: t.name, date, delta: 1 })
+                }
+            }
+        },
+        [mutate, date]
+    )
+
+    return { onTap, onUndo, onTakeRest }
 }
 
 /**

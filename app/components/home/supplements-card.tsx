@@ -21,11 +21,20 @@
  * SwipeableRow and pull-to-refresh yield, and the click that ends a drag
  * never takes a dose.
  *
+ * With two or more supplements still to take, a plain last row takes them
+ * all ("Take the other 3"); for a few seconds after, it offers Undo.
+ *
+ * Touch taps are resolved here, from the row the finger went down on, not
+ * from the browser's click: a row remounts when its first dose lands
+ * (SwipeableRow swaps layouts as Undo appears), and a quick next tap could
+ * have its click land on the wrong row. The click handler still serves mouse
+ * and keyboard.
+ *
  * Presentational + gallery-importable: items and the tap handler come in via
  * props (see lib/health/supplement-stack.ts).
  */
-import { useEffect, useRef } from 'react'
-import { Box, Typography } from '@mui/material'
+import { useEffect, useRef, useState } from 'react'
+import { Box, Collapse, Typography } from '@mui/material'
 import { IconArrowBackUp, IconCheck, IconPill } from '@tabler/icons-react'
 import {
     closestCenter,
@@ -45,7 +54,7 @@ import {
 
 import { colors, healthColors, pressRowSx, supplementColors, toneColors } from '@/lib/colors'
 import { isDone, type StackItem } from '@/lib/health/supplement-stack'
-import { SwipeableRow } from 'components/receipts/swipeable-row'
+import { SwipeableRow, swipeRowOwnsTap } from 'components/receipts/swipeable-row'
 import { Capsules } from 'components/health/supplements/capsules'
 import { NightLine, type NightNote } from 'components/health/supplements/night-line'
 import BoardCard, { StripText, stripNumSx, stripWordSx } from './board-card'
@@ -91,6 +100,14 @@ function DayMeter({ taken, total }: { taken: number; total: number }) {
     )
 }
 
+/** How long "Take the other N" offers Undo after taking them. */
+const REST_UNDO_MS = 5000
+/** A touch that travels further than this, or lasts longer, isn't a tap. */
+const TAP_SLOP = 10
+const TAP_MAX_MS = 500
+/** data-tap-row value of the "Take the other N" row (others: supplement id). */
+const REST_ROW = 'rest'
+
 /** A row that lifts and follows the pointer vertically while dragged. */
 function SortableStackRow({ id, children }: { id: number; children: React.ReactNode }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
@@ -123,6 +140,7 @@ export default function SupplementsCard({
     items,
     onTap,
     onUndo,
+    onTakeRest,
     onReorder,
     nightNote,
 }: {
@@ -130,6 +148,8 @@ export default function SupplementsCard({
     onTap: (item: StackItem) => void
     /** Take one dose back (swipe left → Undo). */
     onUndo: (item: StackItem) => void
+    /** Take every dose left on these ("Take the other N"). Without it, no row. */
+    onTakeRest?: (items: StackItem[]) => void
     /** New stack order (supplement ids) after a drag. */
     onReorder?: (supplementIds: number[]) => void
     /** Shown between midnight and 6am — see NightNote. */
@@ -173,6 +193,79 @@ export default function SupplementsCard({
         if (justDragged.current) return
         onTap(item)
     }
+
+    // "Take the other N": the supplements not done yet, and — for a few
+    // seconds after taking them — one entry per dose it took, for Undo
+    const left = items.filter((i) => !isDone(i))
+    const [restTaken, setRestTaken] = useState<{ doses: StackItem[]; n: number } | null>(null)
+    useEffect(() => {
+        if (!restTaken) return
+        const t = setTimeout(() => setRestTaken(null), REST_UNDO_MS)
+        return () => clearTimeout(t)
+    }, [restTaken])
+    const showRest = !!onTakeRest && (restTaken !== null || left.length >= 2)
+    const tapRest = () => {
+        if (restTaken) {
+            restTaken.doses.forEach((d) => onUndo(d))
+            setRestTaken(null)
+            return
+        }
+        if (!onTakeRest || left.length < 2) return
+        const doses = left.flatMap((i) =>
+            Array.from({ length: Math.max(0, i.dosesPerDay - i.taken) }, () => i)
+        )
+        onTakeRest(left)
+        setRestTaken({ doses, n: left.length })
+    }
+
+    // Touch taps, resolved from the touch (see the header). The latest
+    // handler lives in a ref so the listener attaches once.
+    const tapKeyRef = useRef<(key: string) => void>(() => {})
+    useEffect(() => {
+        tapKeyRef.current = (key) => {
+            if (key === REST_ROW) return tapRest()
+            const item = items.find((i) => String(i.supplementId) === key)
+            if (item) tap(item)
+        }
+    })
+    useEffect(() => {
+        const el = listRef.current
+        if (!el) return
+        const onStart = (e: TouchEvent) => {
+            if (e.touches.length !== 1) return
+            const target = e.target as HTMLElement
+            const row = target.closest<HTMLElement>('[data-tap-row]')
+            // An open swipe row: this tap closes it (SwipeableRow's click)
+            if (!row || !el.contains(row) || swipeRowOwnsTap()) return
+            const key = row.dataset.tapRow ?? ''
+            const { clientX: x0, clientY: y0 } = e.touches[0]
+            const t0 = Date.now()
+            let moved = false
+            // On the target itself: touch events keep coming to it even if
+            // the row re-renders away from under the finger
+            const onMove = (m: TouchEvent) => {
+                const p = m.touches[0]
+                if (Math.abs(p.clientX - x0) > TAP_SLOP || Math.abs(p.clientY - y0) > TAP_SLOP) moved = true
+            }
+            const done = () => {
+                target.removeEventListener('touchmove', onMove)
+                target.removeEventListener('touchend', onEnd)
+                target.removeEventListener('touchcancel', done)
+            }
+            const onEnd = (u: TouchEvent) => {
+                done()
+                if (moved || draggingRef.current || !u.cancelable) return
+                if (Date.now() - t0 > TAP_MAX_MS) return
+                u.preventDefault() // no click: the tap is handled here
+                tapKeyRef.current(key)
+            }
+            target.addEventListener('touchmove', onMove, { passive: true })
+            target.addEventListener('touchend', onEnd, { passive: false })
+            target.addEventListener('touchcancel', done)
+        }
+        el.addEventListener('touchstart', onStart, { passive: true, capture: true })
+        return () => el.removeEventListener('touchstart', onStart, { capture: true })
+    }, [])
 
     const total = items.reduce((n, i) => n + i.dosesPerDay, 0)
     const taken = items.reduce(
@@ -275,6 +368,7 @@ export default function SupplementsCard({
                             <Box
                                 component="button"
                                 type="button"
+                                data-tap-row={String(item.supplementId)}
                                 onClick={() => tap(item)}
                                 aria-label={`${item.name}: ${Math.min(item.taken, item.dosesPerDay)} of ${item.dosesPerDay} taken`}
                                 sx={{
@@ -313,6 +407,45 @@ export default function SupplementsCard({
                 })}
                 </SortableContext>
                 </DndContext>
+                {/* Take the rest: one more plain row, since tapping rows is
+                    already how doses are taken */}
+                <Collapse in={showRest} timeout={200} unmountOnExit>
+                    <Box
+                        component="button"
+                        type="button"
+                        data-tap-row={REST_ROW}
+                        onClick={tapRest}
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 0.5,
+                            width: '100%',
+                            minHeight: 40,
+                            paddingX: 1.75,
+                            font: 'inherit',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            border: 'none',
+                            borderTop: `1px solid ${RULE}`,
+                            backgroundColor: 'transparent',
+                            color: DEEP,
+                            ...pressRowSx,
+                        }}>
+                        {restTaken ? (
+                            <>
+                                <IconArrowBackUp size={15} stroke={2.4} />
+                                Took the other {restTaken.n} · Undo
+                            </>
+                        ) : (
+                            <>
+                                <IconCheck size={14} stroke={2.8} />
+                                Take the other {Math.max(left.length, 2)}
+                            </>
+                        )}
+                    </Box>
+                </Collapse>
             </Box>
         </BoardCard>
     )
