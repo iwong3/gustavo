@@ -70,7 +70,7 @@ export async function PUT(request: NextRequest) {
         if (body.homeOpensOn !== 'trips' && body.homeOpensOn !== 'health') {
             return NextResponse.json({ error: 'Invalid home page value' }, { status: 400 })
         }
-        sets.push(`home_opens_on = ${idx++}`)
+        sets.push(`home_opens_on = $${idx++}`)
         values.push(body.homeOpensOn)
     }
 
