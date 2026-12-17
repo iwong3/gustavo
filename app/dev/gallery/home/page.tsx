@@ -24,7 +24,7 @@ import WorkoutsCard from 'components/home/workouts-card'
 import type { DaysSince, WeightLog, Workout, WorkoutPreset } from '@/lib/health-types'
 import { isDone, type StackItem } from '@/lib/health/supplement-stack'
 import type { Expense } from '@/lib/types'
-import { buildPassport } from '@/lib/passport'
+import { buildPassport, passportNumber } from '@/lib/passport'
 import { buildVisaPage } from '@/lib/visa-page'
 
 import { GALLERY_TODAY, makePassTrip, makeTripStats } from '../fixtures'
@@ -68,6 +68,16 @@ const pastTrips = [
 ]
 const passport = buildPassport(pastTrips, GALLERY_TODAY)
 const passportShort = buildPassport(pastTrips.slice(1, 3), GALLERY_TODAY)
+// Long names shrink to fit, then wrap; four countries show three flags + "+1"
+const passportLong = buildPassport(
+    [
+        past('Southeast Asia Backpacking Extravaganza', '2025-02-01', '2025-02-28', ['TH', 'VN', 'KH', 'LA'], 3880),
+        past('Bachelor Party in Las Vegas', '2025-09-12', '2025-09-15', ['US'], 940),
+        past('Grandma’s 90th in Guadalajara', '2025-10-03', '2025-10-08', ['MX'], 610),
+    ],
+    GALLERY_TODAY
+)
+const HOLDER_NO = passportNumber('Ivan Wong', 'gallery@example.com')
 
 // --- Visa page: lean expenses through the real buildVisaPage ---
 let nextExpenseId = 900
@@ -403,14 +413,17 @@ export default function HomeGallery() {
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <DeparturesBoard trips={trips} todayIso={GALLERY_TODAY} />
                         <TravelCardButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
-                        <PassportCard passport={passport} />
+                        <PassportCard passport={passport} holderNo={HOLDER_NO} />
                     </Box>
                 </Specimen>
                 <Specimen label="Add expense · long trip name" width={HOME_WIDTH}>
                     <TravelCardButton href="#" tripName="Southeast Asia Backpacking Extravaganza" tripWhen="ONGOING" />
                 </Specimen>
                 <Specimen label="passport, two trips — one row, no page turns" width={HOME_WIDTH}>
-                    <PassportCard passport={passportShort} />
+                    <PassportCard passport={passportShort} holderNo={HOLDER_NO} />
+                </Specimen>
+                <Specimen label="passport, long trip names — shrink to fit, then wrap" width={HOME_WIDTH}>
+                    <PassportCard passport={passportLong} holderNo={HOLDER_NO} />
                 </Specimen>
             </SpecimenGroup>
 

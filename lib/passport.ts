@@ -1,6 +1,7 @@
 // The passport on Home (components/home/passport-card.tsx): a stamp per
 // finished trip, latest first. Leaf file — no component imports.
 
+import { getCountry } from './countries'
 import { inkForCountry, STAMP_INKS } from './stamp-inks'
 import type { TripSummary } from './types'
 
@@ -13,6 +14,8 @@ export type PassportStamp = {
     /** What you spent, else the trip's length ("6 DAYS"). */
     stat: string
     ink: string
+    /** Emoji flags of the trip's countries, in order. */
+    flags: string[]
 }
 
 export type Passport = {
@@ -69,7 +72,34 @@ export function buildPassport(trips: TripSummary[], today: string): Passport {
             dates: stampDates(t.startDate, t.endDate),
             stat: hasSpend ? usdWhole(spent) : `${days} DAY${days === 1 ? '' : 'S'}`,
             ink: t.countries[0] ? inkForCountry(t.countries[0]) : STAMP_INKS[i % STAMP_INKS.length],
+            flags: t.countries.flatMap((c) => getCountry(c)?.flag ?? []),
         }
     })
     return { stamps, trips: done.length, countries: countries.size, totalUsd }
+}
+
+/**
+ * The holder's passport number, perforated down the page edge: their
+ * initials, then six digits hashed from their email — stable, and theirs
+ * alone, like a real passport number. Null until the session has loaded.
+ */
+export function passportNumber(name: string | null | undefined, email: string | null | undefined): string | null {
+    if (!email) return null
+    const initials =
+        (name ?? '')
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((w) => w[0])
+            .filter((c) => /[a-z]/i.test(c))
+            .slice(0, 2)
+            .join('')
+            .toUpperCase() || email[0].toUpperCase()
+    // FNV-1a over the email
+    let h = 0x811c9dc5
+    for (const ch of email.toLowerCase()) {
+        h ^= ch.charCodeAt(0)
+        h = Math.imul(h, 0x01000193) >>> 0
+    }
+    return `${initials}${String(h % 1_000_000).padStart(6, '0')}`
 }

@@ -12,10 +12,11 @@ import { buildStack } from '@/lib/health/supplement-stack'
 import { queryKeys } from '@/lib/query-keys'
 import type { WeightLog } from '@/lib/health-types'
 import type { TripSummary } from '@/lib/types'
-import { buildPassport } from '@/lib/passport'
+import { buildPassport, passportNumber } from '@/lib/passport'
 import { buildVisaPage } from '@/lib/visa-page'
 import { Box, Typography } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { useEffect, useMemo } from 'react'
 import { getTablerIcon } from 'utils/icons'
@@ -213,8 +214,10 @@ function WeightSection({ today }: { today: string }) {
 function PassportSection({ today }: { today: string }) {
     const { myTrips, isPending } = useMyTrips()
     const passport = useMemo(() => buildPassport(myTrips, today), [myTrips, today])
+    const { data: session } = useSession()
+    const holderNo = passportNumber(session?.user?.name, session?.user?.email)
     if (isPending || passport.stamps.length === 0) return null
-    return <PassportCard passport={passport} />
+    return <PassportCard passport={passport} holderNo={holderNo} />
 }
 
 /** The trip you're on: its pass, as on the Trips page (taps through to
