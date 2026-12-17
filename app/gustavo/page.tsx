@@ -40,7 +40,7 @@ import {
     tripWhenLabel,
 } from 'components/home/home-utils'
 import PassportCard from 'components/home/passport-card'
-import { ReceiptButton } from 'components/home/quick-actions'
+import { TravelCardButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
 import WeightCard, { type WeightSave } from 'components/home/weight-card'
 import VisaPageCard from 'components/home/visa-page-card'
@@ -159,7 +159,7 @@ function ExpenseAction({ today }: { today: string }) {
     if (isPending) return hadExpense ? <QuickActionsSkeleton /> : null
     if (!target) return null
     return (
-        <ReceiptButton
+        <TravelCardButton
             href={`/gustavo/trips/${target.slug}/expenses/new?${FROM_HOME}`}
             tripName={target.name}
             tripWhen={tripWhenLabel(target, today)}

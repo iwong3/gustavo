@@ -71,12 +71,15 @@ export function BoardSkeleton() {
     )
 }
 
-/** The Add expense receipt row: one full-width bar. */
+/** The Add expense travel card: chip, then two lines. */
 export function QuickActionsSkeleton() {
     return (
-        <ChromeBox height={50} sx={{ paddingX: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <TextBone fontSize={15} lineHeight={1.1} width="34%" />
-            <TextBone fontSize={10.5} lineHeight={1.3} width="30%" />
+        <ChromeBox height={58} sx={{ paddingX: '14px', display: 'flex', alignItems: 'center', gap: 1.5, borderRadius: '10px' }}>
+            <Bone width={30} height={22} radius="4px" />
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
+                <TextBone fontSize={14} lineHeight={1.2} width="40%" />
+                <TextBone fontSize={10} lineHeight={1.3} width="50%" />
+            </Box>
         </ChromeBox>
     )
 }

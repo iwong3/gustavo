@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import DeparturesBoard from 'components/departures-board'
 import BoardingPass from 'components/boarding-pass'
 import PassportCard from 'components/home/passport-card'
-import { ReceiptButton } from 'components/home/quick-actions'
+import { TravelCardButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
 import HomeLayout from 'components/home/home-layout'
 import { useHomeHeaderStore } from 'components/home/home-header-store'
@@ -320,7 +320,7 @@ function CompactHarness() {
     const tripsPage = (
         <>
             <DeparturesBoard trips={trips} todayIso={GALLERY_TODAY} />
-            <ReceiptButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
+            <TravelCardButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
             {Array.from({ length: cards }, (_, i) => (
                 <Box key={i} sx={{ height: 110, border: '1px solid #090401', borderRadius: 1, boxShadow: '2px 2px 0 #090401', background: '#fffdf7', display: 'grid', placeItems: 'center', fontSize: 13 }}>
                     Card {i + 1}
@@ -386,7 +386,7 @@ export default function HomeGallery() {
                 <Specimen label="the pass, Add expense, the visa page · two- and three-city days, day 3 missed" width={HOME_WIDTH}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <BoardingPass trip={japanTrip} todayIso={GALLERY_TODAY} />
-                        <ReceiptButton href="#" tripName={japanTrip.name} tripWhen="DAY 7/12" />
+                        <TravelCardButton href="#" tripName={japanTrip.name} tripWhen="DAY 7/12" />
                         <VisaPageCard page={japanVisa} today={GALLERY_TODAY} href="#" />
                     </Box>
                 </Specimen>
@@ -402,12 +402,12 @@ export default function HomeGallery() {
                 <Specimen label="the board, Add expense to the next trip, the passport (7 trips: ‹ › turns the page)" width={HOME_WIDTH}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <DeparturesBoard trips={trips} todayIso={GALLERY_TODAY} />
-                        <ReceiptButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
+                        <TravelCardButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
                         <PassportCard passport={passport} />
                     </Box>
                 </Specimen>
                 <Specimen label="Add expense · long trip name" width={HOME_WIDTH}>
-                    <ReceiptButton href="#" tripName="Southeast Asia Backpacking Extravaganza" tripWhen="ONGOING" />
+                    <TravelCardButton href="#" tripName="Southeast Asia Backpacking Extravaganza" tripWhen="ONGOING" />
                 </Specimen>
                 <Specimen label="passport, two trips — one row, no page turns" width={HOME_WIDTH}>
                     <PassportCard passport={passportShort} />
