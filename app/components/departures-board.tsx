@@ -159,7 +159,7 @@ const nextChar = (c: string) => {
 // visible tile grid; the meta strings are padded (spaces are invisible as text).
 const RANGE_SLOTS = 17
 const REL_SLOTS = 11
-const NAME_CELL = { w: 17, h: 27, fs: 15, gap: 2 }
+const NAME_CELL = { w: 18, h: 28, fs: 16, gap: 2 }
 
 /** Scrambles into `text` whenever it changes; shared by both row styles. */
 function useFlap(text: string): string[] {
@@ -192,7 +192,7 @@ function useFlap(text: string): string[] {
     return chars
 }
 
-/** The trip name — a run of split-flap tiles. */
+/** The trip name — a run of borderless split-flap tiles, centred. */
 function TileRow({ chars }: { chars: string[] }) {
     return (
         <Box sx={{ display: 'flex', justifyContent: 'center', gap: `${NAME_CELL.gap}px` }}>
@@ -209,7 +209,6 @@ function TileRow({ chars }: { chars: string[] }) {
                         fontWeight: 700,
                         color: colors.primaryBlack,
                         backgroundColor: TILE_BG,
-                        border: `1px solid ${colors.primaryBlack}`,
                         borderRadius: '2px',
                     }}>
                     {ch === ' ' ? ' ' : ch}

@@ -12,6 +12,7 @@ import { buildStack } from '@/lib/health/supplement-stack'
 import { queryKeys } from '@/lib/query-keys'
 import type { WeightLog } from '@/lib/health-types'
 import type { TripSummary } from '@/lib/types'
+import { buildPassport } from '@/lib/passport'
 import { buildVisaPage } from '@/lib/visa-page'
 import { Box, Typography } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,6 +39,7 @@ import {
     pickTravellingTrip,
     tripWhenLabel,
 } from 'components/home/home-utils'
+import PassportCard from 'components/home/passport-card'
 import { ReceiptButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
 import WeightCard, { type WeightSave } from 'components/home/weight-card'
@@ -57,8 +59,8 @@ import { useWeightLogs } from 'hooks/useWeightLogs'
 /**
  * Home: two pages you swipe between (HomePager; the header's rail switches
  * too). Trips: on a trip, its pass, Add expense and its visa page (a stamp
- * per day with spend); otherwise the board and Add expense (while a trip is
- * ongoing or coming up). Health: supplements,
+ * per day with spend); otherwise the board, Add expense (while a trip is
+ * ongoing or coming up) and the passport of finished trips. Health: supplements,
  * workouts, then weight — the Health features you use, most-used first. The Health page appears once
  * you've used a Health feature, so trips-only people get one page and no
  * switch. Where Home opens is a setting (`homeOpensOn`, Trips by default).
@@ -205,6 +207,14 @@ function WeightSection({ today }: { today: string }) {
     if (loading) return hadWeight ? <HomeCardSkeleton headerBg={healthColors.weight} rows={2} /> : null
     if (logs.length === 0) return null
     return <WeightCard logs={logs} today={today} saving={isPending} onSave={mutate} />
+}
+
+/** Your finished trips, stamped — hidden until you have one. */
+function PassportSection({ today }: { today: string }) {
+    const { myTrips, isPending } = useMyTrips()
+    const passport = useMemo(() => buildPassport(myTrips, today), [myTrips, today])
+    if (isPending || passport.stamps.length === 0) return null
+    return <PassportCard passport={passport} />
 }
 
 /** The trip you're on: its pass, as on the Trips page (taps through to
@@ -377,7 +387,7 @@ function useHasHealth(today: string): boolean {
 }
 
 /** Trips page. On a trip: its pass, Add expense, then its visa page.
-*  Otherwise: the departures board and Add expense. */
+*  Otherwise: the departures board, Add expense, and your passport. */
 function TripsPage({ today }: { today: string }) {
     const { myTrips } = useMyTrips()
     const travelling = useMemo(() => pickTravellingTrip(myTrips, today), [myTrips, today])
@@ -386,6 +396,7 @@ function TripsPage({ today }: { today: string }) {
             <>
                 <TripsSection today={today} />
                 <ExpenseAction today={today} />
+                <PassportSection today={today} />
             </>
         )
     }

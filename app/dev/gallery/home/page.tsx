@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 
 import DeparturesBoard from 'components/departures-board'
 import BoardingPass from 'components/boarding-pass'
+import PassportCard from 'components/home/passport-card'
 import { ReceiptButton } from 'components/home/quick-actions'
 import SupplementsCard from 'components/home/supplements-card'
 import HomeLayout from 'components/home/home-layout'
@@ -23,9 +24,10 @@ import WorkoutsCard from 'components/home/workouts-card'
 import type { DaysSince, WeightLog, Workout, WorkoutPreset } from '@/lib/health-types'
 import { isDone, type StackItem } from '@/lib/health/supplement-stack'
 import type { Expense } from '@/lib/types'
+import { buildPassport } from '@/lib/passport'
 import { buildVisaPage } from '@/lib/visa-page'
 
-import { GALLERY_TODAY, makePassTrip } from '../fixtures'
+import { GALLERY_TODAY, makePassTrip, makeTripStats } from '../fixtures'
 import { presets } from '../health-fixtures'
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 
@@ -49,6 +51,23 @@ const trips = [
         endDate: '2026-03-17',
     }),
 ]
+
+// --- Passport: finished trips through the real buildPassport ---
+const past = (name: string, startDate: string, endDate: string, countries: string[], spent: number) =>
+    makePassTrip({ name, slug: name.toLowerCase().replace(/\W+/g, '-'), startDate, endDate, countries, stats: makeTripStats({ yourShareUsd: spent }) })
+const pastTrips = [
+    past('Mexico City', '2025-12-04', '2025-12-13', ['MX'], 2140),
+    past('Lisbon ’26', '2026-06-02', '2026-06-11', ['PT'], 1960),
+    past('Seoul', '2026-05-02', '2026-05-09', ['KR'], 1380),
+    past('Big Sur', '2026-03-14', '2026-03-17', ['US'], 0),
+    past('Paris & London', '2025-06-28', '2025-07-06', ['FR', 'GB'], 2480),
+    past('Southeast Asia Backpacking', '2024-12-28', '2025-01-18', ['TH', 'VN', 'KH'], 3120),
+    past('Japan 2024', '2024-04-01', '2024-04-12', ['JP'], 4010),
+    // Not stamped: still to come
+    past('Tokyo & Kyoto', '2026-07-26', '2026-08-07', ['JP'], 0),
+]
+const passport = buildPassport(pastTrips, GALLERY_TODAY)
+const passportShort = buildPassport(pastTrips.slice(1, 3), GALLERY_TODAY)
 
 // --- Visa page: lean expenses through the real buildVisaPage ---
 let nextExpenseId = 900
@@ -380,14 +399,18 @@ export default function HomeGallery() {
             </SpecimenGroup>
 
             <SpecimenGroup title="Trips — nothing on">
-                <Specimen label="the board, then Add expense to the next trip" width={HOME_WIDTH}>
+                <Specimen label="the board, Add expense to the next trip, the passport (7 trips: ‹ › turns the page)" width={HOME_WIDTH}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <DeparturesBoard trips={trips} todayIso={GALLERY_TODAY} />
                         <ReceiptButton href="#" tripName="Tokyo & Kyoto" tripWhen="IN 12 DAYS" />
+                        <PassportCard passport={passport} />
                     </Box>
                 </Specimen>
                 <Specimen label="Add expense · long trip name" width={HOME_WIDTH}>
                     <ReceiptButton href="#" tripName="Southeast Asia Backpacking Extravaganza" tripWhen="ONGOING" />
+                </Specimen>
+                <Specimen label="passport, two trips — one row, no page turns" width={HOME_WIDTH}>
+                    <PassportCard passport={passportShort} />
                 </Specimen>
             </SpecimenGroup>
 
