@@ -4,7 +4,7 @@ import { Box, Typography } from '@mui/material'
 import Link from 'next/link'
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import { DOCK_GAP, DOCK_PAD, dockItemSx, dockShellSx } from '@/lib/bottom-dock'
+import { DOCK_GAP, DOCK_PAD, DOCK_RADIUS, dockItemSx, dockShellSx } from '@/lib/bottom-dock'
 import { colors, pressIconSx } from '@/lib/colors'
 
 export type DockTab = {
@@ -145,7 +145,7 @@ export function DockTabBar({
                     top: DOCK_PAD,
                     bottom: DOCK_PAD,
                     width: `calc(${tabW})`,
-                    borderRadius: '9px',
+                    borderRadius: DOCK_RADIUS,
                     backgroundColor: colors.secondaryYellow,
                     // Own layer up front, so the first frame doesn't wait on promotion
                     willChange: 'transform',
