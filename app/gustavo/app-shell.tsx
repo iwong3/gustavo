@@ -7,7 +7,6 @@ import {
     IconHome,
     IconPlaneDeparture,
     IconSettings,
-    IconWorld,
 } from '@tabler/icons-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -33,6 +32,7 @@ import { useHomeHeaderStore } from 'components/home/home-header-store'
 import { HeaderQuote } from 'components/home/home-quote'
 import { HomeSideRail } from 'components/home/home-side-rail'
 import { TripHeaderControls } from 'components/trip-header-controls'
+import { TripsListHeaderControls } from 'components/trips-page/trips-list-header-controls'
 import { HeaderSlotProvider, HeaderSlotTarget } from 'components/header-slot'
 import { FabProvider, useFabClick } from 'providers/fab-provider'
 
@@ -537,38 +537,8 @@ export default function AppShell({
                             {/* Home: switch between its Trips and Health pages */}
                             {isHome && <HomeSideRail />}
 
-                            {/* Trips map — square button, same chrome as the
-                                header back button. Only on the trips list
-                                page; opens the "where we've been" map. Blue
-                                globe reads as "explore". */}
-                            {pathname === '/gustavo/trips' && (
-                                <Box
-                                    component={Link}
-                                    href="/gustavo/trips/map"
-                                    aria-label="Your trip map"
-                                    sx={{
-                                        'display': 'flex',
-                                        'alignItems': 'center',
-                                        'justifyContent': 'center',
-                                        'width': 34,
-                                        'height': 34,
-                                        'flexShrink': 0,
-                                        'borderRadius': '4px',
-                                        'cursor': 'pointer',
-                                        'textDecoration': 'none',
-                                        'color': colors.primaryBlue,
-                                        'backgroundColor': colors.primaryWhite,
-                                        'border': `1px solid ${colors.primaryBlack}`,
-                                        'boxShadow': `2px 2px 0px ${colors.primaryBlack}`,
-                                        'transition': 'transform 0.1s, box-shadow 0.1s',
-                                        '&:active': {
-                                            boxShadow: 'none',
-                                            transform: 'translate(2px, 2px)',
-                                        },
-                                    }}>
-                                    <IconWorld size={20} stroke={2} />
-                                </Box>
-                            )}
+                            {/* Trips list: the world map, then the Trips | Ongoing switch */}
+                            {pathname === '/gustavo/trips' && <TripsListHeaderControls />}
                         </Box>
 
                         {/* Main content — fills space between header and bottom nav, scrolls within */}

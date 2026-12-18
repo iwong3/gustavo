@@ -3,16 +3,19 @@
 /**
  * BoardingPass — a trip rendered as an airline ticket on the trips page.
  *
- * One anatomy across all three states; only the strip, stats, and stub vary:
+ * One anatomy across all four states; only the strip, stats, and stub vary:
  *   - upcoming    slate strip with a departure countdown
  *   - travelling  yellow strip, day counter, your spend + debt pill, per-day journey bar
  *   - complete    sage strip, passport stamps (debt status + per-country ink)
+ *   - ongoing     no end date (a standing log, e.g. local eats): peach strip,
+ *                 "since" its start, your spend + count + debt pill; no
+ *                 journey bar, since it has no last day
  *
  * Presentational and gallery-importable: everything comes in via props
  * (`todayIso` pins "today" so gallery specimens are deterministic).
  */
 import { Box, Typography } from '@mui/material'
-import { IconCheck, IconClock, IconPlaneDeparture } from '@tabler/icons-react'
+import { IconCheck, IconClock, IconPlaneDeparture, IconTicket } from '@tabler/icons-react'
 import Link from 'next/link'
 
 import { colors, toneColors } from '@/lib/colors'
@@ -26,6 +29,8 @@ import { inkForCountry } from '@/lib/stamp-inks'
 // Strip colors per state — same family as the home page app tiles.
 const STRIP_SAGE = '#e8edca'
 const STRIP_SLATE = '#cdd9e3'
+// Ongoing: the "season pass" tint
+const STRIP_PEACH = '#f3c6a5'
 // Debt-stamp inks — vivid enough to read as clear green / red (the brand
 // olive-green + maroon go near-black). The green also has to stand off the
 // sage stub background it sits on, so it's kept mid-tone, not pale.
@@ -34,9 +39,10 @@ const STAMP_GREEN = toneColors.positive
 
 // Per-country entry stamp inks: lib/stamp-inks.ts
 
-export type PassState = 'upcoming' | 'travelling' | 'complete'
+export type PassState = 'upcoming' | 'travelling' | 'complete' | 'ongoing'
 
 export function getPassState(trip: Pick<TripSummary, 'startDate' | 'endDate'>, todayIso: string): PassState {
+    if (trip.endDate == null) return 'ongoing'
     if (todayIso < trip.startDate) return 'upcoming'
     if (trip.endDate != null && todayIso > trip.endDate) return 'complete'
     return 'travelling'
@@ -68,6 +74,18 @@ const formatDateRange = (start: string, end: string) => {
 
 const shortDay = (iso: string) =>
     parseDay(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
+
+/** "Mar 4, ’25" — an ongoing trip's start, under "Since". */
+const formatDay = (iso: string) => {
+    const d = parseDay(iso)
+    return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()}, ’${String(d.getFullYear()).slice(-2)}`
+}
+
+/** "Mar ’25" — an ongoing trip's start, on its strip. */
+const monthYear = (iso: string) => {
+    const d = parseDay(iso)
+    return `${d.toLocaleString('en-US', { month: 'short' })} ’${String(d.getFullYear()).slice(-2)}`
+}
 
 // --- Money (stats are server-computed; guard anyway per runtime-lies rule) ---
 
@@ -279,9 +297,7 @@ type BoardingPassProps = {
 export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
     const today = todayIso ?? localDateString()
     const state = getPassState(trip, today)
-    // Passes are for dated trips — the trips page keeps ongoing ones (no end
-    // date) behind the ticket button — but read a missing end as today rather
-    // than crash if one ever lands here.
+    // An ongoing trip (no end date) runs through today, for the date math
     const endDate = trip.endDate ?? (today > trip.startDate ? today : trip.startDate)
     const stats = trip.stats
 
@@ -308,12 +324,18 @@ export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
             icon: <IconCheck size={13} stroke={2.5} />,
             text: 'Trip complete',
         },
+        ongoing: {
+            bg: STRIP_PEACH,
+            icon: <IconTicket size={13} stroke={2.5} />,
+            text: `Ongoing · since ${monthYear(trip.startDate)}`,
+        },
     }[state]
 
     const net = safeNum(stats?.yourNetUsd)
     // One entry stamp per country, on every trip card (upcoming/travelling/complete).
     const entryCountries = trip.countries
-    const stampMonthYear = parseDay(endDate)
+    // (an ongoing trip's: when it started — "today" would move every month)
+    const stampMonthYear = parseDay(state === 'ongoing' ? trip.startDate : endDate)
         .toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
         .toUpperCase()
 
@@ -437,9 +459,11 @@ export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
 
                 {/* Fields */}
                 <Box sx={{ position: 'relative', zIndex: 2, display: 'flex', gap: 2.25, marginTop: 1.25, alignItems: 'flex-start' }}>
-                    <Field label="Dates">
+                    <Field label={state === 'ongoing' ? 'Since' : 'Dates'}>
                         <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-                            {formatDateRange(trip.startDate, endDate)}
+                            {state === 'ongoing'
+                                ? formatDay(trip.startDate)
+                                : formatDateRange(trip.startDate, endDate)}
                         </Box>
                     </Field>
                     <Field label="Passengers">
@@ -472,13 +496,17 @@ export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
                     )}
                 </Box>
 
-                {/* Your spend + debt pill, then the journey bar */}
-                {state === 'travelling' && (
+                {/* Your spend + debt pill, then (travelling) the journey bar */}
+                {(state === 'travelling' || state === 'ongoing') && (
                     <>
                         {stats && (
                             <Box sx={{ position: 'relative', zIndex: 2, display: 'flex', gap: 2.25, marginTop: 1.25, alignItems: 'flex-end' }}>
                                 <Field label="You spent">{fmtUsdWhole(stats.yourShareUsd)}</Field>
-                                <Field label="Today">{fmtUsdWhole(stats.yourTodayUsd)}</Field>
+                                {state === 'ongoing' ? (
+                                    <Field label="Expenses">{safeNum(stats.expenseCount)}</Field>
+                                ) : (
+                                    <Field label="Today">{fmtUsdWhole(stats.yourTodayUsd)}</Field>
+                                )}
                                 {Math.abs(net) >= 0.005 && (
                                     <Typography
                                         sx={{
@@ -498,7 +526,9 @@ export default function BoardingPass({ trip, todayIso }: BoardingPassProps) {
                                 )}
                             </Box>
                         )}
-                        <JourneyBar startDate={trip.startDate} endDate={endDate} todayIso={today} />
+                        {state === 'travelling' && (
+                            <JourneyBar startDate={trip.startDate} endDate={endDate} todayIso={today} />
+                        )}
                     </>
                 )}
             </Box>

@@ -3,10 +3,15 @@
 /** Gallery specimens for the boarding-pass trip cards — every state + edge cases. */
 import { Box } from '@mui/material'
 
+import { useEffect } from 'react'
+
 import BoardingPass from 'components/boarding-pass'
+import SidePager from 'components/side-pager/side-pager'
+import { TripsListHeaderControls } from 'components/trips-page/trips-list-header-controls'
+import { useTripsSideStore } from 'components/trips-page/trips-side-store'
+import type { TripSummary } from '@/lib/types'
 import { BoardingPassSkeleton } from 'components/skeleton/trip-skeletons'
 import DeparturesBoard from 'components/departures-board'
-import { OngoingTripsFab } from 'components/ongoing-trips-fab'
 import { TripsMap } from 'components/trips-map'
 import type { TripMapCity, TripMapSummary } from '@/lib/trip-map'
 
@@ -267,7 +272,7 @@ const boardLongName = makePassTrip({
     endDate: '2027-01-03',
 })
 
-// Ongoing trips (no end date) — behind the trips page's ticket button
+// Ongoing trips (no end date) — the trips page's Ongoing side
 const ongoingEats = makePassTrip({
     name: 'Bay Area Eats',
     startDate: '2025-03-01',
@@ -287,15 +292,68 @@ const ongoingViewOnly = makePassTrip({
     name: 'Jenny’s Coffee Log — every café in the city, ranked',
     startDate: '2026-01-04',
     endDate: null,
-    userRole: null, // a public trip you can see but not add to: no +
+    userRole: null, // a public trip you can see but not add to
 })
 
 // The width the board renders at on the home page (content minus its padding).
 const HOME_WIDTH = 326
 
+/** The trips page's two sides with the header's map button + switch, in a
+ *  mock header and scroller. Swipe on a touch screen, or tap the switch. */
+function SidesHarness() {
+    const setHasOngoing = useTripsSideStore((st) => st.setHasOngoing)
+    useEffect(() => setHasOngoing(true), [setHasOngoing])
+    const section = (title: string, list: TripSummary[]) => (
+        <>
+            <Box sx={{ fontSize: 24, fontFamily: 'var(--font-serif)', marginBottom: 2 }}>{title}</Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 2 }}>
+                {list.map((t) => (
+                    <BoardingPass key={t.id} trip={t} todayIso={GALLERY_TODAY} />
+                ))}
+            </Box>
+        </>
+    )
+    return (
+        <Box sx={{ border: '2px solid #090401', borderRadius: 3, overflow: 'hidden', background: '#fefae0' }}>
+            <Box sx={{ height: 56, display: 'flex', alignItems: 'center', paddingX: 2, borderBottom: '1px dashed #b9ab8a' }}>
+                <Box sx={{ flex: 1 }} />
+                <TripsListHeaderControls />
+            </Box>
+            <Box id="main-scroll" sx={{ height: 620, overflowY: 'auto' }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', paddingX: 4, paddingTop: '16px' }}>
+                    <SidePager
+                        store={useTripsSideStore}
+                        sides={['trips', 'ongoing']}
+                        pages={[
+                            <>
+                                {section('Now Travelling', [travelling])}
+                                {section('Upcoming Trips', [upcoming])}
+                                {section('Past Trips', [completeSettled, completeOwing])}
+                            </>,
+                            <>
+                                {section('Ongoing Trips', [ongoingEats, ongoingNj])}
+                                {section('Other Ongoing Trips', [ongoingViewOnly])}
+                            </>,
+                        ]}
+                        padX={4}
+                        topGap={16}
+                        gap={0}
+                    />
+                </Box>
+            </Box>
+        </Box>
+    )
+}
+
 export default function TripsGallery() {
     return (
         <GalleryPage title="Trips">
+            <SpecimenGroup title="Trips page — Trips | Ongoing sides">
+                <Specimen label="the header's map button + switch; swipe or tap to change sides" width={390}>
+                    <SidesHarness />
+                </Specimen>
+            </SpecimenGroup>
+
             <SpecimenGroup title="Departures board — home Trips launcher">
                 <Specimen label="cycles current → upcoming → past (live animation)" width={HOME_WIDTH}>
                     <DeparturesBoard trips={boardTrips} todayIso={GALLERY_TODAY} />
@@ -314,15 +372,15 @@ export default function TripsGallery() {
                 </Specimen>
             </SpecimenGroup>
 
-            <SpecimenGroup title="Ongoing trips — ticket button by the + (tap it)">
-                <Specimen label="closed — the 40px ticket" width={HOME_WIDTH}>
-                    <OngoingTripsFab trips={[ongoingEats]} inline />
+            <SpecimenGroup title="Ongoing — the trips page's Ongoing side">
+                <Specimen label="since Mar ’25 · 38 expenses · latest activity">
+                    <BoardingPass trip={ongoingEats} todayIso={GALLERY_TODAY} />
                 </Specimen>
-                <Specimen label="open — one trip" width={HOME_WIDTH}>
-                    <OngoingTripsFab trips={[ongoingEats]} inline defaultOpen />
+                <Specimen label="one expense · nothing logged since">
+                    <BoardingPass trip={ongoingNj} todayIso={GALLERY_TODAY} />
                 </Specimen>
-                <Specimen label="open — three trips · long name · view-only (no +)" width={HOME_WIDTH}>
-                    <OngoingTripsFab trips={[ongoingEats, ongoingNj, ongoingViewOnly]} inline defaultOpen />
+                <Specimen label="someone else's public log · long name">
+                    <BoardingPass trip={ongoingViewOnly} todayIso={GALLERY_TODAY} />
                 </Specimen>
             </SpecimenGroup>
 

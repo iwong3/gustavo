@@ -7,8 +7,9 @@ import { useCallback, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import BoardingPass from 'components/boarding-pass'
-import { ONGOING_FAB_CLEARANCE, OngoingTripsFab } from 'components/ongoing-trips-fab'
+import SidePager from 'components/side-pager/side-pager'
 import { TripsListSkeleton } from 'components/skeleton/trip-skeletons'
+import { type TripsSide, useTripsSideStore } from 'components/trips-page/trips-side-store'
 import { PullToRefresh } from 'components/pull-to-refresh'
 import { PrefetchOnVisible } from 'components/prefetch-on-visible'
 import { prefetchTripData } from 'utils/trip-prefetch'
@@ -18,6 +19,11 @@ import { useToday } from 'hooks/use-today'
 import { queryKeys } from '@/lib/query-keys'
 import { isDatedTrip, sortOngoingTrips } from '@/lib/trip-dates'
 import type { TripSummary } from '@/lib/types'
+
+const SIDES = ['trips', 'ongoing'] as const satisfies readonly [TripsSide, TripsSide]
+/** The page's padding: horizontal (theme units) and top (px). */
+const PAD_X = 4
+const PAD_TOP = 16
 
 // Trip edit/delete live inside the trip (tap its name in the header → Edit
 // Trip) — passes just navigate.
@@ -60,6 +66,30 @@ function TripSection({ title, trips }: { title: string; trips: TripSummary[] }) 
     )
 }
 
+function EmptyState({ title, text }: { title: string; text: string }) {
+    return (
+        <Box
+            sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 1,
+                marginTop: 6,
+                textAlign: 'center',
+            }}>
+            <Box sx={{ fontSize: 24, fontFamily: 'var(--font-serif)' }}>{title}</Box>
+            <Box sx={{ fontSize: 14, color: 'text.secondary' }}>{text}</Box>
+        </Box>
+    )
+}
+
+/**
+ * The Trips page: two sides, as on Home — Trips (Now Travelling, Upcoming,
+ * Past, Other) and Ongoing (no end date, e.g. a local eats log) — that you
+ * swipe between or switch with the header's Trips | Ongoing rail (beside
+ * the world map button: trips-list-header-controls). No ongoing trips, no
+ * Ongoing side: just the list, and no switch.
+ */
 export default function TripsPage() {
     const queryClient = useQueryClient()
     const router = useRouter()
@@ -75,20 +105,32 @@ export default function TripsPage() {
 
     // Local date, kept current (UTC would move trips a day early on US evenings)
     const now = useToday()
-    // Ongoing trips (no end date — e.g. a local eats log) never take a spot in
-    // the sections below: they live behind the ticket button by the +. Yours
-    // first, then any public ones you can see; most recently used first.
+    // Ongoing trips (no end date) have a side of their own. Yours first, then
+    // any public ones you can see; most recently used first.
     const datedTrips = trips.filter(isDatedTrip)
-    const ongoingTrips = [
-        ...sortOngoingTrips(trips.filter((t) => t.endDate == null && t.userRole !== null)),
-        ...sortOngoingTrips(trips.filter((t) => t.endDate == null && t.userRole === null)),
-    ]
+    const myOngoing = sortOngoingTrips(trips.filter((t) => t.endDate == null && t.userRole !== null))
+    const otherOngoing = sortOngoingTrips(trips.filter((t) => t.endDate == null && t.userRole === null))
     const myTrips = datedTrips.filter((t) => t.userRole !== null)
     const otherTrips = datedTrips.filter((t) => t.userRole === null)
     const travellingTrips = myTrips.filter((t) => t.startDate <= now && t.endDate >= now)
     const upcomingTrips = myTrips.filter((t) => t.startDate > now)
     const pastTrips = myTrips.filter((t) => t.endDate < now)
+    const hasOngoing = myOngoing.length + otherOngoing.length > 0
 
+    // The header's switch shows once there's an Ongoing side (decided after
+    // the load, so it doesn't flicker off while the cache restores); with
+    // none left, back to Trips
+    const setHasOngoing = useTripsSideStore((st) => st.setHasOngoing)
+    useEffect(() => {
+        if (loading) return
+        setHasOngoing(hasOngoing)
+        if (!hasOngoing && useTripsSideStore.getState().side === 'ongoing') {
+            useTripsSideStore.getState().setSide('trips')
+        }
+    }, [loading, hasOngoing, setHasOngoing])
+
+    // The + starts a trip; on the Ongoing side, an ongoing one (the form
+    // reads the side: app/gustavo/trips/new)
     useRegisterFab(
         useCallback(() => {
             router.push('/gustavo/trips/new')
@@ -110,57 +152,56 @@ export default function TripsPage() {
         pastTrips.length === 0 &&
         otherTrips.length === 0
 
-    return (
+    const tripsSide = (
         <>
-        <PullToRefresh onRefresh={invalidateTrips} sx={{ minHeight: '100%' }}>
-        <Box
-            sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                paddingX: 4,
-                // No bottom padding: the last section's mb (= the card gap)
-                // is the space above the FAB at max scroll
-                paddingTop: 2,
-                width: '100%',
-            }}>
             {noTrips && (
-                <Box
-                    sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 1,
-                        marginTop: 6,
-                        textAlign: 'center',
-                    }}>
-                    <Box
-                        sx={{
-                            fontSize: 24,
-                            fontFamily: 'var(--font-serif)',
-                        }}>
-                        No trips yet
-                    </Box>
-                    <Box
-                        sx={{
-                            fontSize: 14,
-                            color: 'text.secondary',
-                        }}>
-                        {ongoingTrips.length > 0
-                            ? 'Your ongoing trips are behind the ticket button.'
-                            : 'Tap the + button to create your first trip.'}
-                    </Box>
-                </Box>
+                <EmptyState
+                    title="No trips yet"
+                    text={
+                        hasOngoing
+                            ? 'Your ongoing trips are on the Ongoing side.'
+                            : 'Tap the + button to create your first trip.'
+                    }
+                />
             )}
             <TripSection title="Now Travelling" trips={travellingTrips} />
             <TripSection title="Upcoming Trips" trips={upcomingTrips} />
             <TripSection title="Past Trips" trips={pastTrips} />
             <TripSection title="Other Trips" trips={otherTrips} />
-            {/* Extra scroll room so the last pass clears the ticket button */}
-            {ongoingTrips.length > 0 && <Box sx={{ height: ONGOING_FAB_CLEARANCE, flexShrink: 0 }} />}
-        </Box>
-        </PullToRefresh>
-        <OngoingTripsFab trips={ongoingTrips} />
         </>
+    )
+    const ongoingSide = (
+        <>
+            <TripSection title="Ongoing Trips" trips={myOngoing} />
+            <TripSection title="Other Ongoing Trips" trips={otherOngoing} />
+        </>
+    )
+
+    return (
+        <PullToRefresh onRefresh={invalidateTrips} sx={{ minHeight: '100%' }}>
+            <Box
+                sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    paddingX: PAD_X,
+                    // No bottom padding: the last section's mb (= the card
+                    // gap) is the space above the FAB at max scroll
+                    paddingTop: `${PAD_TOP}px`,
+                    width: '100%',
+                }}>
+                {hasOngoing ? (
+                    <SidePager
+                        store={useTripsSideStore}
+                        sides={SIDES}
+                        pages={[tripsSide, ongoingSide]}
+                        padX={PAD_X}
+                        topGap={PAD_TOP}
+                        gap={0}
+                    />
+                ) : (
+                    tripsSide
+                )}
+            </Box>
+        </PullToRefresh>
     )
 }

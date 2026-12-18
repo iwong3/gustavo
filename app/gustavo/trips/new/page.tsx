@@ -4,6 +4,7 @@ import { Box } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 
 import TripForm from 'components/trip-form'
+import { useTripsSideStore } from 'components/trips-page/trips-side-store'
 
 import { queryKeys } from '@/lib/query-keys'
 import { useExitTo } from 'hooks/use-exit-to'
@@ -11,6 +12,8 @@ import { useExitTo } from 'hooks/use-exit-to'
 export default function NewTripPage() {
     const exitTo = useExitTo()
     const queryClient = useQueryClient()
+    // The + on the Trips page's Ongoing side starts an ongoing trip
+    const fromOngoing = useTripsSideStore((st) => st.side) === 'ongoing'
 
     const listUrl = '/gustavo/trips'
 
@@ -24,6 +27,7 @@ export default function NewTripPage() {
             }}>
             <TripForm
                 mode="create"
+                defaultOngoing={fromOngoing}
                 onCancel={() => exitTo(listUrl)}
                 onSuccess={async () => {
                     // Refresh before leaving (the form keeps showing

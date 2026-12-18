@@ -1,8 +1,8 @@
 /**
  * Ongoing trips — a trip with no end date (`trips.end_date IS NULL`), e.g. a
  * standing "Bay Area Eats" log of meals out. It is never upcoming/travelling/
- * complete: the trips list leaves it out of its sections (it lives behind the
- * ticket button instead), the departures board skips it, and day-of-trip
+ * complete: the trips list leaves it out of its sections (it has the page's
+ * Ongoing side instead), the departures board skips it, and day-of-trip
  * labels ("Day 3 of 10") don't apply.
  *
  * Leaf module: types only from lib/types, no component imports.

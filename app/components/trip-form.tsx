@@ -208,6 +208,9 @@ type Props = {
     describeRemoval?: (userId: number) => RemovalImpact
     /** Below the last field — the edit page's Delete trip. */
     footer?: ReactNode
+    /** Create mode: start as an ongoing trip (no end date) — the + on the
+     *  Trips page's Ongoing side. */
+    defaultOngoing?: boolean
 }
 
 type RemovalWarning = RemovalImpact & { userId: number; firstName: string }
@@ -221,6 +224,7 @@ export default function TripForm({
     onSuccess,
     describeRemoval,
     footer,
+    defaultOngoing = false,
 }: Props) {
     const currentUser = useCurrentUser()
     const queryClient = useQueryClient()
@@ -239,7 +243,7 @@ export default function TripForm({
     // Ongoing = no end date (a standing log, e.g. local eats). endDate keeps
     // its value underneath so toggling back restores it.
     const [ongoing, setOngoing] = useState(() =>
-        mode === 'edit' && trip ? trip.endDate == null : false
+        mode === 'edit' && trip ? trip.endDate == null : defaultOngoing
     )
     const [description, setDescription] = useState('')
     const [selectedUserIds, setSelectedUserIds] = useState<number[]>([])
@@ -779,8 +783,8 @@ export default function TripForm({
                         <Typography sx={endDateError ? errorLabelSx : labelSx}>
                             {ongoing ? 'End date' : 'End date *'}
                         </Typography>
-                        {/* Ongoing = no end date: the trip lives behind the
-                            trips page's ticket button, not in its sections */}
+                        {/* Ongoing = no end date: the trip lives on the
+                            trips page's Ongoing side, not in its sections */}
                         <Box
                             component="button"
                             type="button"
