@@ -104,6 +104,7 @@ Stack: Next.js 15 (App Router) + React 19 + TypeScript, MUI v7, Zustand 5, Neon 
 - **Debts page (plans, proof math, settle lock, UI decisions)** → `.claude/docs/debts.md`
 - **Supplements (daily stack, runs/Day X, calendar, 6am rule, pages)** → `.claude/docs/supplements.md`
 - **Workouts (one per day, routine labels, List/Calendar page)** → `.claude/docs/workouts.md`
+- **Games / Fleetfall (engine, bots, save, scoped CSS, rules notes)** → `.claude/docs/fleetfall.md`
 - **Permissions model** → schema.md § Permissions + `lib/permissions.ts` / `app/utils/permissions.ts`
 - **Historical design plans** (point-in-time, may be stale) → `.claude/docs/plans/`
 - **Idea/todo lists** → `.claude/docs/todos/`

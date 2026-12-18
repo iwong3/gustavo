@@ -96,6 +96,12 @@ export function getBackHref(
     else if (pathname === '/gustavo/health') {
         backHref = '/gustavo'
     }
+    // /gustavo/games/<game> → games; /gustavo/games → home
+    else if (/^\/gustavo\/games\/.+$/.test(pathname)) {
+        backHref = '/gustavo/games'
+    } else if (pathname === '/gustavo/games') {
+        backHref = '/gustavo'
+    }
     // /gustavo/settings/categories/new and /<id>/edit → categories
     else if (/^\/gustavo\/settings\/categories\/(?:new|[^/]+\/edit)$/.test(pathname)) {
         backHref = '/gustavo/settings/categories'

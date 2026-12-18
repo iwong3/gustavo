@@ -3,6 +3,7 @@
 import { Box } from '@mui/material'
 import {
     IconArrowLeft,
+    IconDice5,
     IconHeartbeat,
     IconHome,
     IconPlaneDeparture,
@@ -287,6 +288,7 @@ const tabs: DockTab[] = [
     { label: 'Home', href: '/gustavo', icon: IconHome },
     { label: 'Trips', href: '/gustavo/trips', icon: IconPlaneDeparture },
     { label: 'Health', href: '/gustavo/health', icon: IconHeartbeat },
+    { label: 'Games', href: '/gustavo/games', icon: IconDice5 },
     { label: 'Settings', href: '/gustavo/settings', icon: IconSettings },
 ]
 // Tab roots other than home — their header corner shows Gus, not an arrow
@@ -428,6 +430,7 @@ export default function AppShell({
     const getActiveTab = () => {
         if (pathname.startsWith('/gustavo/trips')) return '/gustavo/trips'
         if (pathname.startsWith('/gustavo/health')) return '/gustavo/health'
+        if (pathname.startsWith('/gustavo/games')) return '/gustavo/games'
         if (pathname.startsWith('/gustavo/settings'))
             return '/gustavo/settings'
         return '/gustavo'
