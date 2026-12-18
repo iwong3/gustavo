@@ -6,9 +6,8 @@ import { APP_MAX_WIDTH } from '@/lib/layout'
 // PageActionBar (Cancel | Save …) on leaf pages. Both use this one shell so
 // swapping between them never changes the bar's shape.
 //
-// A yellow capsule (house border + 3px hard shadow) that hugs its items:
-// centred in the app column (lib/layout.ts), DOCK_INSET px off each side, so
-// the page shows either side of it.
+// A yellow capsule (house border + 3px hard shadow) floating DOCK_INSET px
+// off the sides of the app column (lib/layout.ts).
 // On phones with a home bar it sits just above it (34px inset → 20px up);
 // elsewhere 10px off the bottom. The item you're on is an inset cream capsule.
 // Page scroll (#main-scroll) ends at the dock's top edge — content doesn't
@@ -21,8 +20,8 @@ export const DOCK_HEIGHT = 60
 export const DOCK_PAD = 5
 export const DOCK_GAP = 4
 
-/** Gap between the dock's sides and the app column's: the capsule's hug. */
-export const DOCK_INSET = 44
+/** Gap between the dock's sides and the app column's. */
+export const DOCK_INSET = 10
 
 /** Capsule ends, for the dock and for the pill inside it. */
 export const DOCK_RADIUS = 999
