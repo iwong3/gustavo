@@ -5,14 +5,14 @@
  * the Trips | Ongoing switch (the shared SideRail, as on Home). The map
  * covers both sides — every place you've logged, ongoing trips included —
  * so it's up here rather than in either list. The button matches the
- * switch: same height, outline and paper fill; no hard shadow. The switch
- * is hidden until there's an ongoing trip.
+ * switch: same height, outline, paper fill and hard shadow. The switch is
+ * hidden until there's an ongoing trip.
  */
 import { Box } from '@mui/material'
 import { IconPlaneDeparture, IconTicket, IconWorld } from '@tabler/icons-react'
 import Link from 'next/link'
 
-import { colors } from '@/lib/colors'
+import { colors, hardShadow, pressShadowSx } from '@/lib/colors'
 import { RAIL_HEIGHT, type RailCell, SideRail } from 'components/side-pager/side-rail'
 
 import { type TripsSide, useTripsSideStore } from './trips-side-store'
@@ -39,13 +39,12 @@ export function TripsListHeaderControls() {
                     'flexShrink': 0,
                     'boxSizing': 'border-box',
                     'borderRadius': 999,
-                    'border': `1px solid ${colors.primaryBlack}`,
+                    ...hardShadow,
                     'backgroundColor': colors.primaryWhite,
                     'color': colors.primaryBlack,
                     'textDecoration': 'none',
                     'cursor': 'pointer',
-                    '& svg': { transition: 'transform 0.1s' },
-                    '&:active svg': { transform: 'scale(0.9)' },
+                    ...pressShadowSx,
                 }}>
                 <IconWorld size={16} stroke={2.2} />
             </Box>

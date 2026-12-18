@@ -15,7 +15,7 @@ import { Box } from '@mui/material'
 import type { Icon } from '@tabler/icons-react'
 import { useEffect, useRef } from 'react'
 
-import { colors } from '@/lib/colors'
+import { colors, hardShadow, pressShadowSx } from '@/lib/colors'
 
 import type { SidePagerStore } from './side-pager-store'
 
@@ -69,12 +69,14 @@ export function SideRail<S extends string>({
                 'flexShrink': 0,
                 'height': RAIL_HEIGHT,
                 'marginLeft': 1,
-                'border': `1px solid ${colors.primaryBlack}`,
+                ...hardShadow,
                 'borderRadius': 999,
                 // The active fill runs to the border — no inner ring of white
                 'overflow': 'hidden',
                 'backgroundColor': colors.primaryWhite,
                 'cursor': 'pointer',
+                // A tap anywhere flips sides, so the whole pill sinks into its shadow
+                ...pressShadowSx,
                 // How close the swipe is to each cell's side (1 = on it)
                 '--k0': 'calc(1 - var(--p, 0))',
                 '--k1': 'var(--p, 0)',
@@ -113,7 +115,6 @@ export function SideRail<S extends string>({
                             },
                             '& > *': { position: 'relative' },
                             '& svg': { opacity: `calc(0.45 + 0.55 * ${k})`, transition: `opacity ${EASE}` },
-                            '&:active svg': { transform: 'scale(0.9)' },
                         }}>
                         <Icon size={15} stroke={2.2} />
                         <Box
