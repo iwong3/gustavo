@@ -116,7 +116,7 @@ export function FleetModal({ state, p, me, hits, fx, onClose }: ModalProps) {
           ✕
         </button>
         <Console state={state} p={p} me={me} hits={hits} fx={fx} />
-        <p className="muted small">Station cards (blue) pay on {state.players[p].name}'s turns; tucked deployed cards (red) pay on everyone else's — including yours.</p>
+        <p className="muted small">Station cards (blue) pay on {state.players[p].name}’s turns; tucked deployed cards (red) pay on everyone else’s — including yours.</p>
       </div>
     </div>
   );

@@ -107,12 +107,16 @@ export function Game({ initial, initialVpHistory, onQuit, onNewGame }: GameProps
   const prevRef = useRef<GameState>(initial);
   const awayFrom = useRef(0);
   const vpHistory = useRef<number[][]>(initialVpHistory ?? [initial.players.map(p => p.vp)]);
+  /** Snapshot of vpHistory for the end screen — refs can't be read during render. */
+  const [finalVp, setFinalVp] = useState<number[][] | null>(null);
 
   // Autosave: shortly after each change (bots move several times a second, so
   // debounce), and right away when the app is hidden or closed. A finished
   // game clears the slot.
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   useEffect(() => {
     if (state.phase === 'gameOver') {
       clearSave();
@@ -156,6 +160,7 @@ export function Game({ initial, initialVpHistory, onQuit, onNewGame }: GameProps
     const evs = state.events.slice(prev.events.length);
 
     vpHistory.current[state.turn - 1] = state.players.map(p => p.vp);
+    if (state.phase === 'gameOver') setFinalVp(vpHistory.current.map(row => [...row]));
 
     // Floating numbers: per paying slot, and per changed resource counter.
     const items: Fx[] = [];
@@ -512,7 +517,7 @@ export function Game({ initial, initialVpHistory, onQuit, onNewGame }: GameProps
             <button className="secondary" onClick={undo} disabled={!canUndo} title="Undo your last choice (U). Not possible once dice are rolled or the shipyard refills.">
               ↶ Undo
             </button>
-            <label title="On opponents' turns, pick sum vs. separate dice for you automatically">
+            <label title="On opponents’ turns, pick sum vs. separate dice for you automatically">
               <input type="checkbox" checked={autoDice} onChange={e => setSettings({ autoDice: e.target.checked })} /> Auto dice
             </label>
             <button className="secondary" onClick={() => setSettings({ showLog: !showLog })}>
@@ -663,7 +668,7 @@ export function Game({ initial, initialVpHistory, onQuit, onNewGame }: GameProps
 
         {showLog && !narrow && (
           <aside className="log" ref={logRef}>
-            <h2 className="panel-title">Ship's log</h2>
+            <h2 className="panel-title">Ship’s log</h2>
             {logLines}
           </aside>
         )}
@@ -689,12 +694,12 @@ export function Game({ initial, initialVpHistory, onQuit, onNewGame }: GameProps
                 <label className="sheet-row">
                   <span>
                     Auto dice
-                    <span className="btn-hint muted">On opponents' turns, pick sum vs. each die for you</span>
+                    <span className="btn-hint muted">On opponents’ turns, pick sum vs. each die for you</span>
                   </span>
                   <input type="checkbox" checked={autoDice} onChange={e => setSettings({ autoDice: e.target.checked })} />
                 </label>
                 <button className="secondary wide" onClick={() => setSheet('log')}>
-                  Ship's log
+                  Ship’s log
                 </button>
                 <button className="secondary wide" onClick={onQuit}>
                   Leave table
@@ -703,7 +708,7 @@ export function Game({ initial, initialVpHistory, onQuit, onNewGame }: GameProps
               </>
             ) : (
               <>
-                <h2 className="panel-title">Ship's log</h2>
+                <h2 className="panel-title">Ship’s log</h2>
                 <div className="log-lines">{logLines}</div>
               </>
             )}
@@ -717,7 +722,7 @@ export function Game({ initial, initialVpHistory, onQuit, onNewGame }: GameProps
         <FleetModal state={state} p={inspect} me={ME} hits={hitsFor(state, inspect)} fx={fx} onClose={() => setInspect(null)} />
       )}
 
-      {state.phase === 'gameOver' && <GameOver state={state} me={ME} vpHistory={vpHistory.current} onQuit={onQuit} onNewGame={onNewGame} />}
+      {state.phase === 'gameOver' && finalVp && <GameOver state={state} me={ME} vpHistory={finalVp} onQuit={onQuit} onNewGame={onNewGame} />}
     </div>
   );
 }

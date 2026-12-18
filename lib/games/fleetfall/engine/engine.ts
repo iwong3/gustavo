@@ -662,7 +662,7 @@ function act(state: GameState, a: Action): void {
   switch (d.kind) {
     case 'window':
       if (a.kind === 'pass') state.queue.shift();
-      else if (a.kind === 'ability') useAbility(state, p, a);
+      else if (a.kind === 'ability') applyAbility(state, p, a);
       return;
 
     case 'preRoll':
@@ -764,7 +764,7 @@ function act(state: GameState, a: Action): void {
   }
 }
 
-function useAbility(state: GameState, p: number, a: Extract<Action, { kind: 'ability' }>): void {
+function applyAbility(state: GameState, p: number, a: Extract<Action, { kind: 'ability' }>): void {
   const side = spendCharge(state, p, a.uid);
   const e = side.ability!.effect;
   const pl = state.players[p];
