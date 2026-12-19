@@ -100,7 +100,7 @@ export default function FormDrawer({ open, onClose, children }: Props) {
             {/* Drawer panel */}
             <Box
                 ref={panelRef}
-                // Marks unsaved-input UI as open (PWAUpdatePrompt waits for it)
+                // Marks unsaved-input UI as open (AppUpdate never reloads over it)
                 data-form-open=""
                 sx={{
                     position: 'fixed',

@@ -127,7 +127,10 @@ const pwaConfig = isDev
           dest: 'public',
           disable: process.env.NODE_ENV === 'development',
           register: true,
-          skipWaiting: true,
+          // A new version installs in the background and WAITS: the old
+          // page keeps its own cached chunks until app-update.tsx switches
+          // over at a safe moment (posts SKIP_WAITING). See code-guide § PWA.
+          skipWaiting: false,
           fallbacks: {
               document: '/offline',
           },

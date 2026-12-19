@@ -474,6 +474,33 @@ generates a Workbox service worker (`public/sw.js`) that:
 - Falls back to the `/offline` page when the network is unavailable
 - Uses `NetworkFirst` for API calls (tries network, falls back to cache)
 
+**Updates without a force-close** (`components/app-update.tsx`). The browser
+only re-checks `sw.js` on a full page load, and an open PWA never does one
+(in-place page swaps, iOS resumes from memory). So `AppUpdate`:
+
+1. **Checks** — `registration.update()` on resume, page changes, every 10 min
+   (throttled to 1/min). Background only; no navigation waits on it.
+2. **Downloads** — the new worker precaches the new version and *waits*
+   (`skipWaiting: false` in `next.config.mjs`), so the open page keeps its
+   own chunks cached. Don't flip it back to `true`: the new worker would
+   delete the old chunks under the running page (chunk-load errors).
+3. **Applies** — posts `SKIP_WAITING`, then reloads, only at unnoticed
+   moments: right after a page change (a reload keeps history exactly as Next
+   left it — never hard-navigate to the target instead, that breaks
+   `exitTo`'s pop/replace), while hidden, or on reopening after 30s+ away.
+   Never with a `[data-form-open]` form on screen or a mutation in flight.
+4. **UpdatePill** (`components/update-pill.tsx`) — quiet "New version ·
+   Update" capsule above the dock for when you're not navigating. Hidden
+   while a form is open or another toast shows; × hides it (the update still
+   lands on the next page change).
+
+Supporting pieces: a reload restores `#main-scroll` position and `useExitTo`'s
+fallback previous-path (both kept in `sessionStorage`); a page restored from
+the back/forward cache with an old build ID (`gus-build` in localStorage)
+reloads; a chunk-load error reloads once (prod only). The service worker only
+exists in production builds — in dev, `window.__simulateAppUpdate()` arms
+everything except the worker swap (pill specimen: `/dev/gallery/dock`).
+
 `app/layout.tsx` sets all the PWA meta tags:
 
 - `manifest.json` — app name, icons, display mode, theme color

@@ -80,7 +80,7 @@ export function FormPage({
                 {...focusScroll}
                 ref={fieldsRef}
                 onKeyDown={onFieldsKeyDown}
-                // Marks unsaved-input UI as open (PWAUpdatePrompt waits for it)
+                // Marks unsaved-input UI as open (AppUpdate never reloads over it)
                 data-form-open=""
                 sx={{
                     display: 'flex',

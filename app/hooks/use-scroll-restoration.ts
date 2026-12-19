@@ -18,6 +18,23 @@ type NavigationLike = { currentEntry: { key: string } | null }
 const positions = new Map<string, number>()
 let traversing = false
 
+// Positions also survive a full page load (saved on pagehide, sessionStorage
+// is per tab and cleared when the app closes), so a load that RETURNS to an
+// entry — a reload, or swiping back across one, e.g. after an app update
+// (components/app-update.tsx) — restores it too
+const STORAGE_KEY = 'gus-scroll-positions'
+const MAX_SAVED = 50
+if (typeof window !== 'undefined') {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]') as [string, number][]
+        saved.forEach(([key, y]) => positions.set(key, y))
+        const nav = performance.getEntriesByType('navigation')[0] as
+            | PerformanceNavigationTiming
+            | undefined
+        traversing = nav?.type === 'reload' || nav?.type === 'back_forward'
+    } catch {}
+}
+
 // One key per history entry: the Navigation API's entry key where available
 // (Chromium, Safari 26.2+), else the URL — close enough as a fallback
 function entryKey(): string {
@@ -39,14 +56,22 @@ export function useScrollRestoration(pathname: string) {
         const onPopState = () => {
             traversing = true
         }
+        const onPageHide = () => {
+            try {
+                const recent = Array.from(positions.entries()).slice(-MAX_SAVED)
+                sessionStorage.setItem(STORAGE_KEY, JSON.stringify(recent))
+            } catch {}
+        }
         document.addEventListener('scroll', onScroll, {
             capture: true,
             passive: true,
         })
         window.addEventListener('popstate', onPopState)
+        window.addEventListener('pagehide', onPageHide)
         return () => {
             document.removeEventListener('scroll', onScroll, { capture: true })
             window.removeEventListener('popstate', onPopState)
+            window.removeEventListener('pagehide', onPageHide)
         }
     }, [])
 

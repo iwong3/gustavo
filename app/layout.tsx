@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Roboto, IBM_Plex_Serif, JetBrains_Mono } from 'next/font/google'
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter'
 import PWAInstallPrompt from './components/PWAInstallPrompt'
-import PWAUpdatePrompt from './components/PWAUpdatePrompt'
+import AppUpdate from './components/app-update'
 import Providers from './components/providers'
 import './globals.css'
 
@@ -123,7 +123,7 @@ export default function RootLayout({
                     <Providers>
                         {children}
                         <PWAInstallPrompt />
-                        <PWAUpdatePrompt />
+                        <AppUpdate />
                     </Providers>
                 </AppRouterCacheProvider>
             </body>

@@ -16,13 +16,34 @@ type NavigationLike = {
 let currentPath: string | null = null
 let previousPath: string | null = null
 
+// The pair is mirrored to sessionStorage so a reload (e.g. the one that
+// applies an app update) keeps knowing which page is behind it
+const PATHS_KEY = 'gus-nav-paths'
+
+function savedPreviousPath(pathname: string): string | null {
+    try {
+        const [prev, cur] = JSON.parse(sessionStorage.getItem(PATHS_KEY) ?? '[]') as (
+            | string
+            | null
+        )[]
+        return cur === pathname ? (prev ?? null) : null
+    } catch {
+        return null
+    }
+}
+
 /** Mount once in the app layout (feeds the no-Navigation-API fallback). */
 export function useTrackPreviousPath() {
     const pathname = usePathname()
     useEffect(() => {
         if (pathname === currentPath) return
-        previousPath = currentPath
+        // First render after a full load: a reload of the same page keeps
+        // the previous path it had
+        previousPath = currentPath ?? savedPreviousPath(pathname)
         currentPath = pathname
+        try {
+            sessionStorage.setItem(PATHS_KEY, JSON.stringify([previousPath, currentPath]))
+        } catch {}
     }, [pathname])
 }
 

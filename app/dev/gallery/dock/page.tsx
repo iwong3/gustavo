@@ -12,6 +12,7 @@ import { useState } from 'react'
 
 import { colors } from '@/lib/colors'
 import { DockTabBar, type DockTab } from 'components/dock-tab-bar'
+import { UpdatePill } from 'components/update-pill'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 
@@ -48,6 +49,28 @@ function Stage({ tabs }: { tabs: DockTab[] }) {
     )
 }
 
+/** The pill above the dock, as it sits in the app. × remounts it (replays the entrance). */
+function PillStage({ updating = false }: { updating?: boolean }) {
+    const [key, setKey] = useState(0)
+    return (
+        <Box
+            sx={{
+                position: 'relative',
+                transform: 'translateZ(0)',
+                height: 150,
+                backgroundColor: colors.secondaryYellow,
+            }}>
+            <UpdatePill
+                key={key}
+                updating={updating}
+                onUpdate={() => {}}
+                onDismiss={() => setKey((k) => k + 1)}
+            />
+            <DockTabBar tabs={FOUR} activeHref={FOUR[0].href} onTabClick={(e) => e.preventDefault()} />
+        </Box>
+    )
+}
+
 export default function DockGallery() {
     return (
         <GalleryPage title="Bottom dock">
@@ -57,6 +80,14 @@ export default function DockGallery() {
                 </Specimen>
                 <Specimen label="4 tabs">
                     <Stage tabs={FOUR} />
+                </Specimen>
+            </SpecimenGroup>
+            <SpecimenGroup title="Update pill — new version downloaded (app-update.tsx)">
+                <Specimen label="ready">
+                    <PillStage />
+                </Specimen>
+                <Specimen label="updating">
+                    <PillStage updating />
                 </Specimen>
             </SpecimenGroup>
         </GalleryPage>
