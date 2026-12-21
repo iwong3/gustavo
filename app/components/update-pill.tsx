@@ -13,9 +13,9 @@ const ARM_MS = 450
 const HEIGHT = 36
 
 /**
- * "New version · Update" — a small capsule above the dock, shown by
- * AppUpdate when a new version has downloaded. Deliberately quiet: no
- * auto-dismiss, no blocking, never shown while a form is open. Tap Update to
+ * "New version available · Reload" — a small capsule above the dock, shown
+ * by AppUpdate when a new version has downloaded. Deliberately quiet: no
+ * auto-dismiss, no blocking, never shown while a form is open. Tap Reload to
  * switch now; × hides it (the update still lands on your next page change).
  *
  * position: fixed — render it portaled to document.body (never inside
@@ -101,7 +101,7 @@ export function UpdatePill({
                         <IconRefresh size={15} stroke={2.25} />
                     </Box>
                     <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-                        {updating ? 'Updating…' : 'New version'}
+                        {updating ? 'Updating…' : 'New version available'}
                     </Box>
                     {!updating && (
                         <Box
@@ -117,7 +117,7 @@ export function UpdatePill({
                                 fontSize: 12,
                                 fontWeight: 800,
                             }}>
-                            Update
+                            Reload
                         </Box>
                     )}
                 </Box>

@@ -126,7 +126,10 @@ const pwaConfig = isDev
     : withPWA({
           dest: 'public',
           disable: process.env.NODE_ENV === 'development',
-          register: true,
+          // components/app-update.tsx registers sw.js — next-pwa's injected
+          // register script targets the Pages Router's main.js, which App
+          // Router pages never load (it silently never ran).
+          register: false,
           // A new version installs in the background and WAITS: the old
           // page keeps its own cached chunks until app-update.tsx switches
           // over at a safe moment (posts SKIP_WAITING). See code-guide § PWA.

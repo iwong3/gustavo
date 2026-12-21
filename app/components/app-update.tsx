@@ -115,19 +115,31 @@ export default function AppUpdate() {
     useEffect(() => {
         if (!('serviceWorker' in navigator)) return
         let cancelled = false
+        // We register the worker ourselves: next-pwa's `register: true` injects
+        // into the Pages Router's main.js, which App Router pages never load —
+        // so nothing registered it and `ready` below never resolved. sw.js only
+        // exists in production builds.
+        if (process.env.NODE_ENV === 'production') {
+            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
+        }
         const markIfWaiting = (reg: ServiceWorkerRegistration) => {
             if (reg.waiting && navigator.serviceWorker.controller) markReady()
         }
         navigator.serviceWorker.ready.then((reg) => {
             if (cancelled) return
             regRef.current = reg
-            markIfWaiting(reg)
-            reg.addEventListener('updatefound', () => {
-                const worker = reg.installing
+            const watch = (worker: ServiceWorker | null) => {
                 worker?.addEventListener('statechange', () => {
                     if (worker.state === 'installed') markIfWaiting(reg)
                 })
-            })
+            }
+            markIfWaiting(reg)
+            // A cold launch's own sw.js check usually finds the new version
+            // before we get here — its updatefound has already fired and it's
+            // still installing (precaching takes seconds). Watch that one too,
+            // or the update goes unflagged for the whole session.
+            watch(reg.installing)
+            reg.addEventListener('updatefound', () => watch(reg.installing))
         })
         return () => {
             cancelled = true
