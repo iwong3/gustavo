@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clampView, interpolateView, panBy, pinchStep, zoomAt, type PanZoomView } from '../lib/pan-zoom'
+import { clampView, interpolateView, panBy, pinchStep, zoomAt, zoomToSeparate, type PanZoomView } from '../lib/pan-zoom'
 
 const B = { width: 400, height: 300, minK: 1, maxK: 8 }
 
@@ -76,5 +76,19 @@ describe('interpolateView', () => {
             expect(clampView(m, B).x).toBeCloseTo(m.x)
             expect(clampView(m, B).y).toBeCloseTo(m.y)
         }
+    })
+})
+
+describe('zoomToSeparate', () => {
+    it('zooms until the closest distinct pair is minSep apart, within [floor, cap]', () => {
+        // closest pair 0.5 apart → 40px needs k = 80
+        expect(zoomToSeparate([[0, 0], [100, 100], [100.5, 100]], 40, 8, 8192)).toBeCloseTo(80)
+        expect(zoomToSeparate([[0, 0], [100, 0]], 40, 8, 8192)).toBe(8)
+        expect(zoomToSeparate([[0, 0], [0.000001, 0]], 40, 8, 8192)).toBe(8192)
+    })
+
+    it('ignores coincident points and falls back to floor with no pair', () => {
+        expect(zoomToSeparate([[5, 5], [5, 5]], 40, 8, 8192)).toBe(8)
+        expect(zoomToSeparate([], 40, 8, 8192)).toBe(8)
     })
 })

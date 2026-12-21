@@ -68,3 +68,24 @@ export function interpolateView(a: PanZoomView, b: PanZoomView, t: number): PanZ
     const py = (b.y * a.k - a.y * b.k) / (a.k - b.k)
     return { k, x: px - (px - a.x) * (k / a.k), y: py - (py - a.y) * (k / a.k) }
 }
+
+/** How far to let the user zoom: until the closest pair of distinct points
+ *  (world units at k = 1) sits `minSepPx` apart on screen, so every dot can be
+ *  pulled clear of its neighbour. Clamped to [floor, cap]; `floor` when there's
+ *  no such pair. O(n²) — fine for the few hundred dots a trip map holds. */
+export function zoomToSeparate(
+    points: [number, number][],
+    minSepPx: number,
+    floor: number,
+    cap: number
+): number {
+    let minD = Infinity
+    for (let i = 0; i < points.length; i++) {
+        for (let j = i + 1; j < points.length; j++) {
+            const d = Math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1])
+            if (d > 1e-9 && d < minD) minD = d
+        }
+    }
+    if (!Number.isFinite(minD)) return floor
+    return Math.min(cap, Math.max(floor, minSepPx / minD))
+}
