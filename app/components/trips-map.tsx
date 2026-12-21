@@ -17,25 +17,26 @@
  * Layout: the map fills its container (the page hands it the full height), so on
  * a phone it's a tall canvas, not a thin strip. It opens framed to the bounding
  * box of your cities (fit-to-cities) — falling back to the whole world when
- * there are none — and you can pinch/wheel to zoom, drag to pan, double-tap or
- * the reset control to recenter. The base projection is the whole world, so you
- * can always zoom back out to the globe. Sized in real pixels so a drag tracks
- * the finger 1:1; dots/strokes are divided by the zoom scale to keep a constant
- * on-screen weight.
+ * there are none — and you can pinch/wheel to zoom, drag to pan, double-tap to
+ * zoom in, or use the reset control to recenter (gestures: hooks/use-pan-zoom,
+ * which matches native map apps). The base projection is the whole world, so
+ * you can always zoom back out to the globe. Sized in real pixels so a drag
+ * tracks the finger 1:1; dots are divided by the zoom scale and land strokes are
+ * non-scaling, to keep a constant on-screen weight.
  */
 import { Box, Typography } from '@mui/material'
 import { NaturalEarth, Graticule } from '@visx/geo'
 import type { GeoPermissibleObjects } from '@visx/geo'
-import { Zoom, applyMatrixToPoint } from '@visx/zoom'
-import type { PinchDelta, TransformMatrix } from '@visx/zoom'
 import { IconChevronRight, IconPlaneDeparture, IconWorld, IconX, IconZoomReset } from '@tabler/icons-react'
 import Link from 'next/link'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { colors, hardShadow } from '@/lib/colors'
 import { getCountry } from '@/lib/countries'
+import type { PanZoomView } from '@/lib/pan-zoom'
 import type { LocalSpend, TripMapCity, TripMapSummary } from '@/lib/trip-map'
 import { SlidingToggle } from 'components/sliding-toggle'
+import { usePanZoom } from 'hooks/use-pan-zoom'
 import { FormattedMoney } from 'utils/currency'
 
 // naturalEarth1's world is ~1.94:1; scale ≈ width / 6.4 fits it to the box width.
@@ -52,34 +53,7 @@ const GLOBE_ICON = colors.primaryBlue // bare globe glyph, echoes the header but
 // effect on the server so SSR doesn't warn.
 const useIsoLayout = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
-// Zoom gestures track the input 1:1. @visx/zoom's defaults apply a fixed
-// ×1.1/×0.9 per EVENT regardless of movement — and both pinch (every touchmove)
-// and trackpad scroll (dozens of wheel events per swipe) fire streams of
-// events, so a small gesture compounds into a huge leap (1.1^30 ≈ 17×).
-//
-// Pinch: zoom by the ratio the finger distance changed SINCE THE LAST EVENT.
-// offset[0] is @use-gesture's cumulative pinch scale and delta[0] is its
-// per-event change — so the previous event's value is (offset − delta), and
-// the per-event ratio is offset/(offset − delta). NOT offset/lastOffset:
-// lastOffset freezes at gesture START (actions.js: set once in start()), so
-// that ratio is cumulative and re-applying it every touchmove compounds
-// exponentially — one slow finger-spread slams to max zoom. Clamped as a
-// safety net against a zero/garbage first delta.
-const pinchDelta: PinchDelta = ({ offset: [s], delta: [ds] }) => {
-    const prev = s - ds
-    const ratio = Math.min(1.5, Math.max(0.67, prev > 0 && s > 0 ? s / prev : 1))
-    return { scaleX: ratio, scaleY: ratio }
-}
-
-// Wheel: d3-zoom's formula — scale ∝ 2^(-deltaY·k), with k per deltaMode
-// (pixels/lines/pages). A trackpad's tiny deltas become tiny zoom steps; a
-// mouse notch (±100px) lands near the old ×1.15 feel. Clamped per event so a
-// jumpy high-resolution wheel can't leap.
-const wheelDelta = (event: WheelEvent | React.WheelEvent) => {
-    const k = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002
-    const ratio = Math.min(1.25, Math.max(0.8, Math.pow(2, -event.deltaY * k)))
-    return { scaleX: ratio, scaleY: ratio }
-}
+const WORLD_VIEW: PanZoomView = { k: 1, x: 0, y: 0 }
 
 type WorldGeo = { type: 'FeatureCollection'; features: GeoPermissibleObjects[] }
 type Projection = (coords: [number, number]) => [number, number] | null
@@ -97,20 +71,20 @@ function loadWorldGeo(): Promise<WorldGeo> {
     return geoPromise
 }
 
-/** Opening transform that frames the cities' bounding box within the box. Undefined
- *  (→ Zoom's identity, i.e. the whole world) when there are no plottable cities. */
+/** Opening view that frames the cities' bounding box within the box — the whole
+ *  world when there are no plottable cities. */
 function computeInitialFit(
     cities: TripMapCity[],
     projection: Projection,
     W: number,
     H: number
-): TransformMatrix | undefined {
+): PanZoomView {
     const pts: [number, number][] = []
     for (const c of cities) {
         const p = projection([c.lng, c.lat])
         if (p) pts.push(p)
     }
-    if (pts.length === 0) return undefined
+    if (pts.length === 0) return WORLD_VIEW
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
     for (const [x, y] of pts) {
@@ -128,14 +102,14 @@ function computeInitialFit(
     let scale = Math.min((W * FIT_PAD) / bboxW, (H * FIT_PAD) / bboxH)
     scale = Math.max(1, Math.min(scale, INITIAL_MAX_ZOOM))
 
-    // Center the bbox, then clamp so the frame still covers the viewport (keeps
-    // the constrain() invariant: no land dragged off past an edge).
+    // Center the bbox, then clamp so the frame still covers the viewport (the
+    // pan/zoom invariant: no land dragged off past an edge).
     let tx = W / 2 - cx * scale
     let ty = H / 2 - cy * scale
     tx = Math.min(0, Math.max(W - W * scale, tx))
     ty = Math.min(0, Math.max(H - H * scale, ty))
 
-    return { scaleX: scale, scaleY: scale, translateX: tx, translateY: ty, skewX: 0, skewY: 0 }
+    return { k: scale, x: tx, y: ty }
 }
 
 const cityTitle = (c: TripMapCity) =>
@@ -208,19 +182,6 @@ function MapCanvas({
     onSelectCity: (city: TripMapCity | null) => void
 }) {
     const scale = projectionScaleFor(width)
-    const selectedKey = selectedCity?.key ?? null
-
-    // Keep the frame covering the viewport — no dragging the map off past an edge.
-    const constrain = useCallback(
-        (transform: TransformMatrix, prev: TransformMatrix) => {
-            const min = applyMatrixToPoint(transform, { x: 0, y: 0 })
-            const max = applyMatrixToPoint(transform, { x: width, y: height })
-            if (max.x < width || max.y < height) return prev
-            if (min.x > 0 || min.y > 0) return prev
-            return transform
-        },
-        [width, height]
-    )
 
     // Remount (→ re-fit) only when the frame resizes or dots first appear —
     // NOT when the dot set merely changes (e.g. toggling Cities↔Places), so the
@@ -229,107 +190,142 @@ function MapCanvas({
 
     return (
         <NaturalEarth data={geo.features} scale={scale} translate={[width / 2, height / 2]}>
-            {({ path, features, projection }) => {
-                const initial = computeInitialFit(cities, projection as Projection, width, height)
-                return (
-                    <Zoom<SVGSVGElement>
-                        key={fitKey}
-                        width={width}
-                        height={height}
-                        scaleXMin={1}
-                        scaleXMax={MAX_ZOOM}
-                        scaleYMin={1}
-                        scaleYMax={MAX_ZOOM}
-                        pinchDelta={pinchDelta}
-                        wheelDelta={wheelDelta}
-                        constrain={constrain}
-                        initialTransformMatrix={initial}>
-                        {(zoom) => {
-                            const s = zoom.transformMatrix.scaleX
-                            return (
-                                <>
-                                    <svg
-                                        ref={zoom.containerRef}
-                                        width={width}
-                                        height={height}
-                                        style={{
-                                            display: 'block',
-                                            touchAction: 'none', // own all gestures inside the map; page scrolls elsewhere
-                                            cursor: zoom.isDragging ? 'grabbing' : 'grab',
-                                        }}
-                                        onDoubleClick={() => zoom.reset()}>
-                                        <g transform={zoom.toString()}>
-                                            <Graticule
-                                                graticule={(lines) => path(lines) || ''}
-                                                stroke={colors.primaryBlack}
-                                                strokeWidth={0.4 / s}
-                                                strokeOpacity={0.08}
-                                                fill="none"
-                                            />
-                                            {features.map((f, i) => (
-                                                <path
-                                                    key={i}
-                                                    d={f.path || ''}
-                                                    fill={LAND}
-                                                    stroke={colors.primaryBlack}
-                                                    strokeWidth={0.5 / s}
-                                                    strokeOpacity={0.85}
-                                                />
-                                            ))}
-                                            {cities.map((c) => {
-                                                const xy = projection([c.lng, c.lat])
-                                                if (!xy) return null
-                                                const [x, y] = xy
-                                                const r = 4.4 / s
-                                                const isSel = c.key === selectedKey
-                                                return (
-                                                    <g key={c.key} onClick={() => onSelectCity(c)} style={{ cursor: 'pointer' }}>
-                                                        {/* generous invisible hit target for easy tapping */}
-                                                        <circle cx={x} cy={y} r={13 / s} fill="transparent" />
-                                                        {isSel && (
-                                                            <circle cx={x} cy={y} r={(4.4 + 3.5) / s} fill="none" stroke={colors.primaryBlack} strokeWidth={1.6 / s} />
-                                                        )}
-                                                        {/* hard shadow, then the dot — constant size on screen */}
-                                                        <circle cx={x + 1.3 / s} cy={y + 1.3 / s} r={r} fill={colors.primaryBlack} opacity={0.9} />
-                                                        <circle cx={x} cy={y} r={r} fill={colors.primaryYellow} stroke={colors.primaryBlack} strokeWidth={1.3 / s}>
-                                                            <title>{cityTitle(c)}</title>
-                                                        </circle>
-                                                        {/* label — white halo (paint-order) keeps it legible over land */}
-                                                        <text
-                                                            x={x + r + 4 / s}
-                                                            y={y}
-                                                            dominantBaseline="central"
-                                                            fontSize={11 / s}
-                                                            fontWeight={700}
-                                                            paintOrder="stroke"
-                                                            stroke={colors.primaryWhite}
-                                                            strokeWidth={3 / s}
-                                                            strokeLinejoin="round"
-                                                            fill={colors.primaryBlack}
-                                                            style={{ pointerEvents: 'none', userSelect: 'none' }}>
-                                                            {c.city}
-                                                        </text>
-                                                    </g>
-                                                )
-                                            })}
-                                        </g>
-                                    </svg>
-
-                                    <MorphControl
-                                        expanded={!!selectedCity}
-                                        city={selectedCity}
-                                        zoomedIn={s > 1.05}
-                                        maxCardH={height * 0.6}
-                                        onReset={() => zoom.reset()}
-                                        onClose={() => onSelectCity(null)}
-                                    />
-                                </>
-                            )
-                        }}
-                    </Zoom>
-                )
-            }}
+            {({ path, features, projection }) => (
+                <ZoomableMap
+                    key={fitKey}
+                    path={path}
+                    features={features}
+                    projection={projection as Projection}
+                    cities={cities}
+                    width={width}
+                    height={height}
+                    selectedCity={selectedCity}
+                    onSelectCity={onSelectCity}
+                />
+            )}
         </NaturalEarth>
+    )
+}
+
+type GeoPath = (object: GeoPermissibleObjects) => string | null
+
+/** The map's pan/zoom layer. Re-renders every gesture frame, so the land (the
+ *  bulk of the SVG) is memoized and uses non-scaling strokes — it never changes
+ *  with the zoom, leaving only the group transform and the few dots to update. */
+function ZoomableMap({
+    path,
+    features,
+    projection,
+    cities,
+    width,
+    height,
+    selectedCity,
+    onSelectCity,
+}: {
+    path: GeoPath
+    features: { path: string | null }[]
+    projection: Projection
+    cities: TripMapCity[]
+    width: number
+    height: number
+    selectedCity: TripMapCity | null
+    onSelectCity: (city: TripMapCity | null) => void
+}) {
+    const selectedKey = selectedCity?.key ?? null
+    // Opening fit (used at mount; MapCanvas re-keys on resize) and the reset
+    // target — which follows the current dot set, e.g. after Cities↔Places.
+    const initial = computeInitialFit(cities, projection, width, height)
+    const { ref, view, dragging, reset } = usePanZoom<SVGSVGElement>({ width, height, minK: 1, maxK: MAX_ZOOM, initial })
+    const { k: s, x: tx, y: ty } = view
+
+    const land = useMemo(
+        () => (
+            <>
+                <Graticule
+                    graticule={(lines) => path(lines) || ''}
+                    stroke={colors.primaryBlack}
+                    strokeWidth={0.4}
+                    strokeOpacity={0.08}
+                    vectorEffect="non-scaling-stroke"
+                    fill="none"
+                />
+                {features.map((f, i) => (
+                    <path
+                        key={i}
+                        d={f.path || ''}
+                        fill={LAND}
+                        stroke={colors.primaryBlack}
+                        strokeWidth={0.5}
+                        strokeOpacity={0.85}
+                        vectorEffect="non-scaling-stroke"
+                    />
+                ))}
+            </>
+        ),
+        [path, features]
+    )
+
+    return (
+        <>
+            <svg
+                ref={ref}
+                width={width}
+                height={height}
+                style={{
+                    display: 'block',
+                    touchAction: 'none', // own all gestures inside the map; page scrolls elsewhere
+                    cursor: dragging ? 'grabbing' : 'grab',
+                }}>
+                <g transform={`matrix(${s}, 0, 0, ${s}, ${tx}, ${ty})`}>
+                    {land}
+                    {cities.map((c) => {
+                        const xy = projection([c.lng, c.lat])
+                        if (!xy) return null
+                        const [x, y] = xy
+                        const r = 4.4 / s
+                        const isSel = c.key === selectedKey
+                        return (
+                            <g key={c.key} onClick={() => onSelectCity(c)} style={{ cursor: 'pointer' }}>
+                                {/* generous invisible hit target for easy tapping */}
+                                <circle cx={x} cy={y} r={13 / s} fill="transparent" />
+                                {isSel && (
+                                    <circle cx={x} cy={y} r={(4.4 + 3.5) / s} fill="none" stroke={colors.primaryBlack} strokeWidth={1.6 / s} />
+                                )}
+                                {/* hard shadow, then the dot — constant size on screen */}
+                                <circle cx={x + 1.3 / s} cy={y + 1.3 / s} r={r} fill={colors.primaryBlack} opacity={0.9} />
+                                <circle cx={x} cy={y} r={r} fill={colors.primaryYellow} stroke={colors.primaryBlack} strokeWidth={1.3 / s}>
+                                    <title>{cityTitle(c)}</title>
+                                </circle>
+                                {/* label — white halo (paint-order) keeps it legible over land */}
+                                <text
+                                    x={x + r + 4 / s}
+                                    y={y}
+                                    dominantBaseline="central"
+                                    fontSize={11 / s}
+                                    fontWeight={700}
+                                    paintOrder="stroke"
+                                    stroke={colors.primaryWhite}
+                                    strokeWidth={3 / s}
+                                    strokeLinejoin="round"
+                                    fill={colors.primaryBlack}
+                                    style={{ pointerEvents: 'none', userSelect: 'none' }}>
+                                    {c.city}
+                                </text>
+                            </g>
+                        )
+                    })}
+                </g>
+            </svg>
+
+            <MorphControl
+                expanded={!!selectedCity}
+                city={selectedCity}
+                zoomedIn={s > 1.05}
+                maxCardH={height * 0.6}
+                onReset={reset}
+                onClose={() => onSelectCity(null)}
+            />
+        </>
     )
 }
 

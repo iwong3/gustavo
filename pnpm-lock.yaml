@@ -51,6 +51,9 @@ importers:
       '@tanstack/react-query-persist-client':
         specifier: ^5.101.2
         version: 5.101.2(@tanstack/react-query@5.101.2(react@19.2.7))(react@19.2.7)
+      '@use-gesture/react':
+        specifier: ^10.3.1
+        version: 10.3.1(react@19.2.7)
       '@visx/annotation':
         specifier: ^3.12.0
         version: 3.12.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -75,9 +78,6 @@ importers:
       '@visx/shape':
         specifier: ^3.12.0
         version: 3.12.0(react@19.2.7)
-      '@visx/zoom':
-        specifier: ^4.0.0
-        version: 4.0.0(@types/react@19.2.17)(react@19.2.7)
       csv-parse:
         specifier: ^6.2.1
         version: 6.2.1
@@ -1729,15 +1729,6 @@ packages:
   '@visx/event@3.12.0':
     resolution: {integrity: sha512-9Lvw6qJ0Fi+y1vsC1WspfdIKCxHTb7oy59Uql1uBdPGT8zChP0vuxW0jQNQRDbKgoefj4pCXAFi8+MF1mEtVTw==}
 
-  '@visx/event@4.0.0':
-    resolution: {integrity: sha512-sOcVVzOUxOefF8mQenRFtutoEO7P9icpTcSJM36Sv13sepQbPBuYLknX7RV+EzqyNLOze5cO5GmLIUNH82FOoA==}
-    peerDependencies:
-      '@types/react': ^18.0.0 || ^19.0.0
-      react: ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
   '@visx/geo@4.0.0':
     resolution: {integrity: sha512-YbjECakNrIkvS7y+EqEOXzn7HhIGTwIB9sx/MYoYA5XLxNILVLL7PTXrI/ey9gs8zz9Nb3WpxlLiuqC8G4iCOQ==}
     peerDependencies:
@@ -1764,9 +1755,6 @@ packages:
   '@visx/point@3.12.0':
     resolution: {integrity: sha512-I6UrHoJAEVbx3RORQNupgTiX5EzjuZpiwLPxn8L2mI5nfERotPKi1Yus12Cq2WtXqEBR/WgqTnoImlqOXBykcA==}
 
-  '@visx/point@4.0.0':
-    resolution: {integrity: sha512-hwJ9UlIjg3iV4iiJ3RN5SNTXama+zGaNe57sXSrSvPiqhkDXypsYBdDSlAnHmKbMzHP0zFmgB1UJciB/QUyigw==}
-
   '@visx/scale@3.12.0':
     resolution: {integrity: sha512-+ubijrZ2AwWCsNey0HGLJ0YKNeC/XImEFsr9rM+Uef1CM3PNM43NDdNTrdBejSlzRq0lcfQPWYMYQFSlkLcPOg==}
 
@@ -1785,15 +1773,6 @@ packages:
 
   '@visx/vendor@4.0.0':
     resolution: {integrity: sha512-LoBNzWjTXzBfu095BQxB14IwZQHHOLs8ZMzM6t2FL4ZGORaACgLcmXRRLhFo0VmRR8L7iNTM4HHc1j6yFvzsAA==}
-
-  '@visx/zoom@4.0.0':
-    resolution: {integrity: sha512-MKJ4RJZwnIPd9oyDUvfTsEGb9l89EIdwH7q3PEw2od9WUQjwKq517rt5Zv0s+TOxgREWbaU+NwneIqAPh1lwJw==}
-    peerDependencies:
-      '@types/react': ^18.0.0 || ^19.0.0
-      react: ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   '@vitest/expect@4.1.10':
     resolution: {integrity: sha512-YsCn+qAk1GWjQOWFEsEcL2gNQ0zmVmQu3T03qP6UyjhtmdtwtbuI+DASn/7iQB3HGTXkdBwGddzxPlmiql5vlA==}
@@ -6130,13 +6109,6 @@ snapshots:
       '@types/react': 19.2.17
       '@visx/point': 3.12.0
 
-  '@visx/event@4.0.0(@types/react@19.2.17)(react@19.2.7)':
-    dependencies:
-      '@visx/point': 4.0.0
-      react: 19.2.7
-    optionalDependencies:
-      '@types/react': 19.2.17
-
   '@visx/geo@4.0.0(@types/react@19.2.17)(react@19.2.7)':
     dependencies:
       '@types/geojson': 7946.0.16
@@ -6162,8 +6134,6 @@ snapshots:
       '@types/react': 19.2.17
 
   '@visx/point@3.12.0': {}
-
-  '@visx/point@4.0.0': {}
 
   '@visx/scale@3.12.0':
     dependencies:
@@ -6242,14 +6212,6 @@ snapshots:
       d3-time: 3.1.0
       d3-time-format: 4.1.0
       internmap: 2.0.3
-
-  '@visx/zoom@4.0.0(@types/react@19.2.17)(react@19.2.7)':
-    dependencies:
-      '@use-gesture/react': 10.3.1(react@19.2.7)
-      '@visx/event': 4.0.0(@types/react@19.2.17)(react@19.2.7)
-      react: 19.2.7
-    optionalDependencies:
-      '@types/react': 19.2.17
 
   '@vitest/expect@4.1.10':
     dependencies:

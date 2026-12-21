@@ -736,6 +736,12 @@ these rules so gestures never fight each other or the browser:
 Reference implementations: `swipeable-row.tsx` (horizontal, rules 1–4) and
 `pull-to-refresh.tsx` (vertical, rules 1, 3–5).
 
+Pinch/pan zoom (the trip map) → `hooks/use-pan-zoom.ts` + `lib/pan-zoom.ts`:
+native-map behavior (1:1 pinch anchored at the fingers' midpoint, midpoint
+pans, double-tap zooms in, edges clamp). Keep the live view in a ref updated
+synchronously — composing gesture steps onto React state (what `@visx/zoom`
+did) drops every other step when two events land between renders.
+
 Nested horizontal handlers: the two-sided page swipe (`components/side-pager/side-pager.tsx`
 — Home's Trips | Health, the Trips page's Trips | Ongoing) is an ancestor of
 supplement rows, the weigh-in ruler and the passport. It
