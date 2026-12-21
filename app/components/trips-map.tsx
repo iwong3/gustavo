@@ -33,7 +33,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { colors, hardShadow } from '@/lib/colors'
 import { getCountry } from '@/lib/countries'
-import type { PanZoomView } from '@/lib/pan-zoom'
+import { zoomToSeparate, type PanZoomView } from '@/lib/pan-zoom'
 import type { LocalSpend, TripMapCity, TripMapSummary } from '@/lib/trip-map'
 import { SlidingToggle } from 'components/sliding-toggle'
 import { usePanZoom } from 'hooks/use-pan-zoom'
@@ -42,7 +42,14 @@ import { FormattedMoney } from 'utils/currency'
 // naturalEarth1's world is ~1.94:1; scale ≈ width / 6.4 fits it to the box width.
 // A taller box just shows more sea (the card background) above and below.
 const projectionScaleFor = (w: number) => w / 6.4
-const MAX_ZOOM = 8 // manual pinch/wheel ceiling
+// Pinch/wheel ceiling: deep enough to pull the two closest dots (cities AND
+// places, so toggling never shrinks it) MIN_DOT_SEP_PX apart — a cluster of
+// places in one neighbourhood can always be separated. Never below MIN_MAX_ZOOM
+// so a sparse map still zooms; capped where SVG float precision stays sharp
+// (~16 m per px at phone width — places a few hundred metres apart separate).
+const MIN_MAX_ZOOM = 8
+const MAX_MAX_ZOOM = 8192
+const MIN_DOT_SEP_PX = 40
 const INITIAL_MAX_ZOOM = 5 // don't over-zoom the opening fit on a tight cluster
 const FIT_PAD = 0.72 // cities fill ~72% of the frame, leaving breathing room
 const LAND = '#e8edca' // sage — same family as the boarding-pass "complete" strip
@@ -169,6 +176,7 @@ function StatTile({ value, label }: { value: number; label: string }) {
 function MapCanvas({
     geo,
     cities,
+    zoomDots,
     width,
     height,
     selectedCity,
@@ -176,6 +184,8 @@ function MapCanvas({
 }: {
     geo: WorldGeo
     cities: TripMapCity[]
+    /** Every dot in either view — sets the zoom ceiling. */
+    zoomDots: TripMapCity[]
     width: number
     height: number
     selectedCity: TripMapCity | null
@@ -197,6 +207,7 @@ function MapCanvas({
                     features={features}
                     projection={projection as Projection}
                     cities={cities}
+                    zoomDots={zoomDots}
                     width={width}
                     height={height}
                     selectedCity={selectedCity}
@@ -217,6 +228,7 @@ function ZoomableMap({
     features,
     projection,
     cities,
+    zoomDots,
     width,
     height,
     selectedCity,
@@ -226,6 +238,7 @@ function ZoomableMap({
     features: { path: string | null }[]
     projection: Projection
     cities: TripMapCity[]
+    zoomDots: TripMapCity[]
     width: number
     height: number
     selectedCity: TripMapCity | null
@@ -235,7 +248,15 @@ function ZoomableMap({
     // Opening fit (used at mount; MapCanvas re-keys on resize) and the reset
     // target — which follows the current dot set, e.g. after Cities↔Places.
     const initial = computeInitialFit(cities, projection, width, height)
-    const { ref, view, dragging, reset } = usePanZoom<SVGSVGElement>({ width, height, minK: 1, maxK: MAX_ZOOM, initial })
+    const maxK = useMemo(() => {
+        const pts: [number, number][] = []
+        for (const c of zoomDots) {
+            const p = projection([c.lng, c.lat])
+            if (p) pts.push(p)
+        }
+        return zoomToSeparate(pts, MIN_DOT_SEP_PX, MIN_MAX_ZOOM, MAX_MAX_ZOOM)
+    }, [zoomDots, projection])
+    const { ref, view, dragging, reset } = usePanZoom<SVGSVGElement>({ width, height, minK: 1, maxK, initial })
     const { k: s, x: tx, y: ty } = view
 
     const land = useMemo(
@@ -524,6 +545,7 @@ export function TripsMap({
     // The active dot set. Switching views clears the selection — the tapped dot
     // won't exist in the other view.
     const dots = mode === 'cities' ? cities : places
+    const zoomDots = useMemo(() => [...cities, ...places], [cities, places])
     const changeMode = (m: string) => {
         setSelectedCity(null)
         setMode(m === 'places' ? 'places' : 'cities')
@@ -602,6 +624,7 @@ export function TripsMap({
                     <MapCanvas
                         geo={geo}
                         cities={dots}
+                        zoomDots={zoomDots}
                         width={width}
                         height={height}
                         selectedCity={selectedCity}
