@@ -4,6 +4,7 @@
 Personal app suite (PWA) for me (Ivan) and my partner Jenny, plus friends/family on trips:
 - **Expenses** (`/gustavo/trips`) — travel expense tracking + debt settling. Used by the trip group.
 - **Health** (`/gustavo/health`) — exercise, diet, supplements, symptoms, weight. Just me.
+- **Watch** (`/gustavo/watch`) — movie + TV watchlist, private per person. Anyone who can sign in.
 - More features will be added over time — treat the repo as a suite, not a single-purpose app.
 
 Stack: Next.js 15 (App Router) + React 19 + TypeScript, MUI v7, Zustand 5, Neon Postgres, Auth.js v5 (Google OAuth + allowlist), Vercel Blob, deployed on Vercel. Node 24, ESLint 9 flat config.
@@ -104,6 +105,7 @@ Stack: Next.js 15 (App Router) + React 19 + TypeScript, MUI v7, Zustand 5, Neon 
 - **Debts page (plans, proof math, settle lock, UI decisions)** → `.claude/docs/debts.md`
 - **Supplements (daily stack, runs/Day X, calendar, 6am rule, pages)** → `.claude/docs/supplements.md`
 - **Workouts (one per day, routine labels, List/Calendar page)** → `.claude/docs/workouts.md`
+- **Watch (movies + TV: TMDB/OMDb cache, progress, ratings)** → `.claude/docs/watch.md`
 - **Games / Fleetfall (engine, bots, save, scoped CSS, rules notes)** → `.claude/docs/fleetfall.md`
 - **Permissions model** → schema.md § Permissions + `lib/permissions.ts` / `app/utils/permissions.ts`
 - **Historical design plans** (point-in-time, may be stale) → `.claude/docs/plans/`

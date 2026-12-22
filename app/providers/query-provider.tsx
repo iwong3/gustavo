@@ -81,8 +81,9 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
                         // Only persist settled, successful queries...
                         if (query.state.status !== 'success') return false
                         // ...and skip volatile, session-scoped lookups that
-                        // shouldn't survive a restart (Google Places results).
-                        return query.queryKey[0] !== 'places'
+                        // shouldn't survive a restart (Google Places, TMDB search).
+                        const root = query.queryKey[0]
+                        return root !== 'places' && root !== 'watch-lookup'
                     },
                 },
             }}>

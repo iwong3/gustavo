@@ -365,11 +365,16 @@ export default function SettingsPage() {
                 </Link>
             )}
 
+            {/* Credit TMDB and JustWatch require wherever their data is used */}
+            <Box sx={{ marginTop: 'auto', paddingX: 0.25, fontSize: 11, color: 'text.disabled' }}>
+                Watch uses the TMDB API but is not endorsed or certified by TMDB. Streaming data
+                from JustWatch.
+            </Box>
+
             <Box
                 sx={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    marginTop: 'auto',
                     paddingX: 0.25,
                     paddingBottom: 2,
                     fontFamily: 'monospace',

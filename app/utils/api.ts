@@ -5,6 +5,7 @@
 
 import type { TripSummary, UserSummary, Expense, ExpenseCategory, ExpenseCategoryWithMeta, Location, UserPreferences, TripRole, PlacePrediction, PlaceDetails, SettlementRecord, SettlePlan } from '@/lib/types'
 import type { TripMapResponse } from '@/lib/trip-map'
+import type { MediaTitle, TitleSearchResult, WatchItem, WatchState } from '@/lib/watch/types'
 import { localDateString } from 'utils/time'
 
 /** Thrown when a PUT/DELETE fails because the row's updated_at no longer
@@ -447,4 +448,58 @@ export const removeAllowedEmail = async (id: number): Promise<void> => {
         const err = await res.json()
         throw new Error(err.error || 'Failed to remove email')
     }
+}
+
+// ── Watch ──
+
+/** The API's own message when it sent one. */
+const apiError = async (res: Response, fallback: string) => {
+    const body = await res.json().catch(() => null)
+    return new Error(typeof body?.error === 'string' ? body.error : fallback)
+}
+
+export const fetchWatchlist = async (): Promise<WatchItem[]> => {
+    const res = await fetch('/api/watch')
+    if (!res.ok) throw new Error(`Failed to fetch watchlist: ${res.status}`)
+    return res.json()
+}
+
+export const searchTitles = async (query: string, signal?: AbortSignal): Promise<TitleSearchResult[]> => {
+    const res = await fetch(`/api/watch/search?q=${encodeURIComponent(query)}`, { signal })
+    if (!res.ok) throw await apiError(res, "Couldn't search right now")
+    return res.json()
+}
+
+export const fetchTitle = async (slug: string): Promise<MediaTitle> => {
+    const res = await fetch(`/api/watch/titles/${encodeURIComponent(slug)}`)
+    if (res.status === 404) throw new NotFoundError('Title not found')
+    if (!res.ok) throw await apiError(res, "Couldn't load that title")
+    return res.json()
+}
+
+export const saveTitle = async (
+    title: Pick<TitleSearchResult, 'mediaType' | 'tmdbId'>,
+    state: WatchState
+): Promise<WatchItem> => {
+    const res = await fetch('/api/watch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaType: title.mediaType, tmdbId: title.tmdbId, state }),
+    })
+    if (!res.ok) throw await apiError(res, "Couldn't save that title")
+    return res.json()
+}
+
+export const updateWatchItem = async (id: string, state: WatchState): Promise<void> => {
+    const res = await fetch(`/api/watch/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state),
+    })
+    if (!res.ok) throw await apiError(res, "Couldn't save that change")
+}
+
+export const deleteWatchItem = async (id: string): Promise<void> => {
+    const res = await fetch(`/api/watch/${id}`, { method: 'DELETE' })
+    if (!res.ok) throw await apiError(res, "Couldn't remove that title")
 }

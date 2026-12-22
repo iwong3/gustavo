@@ -11,7 +11,7 @@ import { colors, cardSx, hardShadow } from '@/lib/colors'
 export const sections = [
     { slug: 'home', title: 'Home', description: 'Board + Add expense stub, Latest deck, workouts, weight, daily supplement stack' },
     { slug: 'header', title: 'Header', description: 'Trip name fitting, pull-to-refresh' },
-    { slug: 'dock', title: 'Bottom dock', description: 'Tab bar — sliding active pill (tap to animate), 4 and 5 tabs; the update pill' },
+    { slug: 'dock', title: 'Bottom dock', description: 'Tab bar — sliding active pill (tap to animate), 4 to 6 tabs; the update pill' },
     { slug: 'trips', title: 'Trips', description: 'Boarding-pass trip cards — upcoming, travelling, complete' },
     { slug: 'receipts', title: 'Receipts', description: 'Expense rows, date group headers' },
     { slug: 'refine', title: 'Refine', description: 'Expense filter/sort panel — sort glyphs, collapsing facet cards' },
@@ -24,6 +24,7 @@ export const sections = [
     { slug: 'supplements', title: 'Supplements', description: 'Today tiles with Day X, calendar + stack-change badges, day panel, 1am state' },
     { slug: 'health', title: 'Health', description: 'Workout detail page; training grid — 14-day log, freshness dials, empty states' },
     { slug: 'settings', title: 'Settings', description: 'Settings page, Your icon form, People, Categories tiles + edit form' },
+    { slug: 'watch', title: 'Watch', description: 'To watch + Watched sides, rating bar, search results, show and movie pages, skeletons' },
     { slug: 'games', title: 'Games', description: 'Games page card; launch Fleetfall full screen (real localStorage save)' },
 ] as const
 

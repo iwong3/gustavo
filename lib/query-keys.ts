@@ -56,6 +56,13 @@ export const queryKeys = {
         autocomplete: (query: string) => ['places', 'autocomplete', query] as const,
         detail: (placeId: string) => ['places', 'detail', placeId] as const,
     },
+    watch: {
+        all: ['watch'] as const,
+        list: ['watch', 'list'] as const,
+        // Lookups: not persisted to disk (query-provider.tsx)
+        search: (query: string) => ['watch-lookup', 'search', query] as const,
+        title: (slug: string) => ['watch-lookup', 'title', slug] as const,
+    },
     health: {
         all: ['health'] as const,
         muscleGroups: ['health', 'muscle-groups'] as const,

@@ -94,6 +94,11 @@ export const weightColors = {
     line: '#0288d1',
 } as const
 
+/** Watch's coral: page header chips, ticket stubs, progress, RT scores. */
+export const watchColors = {
+    tint: '#f4b6a6',
+} as const
+
 // Reusable hard-shadow border — the signature look used on cards, buttons, etc.
 export const hardShadow = {
     border: `1px solid ${colors.primaryBlack}`,

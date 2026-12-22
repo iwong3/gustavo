@@ -1,0 +1,72 @@
+// List filtering, grouping and the short lines of text on Watch rows. Pure;
+// tests/watch.test.ts.
+
+import type { MediaTitle, MediaType, WatchItem, WatchRating } from './types'
+
+export type ToWatchFilters = {
+    kind: MediaType | null
+    /** Lowest IMDb rating to show; 0 = any (unscored titles included). */
+    minImdb: number
+    genre: string | null
+}
+
+export function filterToWatch(items: WatchItem[], f: ToWatchFilters): WatchItem[] {
+    return items.filter(
+        ({ title: t }) =>
+            (!f.kind || t.mediaType === f.kind) &&
+            (!f.minImdb || (t.imdbRating ?? 0) >= f.minImdb) &&
+            (!f.genre || t.genres.includes(f.genre))
+    )
+}
+
+export function filterWatched(
+    items: WatchItem[],
+    f: { kind: MediaType | null; rating: WatchRating | null }
+): WatchItem[] {
+    return items.filter(
+        (i) => (!f.kind || i.title.mediaType === f.kind) && (!f.rating || i.rating === f.rating)
+    )
+}
+
+/** Genres present in these items, most common first. */
+export function genresOf(items: WatchItem[]): string[] {
+    const counts = new Map<string, number>()
+    for (const i of items) for (const g of i.title.genres) counts.set(g, (counts.get(g) ?? 0) + 1)
+    return Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([g]) => g)
+}
+
+/** Watched items by month, newest first. key = YYYY-MM ('' = no date). */
+export function groupByMonth(items: WatchItem[]): { key: string; items: WatchItem[] }[] {
+    const sorted = [...items].sort(
+        (a, b) => (b.watchedOn ?? '').localeCompare(a.watchedOn ?? '') || Number(b.id) - Number(a.id)
+    )
+    const groups: { key: string; items: WatchItem[] }[] = []
+    for (const item of sorted) {
+        const key = item.watchedOn?.slice(0, 7) ?? ''
+        const last = groups[groups.length - 1]
+        if (last && last.key === key) last.items.push(item)
+        else groups.push({ key, items: [item] })
+    }
+    return groups
+}
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+export function runtimeText(minutes: number | null): string | null {
+    if (!minutes) return null
+    const h = Math.floor(minutes / 60)
+    const m = minutes % 60
+    return [h ? `${h}h` : '', m ? `${m}m` : ''].filter(Boolean).join(' ')
+}
+
+/** "2 seasons, 24 episodes" or "1h 46m". */
+export function lengthText(t: MediaTitle): string | null {
+    if (t.mediaType === 'movie') return runtimeText(t.runtimeMinutes)
+    if (!t.seasons.length) return null
+    const episodes = t.seasons.reduce((n, s) => n + s.episodes, 0)
+    return `${count(t.seasons.length, 'season')}, ${count(episodes, 'episode')}`
+}
+
+export const kindText = (type: MediaType) => (type === 'movie' ? 'Movie' : 'TV')

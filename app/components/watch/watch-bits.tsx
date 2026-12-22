@@ -1,0 +1,240 @@
+'use client'
+
+/** Small pieces every Watch screen shares: covers, score badges, thumbs, chips. */
+import { Box } from '@mui/material'
+import { IconThumbDown, IconThumbUp } from '@tabler/icons-react'
+import { type ReactNode, useState } from 'react'
+
+import { cardSx, colors, hardShadow, pressShadowSx, watchColors } from '@/lib/colors'
+import { WATCH_RATINGS, type MediaTitle, type WatchRating } from '@/lib/watch/types'
+
+export const HAIRLINE = `1px solid ${colors.primaryBlack}`
+
+/** Unstyled <button> base. */
+export const plainButtonSx = {
+    font: 'inherit',
+    color: 'inherit',
+    cursor: 'pointer',
+    margin: 0,
+    padding: 0,
+    border: 'none',
+    background: 'none',
+} as const
+
+/** A card holding rows split by hairlines. */
+export const listCardSx = {
+    ...cardSx,
+    'overflow': 'hidden',
+    '& > * + *': { borderTop: HAIRLINE },
+} as const
+
+/** A title's cover, straight from TMDB's image servers (not next/image: that
+ *  would count against Vercel's image quota). No cover → its name. */
+export function Poster({ title, width, shadow }: {
+    title: Pick<MediaTitle, 'title' | 'posterPath'>
+    width: number
+    shadow?: boolean
+}) {
+    const [failed, setFailed] = useState<string | null>(null)
+    const path = title.posterPath
+    return (
+        <Box
+            sx={{
+                width,
+                height: width * 1.5,
+                boxSizing: 'border-box',
+                flexShrink: 0,
+                overflow: 'hidden',
+                border: HAIRLINE,
+                borderRadius: '3px',
+                backgroundColor: watchColors.tint,
+                ...(shadow && { boxShadow: `3px 3px 0px ${colors.primaryBlack}` }),
+            }}>
+            {path && failed !== path ? (
+                <img
+                    src={`https://image.tmdb.org/t/p/${width > 92 ? 'w342' : 'w185'}${path}`}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    onError={() => setFailed(path)}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+            ) : (
+                <Box
+                    aria-hidden
+                    sx={{
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 0.5,
+                        fontSize: width > 92 ? 16 : 9,
+                        fontWeight: 700,
+                        lineHeight: 1.15,
+                        textAlign: 'center',
+                        overflowWrap: 'anywhere',
+                    }}>
+                    {title.title}
+                </Box>
+            )}
+        </Box>
+    )
+}
+
+function ScoreBadge({ color, children }: { color: string; children: ReactNode }) {
+    return (
+        <Box
+            component="span"
+            sx={{
+                fontSize: 12,
+                fontWeight: 700,
+                lineHeight: 1.3,
+                padding: '2px 6px',
+                backgroundColor: color,
+                border: HAIRLINE,
+                borderRadius: '3px',
+                whiteSpace: 'nowrap',
+            }}>
+            {children}
+        </Box>
+    )
+}
+
+/** IMDb and Rotten Tomatoes, whichever exist; nothing when neither does. */
+export function Scores({ title }: { title: MediaTitle }) {
+    const { imdbRating, rtScore } = title
+    if (imdbRating === null && rtScore === null) return null
+    return (
+        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+            {imdbRating !== null && (
+                <ScoreBadge color={colors.primaryYellow}>IMDb {imdbRating.toFixed(1)}</ScoreBadge>
+            )}
+            {rtScore !== null && <ScoreBadge color={watchColors.tint}>RT {rtScore}%</ScoreBadge>}
+        </Box>
+    )
+}
+
+export const RATING_LABELS: Record<WatchRating, string> = {
+    down: 'Not for me',
+    up: 'Liked it',
+    two_up: 'Loved it',
+}
+
+export function RatingIcon({ rating, size = 18, fill }: { rating: WatchRating; size?: number; fill?: string }) {
+    const color = fill ?? (rating === 'down' ? colors.primaryWhite : colors.primaryYellow)
+    if (rating === 'down') return <IconThumbDown size={size} stroke={1.7} fill={color} />
+    if (rating === 'up') return <IconThumbUp size={size} stroke={1.7} fill={color} />
+    return (
+        <Box
+            component="span"
+            sx={{
+                'position': 'relative',
+                'display': 'block',
+                'flexShrink': 0,
+                'width': size * 1.45,
+                'height': size * 1.12,
+                '& svg': { position: 'absolute' },
+            }}>
+            <IconThumbUp size={size} stroke={1.7} fill={color} style={{ right: 0, top: 0 }} />
+            <IconThumbUp size={size} stroke={1.7} fill={color} style={{ left: 0, bottom: 0 }} />
+        </Box>
+    )
+}
+
+/** The three choices. Tapping the current one clears it. */
+export function RatingButtons({ value, onChange }: {
+    value: WatchRating | null
+    onChange: (rating: WatchRating | null) => void
+}) {
+    return (
+        <Box role="group" aria-label="Your rating" sx={{ display: 'flex', gap: 1 }}>
+            {WATCH_RATINGS.map((r) => {
+                const on = value === r
+                return (
+                    <Box
+                        key={r}
+                        component="button"
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => onChange(on ? null : r)}
+                        sx={{
+                            ...plainButtonSx,
+                            flex: 1,
+                            height: 44,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 0.75,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                            ...hardShadow,
+                            borderRadius: '4px',
+                            backgroundColor: on ? colors.primaryYellow : colors.secondaryYellow,
+                            ...pressShadowSx,
+                        }}>
+                        <RatingIcon rating={r} fill={on ? colors.primaryWhite : undefined} />
+                        {RATING_LABELS[r]}
+                    </Box>
+                )
+            })}
+        </Box>
+    )
+}
+
+export function Chip({ on, onClick, label, children }: {
+    on: boolean
+    onClick: () => void
+    /** Name for an icon-only chip. */
+    label?: string
+    children: ReactNode
+}) {
+    return (
+        <Box
+            component="button"
+            type="button"
+            aria-pressed={on}
+            aria-label={label}
+            onClick={onClick}
+            sx={{
+                ...plainButtonSx,
+                height: 36,
+                boxSizing: 'border-box',
+                flexShrink: 0,
+                paddingX: 1.5,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.75,
+                fontSize: 13,
+                fontWeight: on ? 700 : 500,
+                whiteSpace: 'nowrap',
+                border: HAIRLINE,
+                borderRadius: '4px',
+                backgroundColor: on ? colors.primaryYellow : colors.primaryWhite,
+                transition: 'transform 0.1s',
+                '&:active': { transform: 'scale(0.96)' },
+            }}>
+            {children}
+        </Box>
+    )
+}
+
+export function SectionHead({ title, right }: { title: string; right?: string }) {
+    return (
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <Box component="h2" sx={{ margin: 0, fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>
+                {title}
+            </Box>
+            {right && <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{right}</Box>}
+        </Box>
+    )
+}
+
+/** An empty side: one line, plus an optional way forward. */
+export function EmptyNote({ children }: { children: ReactNode }) {
+    return (
+        <Box sx={{ paddingY: 3, textAlign: 'center', fontSize: 14, color: colors.primaryBrown }}>
+            {children}
+        </Box>
+    )
+}

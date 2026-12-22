@@ -3,6 +3,7 @@
 import { Box } from '@mui/material'
 import {
     IconArrowLeft,
+    IconDeviceTv,
     IconDice5,
     IconHeartbeat,
     IconHome,
@@ -34,6 +35,7 @@ import { HeaderQuote } from 'components/home/home-quote'
 import { HomeSideRail } from 'components/home/home-side-rail'
 import { TripHeaderControls } from 'components/trip-header-controls'
 import { TripsListHeaderControls } from 'components/trips-page/trips-list-header-controls'
+import { WatchSideRail } from 'components/watch/watch-side-rail'
 import { HeaderSlotProvider, HeaderSlotTarget } from 'components/header-slot'
 import { FabProvider, useFabClick } from 'providers/fab-provider'
 
@@ -288,6 +290,7 @@ const tabs: DockTab[] = [
     { label: 'Home', href: '/gustavo', icon: IconHome },
     { label: 'Trips', href: '/gustavo/trips', icon: IconPlaneDeparture },
     { label: 'Health', href: '/gustavo/health', icon: IconHeartbeat },
+    { label: 'Watch', href: '/gustavo/watch', icon: IconDeviceTv },
     { label: 'Games', href: '/gustavo/games', icon: IconDice5 },
     { label: 'Settings', href: '/gustavo/settings', icon: IconSettings },
 ]
@@ -430,6 +433,7 @@ export default function AppShell({
     const getActiveTab = () => {
         if (pathname.startsWith('/gustavo/trips')) return '/gustavo/trips'
         if (pathname.startsWith('/gustavo/health')) return '/gustavo/health'
+        if (pathname.startsWith('/gustavo/watch')) return '/gustavo/watch'
         if (pathname.startsWith('/gustavo/games')) return '/gustavo/games'
         if (pathname.startsWith('/gustavo/settings'))
             return '/gustavo/settings'
@@ -542,6 +546,9 @@ export default function AppShell({
 
                             {/* Trips list: the world map, then the Trips | Ongoing switch */}
                             {pathname === '/gustavo/trips' && <TripsListHeaderControls />}
+
+                            {/* Watch: switch between To watch and Watched */}
+                            {pathname === '/gustavo/watch' && <WatchSideRail />}
                         </Box>
 
                         {/* Main content — fills space between header and bottom nav, scrolls within */}

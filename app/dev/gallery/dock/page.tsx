@@ -2,6 +2,7 @@
 
 import { Box } from '@mui/material'
 import {
+    IconDeviceTv,
     IconDice5,
     IconHeartbeat,
     IconHome,
@@ -16,13 +17,15 @@ import { UpdatePill } from 'components/update-pill'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 
-const FIVE: DockTab[] = [
+const SIX: DockTab[] = [
     { label: 'Home', href: '#home', icon: IconHome },
     { label: 'Trips', href: '#trips', icon: IconPlaneDeparture },
     { label: 'Health', href: '#health', icon: IconHeartbeat },
+    { label: 'Watch', href: '#watch', icon: IconDeviceTv },
     { label: 'Games', href: '#games', icon: IconDice5 },
     { label: 'Settings', href: '#settings', icon: IconSettings },
 ]
+const FIVE = SIX.filter((t) => t.label !== 'Watch')
 const FOUR = FIVE.filter((t) => t.label !== 'Games')
 
 /** Tap a tab to slide the pill. The dock is position: fixed; the transformed
@@ -75,6 +78,9 @@ export default function DockGallery() {
     return (
         <GalleryPage title="Bottom dock">
             <SpecimenGroup title="Tab bar — tap a tab to slide the pill">
+                <Specimen label="6 tabs">
+                    <Stage tabs={SIX} />
+                </Specimen>
                 <Specimen label="5 tabs">
                     <Stage tabs={FIVE} />
                 </Specimen>
