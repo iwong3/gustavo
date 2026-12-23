@@ -19,6 +19,8 @@ type Props = {
     onChange: (iso: string) => void
     label?: string
     required?: boolean
+    /** Latest day that can be picked (YYYY-MM-DD). */
+    max?: string
     /** Extra control in the header, left of the selected-date text (e.g. a
      *  "Use today?" link). */
     headerExtra?: ReactNode
@@ -38,6 +40,7 @@ export function FormDateField({
     onChange,
     label = 'Date',
     required = false,
+    max,
     headerExtra,
 }: Props) {
     const selectedDay = toDay(value)
@@ -163,6 +166,7 @@ export function FormDateField({
                             ref={dateInputRef}
                             type="date"
                             value={value}
+                            max={max}
                             onChange={(e) => onChange(e.target.value)}
                             onClick={openNativePicker}
                             aria-label="Pick a date"
@@ -195,10 +199,13 @@ export function FormDateField({
                     const isSelected =
                         selectedDay.isValid() && d.isSame(selectedDay, 'day')
                     const isToday = d.isSame(today, 'day')
+                    const iso = d.format('YYYY-MM-DD')
+                    const tooLate = max !== undefined && iso > max
                     return (
                         <Box
-                            key={d.format('YYYY-MM-DD')}
-                            onClick={() => onChange(d.format('YYYY-MM-DD'))}
+                            key={iso}
+                            aria-disabled={tooLate || undefined}
+                            onClick={tooLate ? undefined : () => onChange(iso)}
                             sx={{
                                 flex: 1,
                                 display: 'flex',
@@ -207,7 +214,8 @@ export function FormDateField({
                                 justifyContent: 'center',
                                 gap: '3px',
                                 paddingY: 0.75,
-                                cursor: 'pointer',
+                                cursor: tooLate ? 'default' : 'pointer',
+                                opacity: tooLate ? 0.35 : 1,
                                 userSelect: 'none',
                                 backgroundColor: isSelected
                                     ? colors.primaryYellow

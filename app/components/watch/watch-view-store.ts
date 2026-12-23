@@ -20,9 +20,14 @@ type WatchViewStore = SidePagerState<WatchSide> & {
     setToWatch: (filters: Partial<ToWatchFilters>) => void
     watched: WatchedFilters
     setWatched: (filters: Partial<WatchedFilters>) => void
+    /** What's typed in the page's search field; '' = the lists show. */
     search: string
     setSearch: (search: string) => void
-    /** Just marked watched: the item as it was before, so Undo can restore it. */
+    /** Just added: its row lights up for a moment. */
+    fresh: string | null
+    setFresh: (slug: string | null) => void
+    /** Just marked watched: the item as it was before, so Undo can restore it
+     *  (id '' = it wasn't on the list at all). */
     asking: WatchItem | null
     setAsking: (item: WatchItem | null) => void
 }
@@ -35,6 +40,8 @@ export const useWatchViewStore = create<WatchViewStore>((set) => ({
     setWatched: (filters) => set((s) => ({ watched: { ...s.watched, ...filters } })),
     search: '',
     setSearch: (search) => set({ search }),
+    fresh: null,
+    setFresh: (fresh) => set({ fresh }),
     asking: null,
     setAsking: (asking) => set({ asking }),
 }))

@@ -5,7 +5,7 @@ import { Box } from '@mui/material'
 import { IconThumbDown, IconThumbUp } from '@tabler/icons-react'
 import { type ReactNode, useState } from 'react'
 
-import { cardSx, colors, hardShadow, pressShadowSx, watchColors } from '@/lib/colors'
+import { colors, hardShadow, watchColors } from '@/lib/colors'
 import { WATCH_RATINGS, type MediaTitle, type WatchRating } from '@/lib/watch/types'
 
 export const HAIRLINE = `1px solid ${colors.primaryBlack}`
@@ -21,10 +21,17 @@ export const plainButtonSx = {
     background: 'none',
 } as const
 
-/** A card holding rows split by hairlines. */
-export const listCardSx = {
-    ...cardSx,
-    'overflow': 'hidden',
+/** A strip across the page, edge to edge (Watch pages pad by 2). */
+export const bandSx = {
+    marginX: -2,
+    backgroundColor: colors.primaryWhite,
+    borderTop: HAIRLINE,
+    borderBottom: HAIRLINE,
+} as const
+
+/** Rows split by hairlines, straight on the page — a list isn't a card here. */
+export const flatListSx = {
+    ...bandSx,
     '& > * + *': { borderTop: HAIRLINE },
 } as const
 
@@ -141,14 +148,18 @@ export function RatingIcon({ rating, size = 18, fill }: { rating: WatchRating; s
     )
 }
 
-/** The three choices. Tapping the current one clears it. */
+/** The three choices with their names, in one rounded box. Tapping the
+ *  current one clears it. (On a title's page: RatingPicker.) */
 export function RatingButtons({ value, onChange }: {
     value: WatchRating | null
     onChange: (rating: WatchRating | null) => void
 }) {
     return (
-        <Box role="group" aria-label="Your rating" sx={{ display: 'flex', gap: 1 }}>
-            {WATCH_RATINGS.map((r) => {
+        <Box
+            role="group"
+            aria-label="Your rating"
+            sx={{ ...hardShadow, display: 'flex', height: 44, boxSizing: 'border-box', borderRadius: '22px', overflow: 'hidden', backgroundColor: colors.primaryWhite }}>
+            {WATCH_RATINGS.map((r, i) => {
                 const on = value === r
                 return (
                     <Box
@@ -160,7 +171,7 @@ export function RatingButtons({ value, onChange }: {
                         sx={{
                             ...plainButtonSx,
                             flex: 1,
-                            height: 44,
+                            borderLeft: i ? HAIRLINE : 'none',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -168,10 +179,9 @@ export function RatingButtons({ value, onChange }: {
                             fontSize: 12,
                             fontWeight: 700,
                             whiteSpace: 'nowrap',
-                            ...hardShadow,
-                            borderRadius: '4px',
-                            backgroundColor: on ? colors.primaryYellow : colors.secondaryYellow,
-                            ...pressShadowSx,
+                            'backgroundColor': on ? colors.primaryYellow : 'transparent',
+                            'transition': 'background-color 0.1s',
+                            '&:active': { backgroundColor: colors.primaryYellow },
                         }}>
                         <RatingIcon rating={r} fill={on ? colors.primaryWhite : undefined} />
                         {RATING_LABELS[r]}

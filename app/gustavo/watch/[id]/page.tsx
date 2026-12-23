@@ -17,6 +17,7 @@ import { TitleDetail } from 'components/watch/title-detail'
 import { plainButtonSx } from 'components/watch/watch-bits'
 import { useExitTo } from 'hooks/use-exit-to'
 import { NEW_STATE, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
+import { useCurrentUser } from 'hooks/useCurrentUser'
 import { fetchTitle, NotFoundError } from 'utils/api'
 
 /** One movie or show. The id is "movie-<tmdb id>" / "tv-<tmdb id>", so
@@ -26,6 +27,7 @@ export default function TitlePage() {
     const exitTo = useExitTo()
     const { bySlug, isPending: listPending } = useWatchlist()
     const { save, update, remove } = useWatchActions()
+    const me = useCurrentUser()
     const [confirming, setConfirming] = useState(false)
 
     const saved = bySlug.get(slug)
@@ -85,7 +87,7 @@ export default function TitlePage() {
         <>
             {header}
             {/* Keyed: another title starts with its own season open */}
-            <TitleDetail key={slug} item={item} saved={!!saved} onChange={onChange} />
+            <TitleDetail key={slug} item={item} saved={!!saved} me={me} onChange={onChange} />
             <ConfirmDeleteDialog
                 open={confirming}
                 title="Remove from your list?"

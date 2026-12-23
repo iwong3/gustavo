@@ -35,12 +35,25 @@ Games, so pages and data don't depend on it.
 
 ## Pages
 
-- `/watch` — SidePager: To watch | Watched (header `WatchSideRail`). Marking
-  something watched from the list shows `RatePrompt` for 6s.
-- `/watch/new` — search. The text is kept in `watch-view-store`, so opening a
-  result (`?from=search`) and going back keeps it.
+- `/watch` — SidePager: To watch | Watched (header `WatchSideRail`). A row's
+  check opens the week strip on today (`WhenWatched`), so marking watched is
+  always two taps; then `RatePrompt` shows for 6s.
+- **One search field** on top (`watch-search.tsx`) covers both your list and
+  TMDB: results take the lists' place, best match first, each saying where you
+  have it. "On your list" narrows it (local, instant). Adding returns to the
+  list with the new title lit up; from Watched, Add asks for the date first.
+  The text lives in `watch-view-store` and survives opening a title, not
+  leaving Watch.
 - `/watch/[id]` — id is `movie-<tmdb id>` / `tv-<tmdb id>`, not our row id, so
   unsaved titles open too; picking a status there saves it.
+
+- **Status** has no control of its own: a movie is "Mark watched", then one
+  "Watched <date> · Edit" line. Shows follow their episodes. Movies are never
+  "watching" (`isWatching`; older saves may still say so).
+- **Rating** (`RatingPicker`): your icon beside the poster, expanding into all
+  three when tapped. Its box is as tall as the person's icon.
+- Lists, seasons and strips sit straight on the page, edge to edge
+  (`flatListSx` / `bandSx`): no cards inside cards.
 
 ## Decisions (Ivan)
 

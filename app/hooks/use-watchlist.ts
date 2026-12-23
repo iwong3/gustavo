@@ -40,7 +40,7 @@ export function useWatchlist() {
 }
 
 /** A search result knows only the basics; the rest fills in once it's saved. */
-const asTitle = (t: TitleSearchResult | MediaTitle): MediaTitle => ({
+export const asTitle = (t: TitleSearchResult | MediaTitle): MediaTitle => ({
     imdbId: null, endYear: null, runtimeMinutes: null, overview: null, seasons: [], creators: [],
     cast: [], trailerKey: null, providers: [], imdbRating: null, rtScore: null, ...t,
 })

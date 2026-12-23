@@ -2,22 +2,42 @@
 
 /** A movie or show's page body, saved or not. */
 import { Box } from '@mui/material'
-import { IconCheck, IconChevronRight, IconPlayerPlay } from '@tabler/icons-react'
-import { useState } from 'react'
+import { IconCheck, IconChecks, IconChevronRight, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
+import { type ReactNode, useState } from 'react'
 
-import { cardSx, colors, hardShadow, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
+import { colors, hardShadow, pressRowSx, pressShadowSx, pressTextSx, watchColors } from '@/lib/colors'
 import { runtimeText, lengthText } from '@/lib/watch/list'
 import { nextEpisode, tapEpisode, totalEpisodes, watchedCount, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
-import type { MediaTitle, Season, WatchItem, WatchState, WatchStatus } from '@/lib/watch/types'
+import type { MediaTitle, Season, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
+import { AnimatedHeight } from 'components/animated-height'
+import { FormDateField } from 'components/form-date-field'
 import { useToday } from 'hooks/use-today'
+import { InitialsIcon } from 'utils/icons'
 
-import { HAIRLINE, listCardSx, plainButtonSx, Poster, RatingButtons, Scores, SectionHead } from './watch-bits'
+import { RATING_SIZE, RatingPicker } from './rating-picker'
+import { bandSx, flatListSx, HAIRLINE, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
+import { actionButtonSx, WhenWatched } from './when-watched'
 
-const STATUSES: { value: WatchStatus; label: string }[] = [
-    { value: 'to_watch', label: 'To watch' },
-    { value: 'watching', label: 'Watching' },
-    { value: 'watched', label: 'Watched' },
-]
+const linkButtonSx = {
+    ...plainButtonSx,
+    ...pressTextSx,
+    height: 44,
+    fontSize: 13,
+    fontWeight: 700,
+    textDecoration: 'underline',
+    textUnderlineOffset: '3px',
+} as const
+
+/** "Sat, Dec 19", with the year when it isn't this one. */
+const dateText = (date: string, today: string) =>
+    new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
+        ...(date.slice(0, 4) === today.slice(0, 4) ? { weekday: 'short' } : { year: 'numeric' }),
+        month: 'short',
+        day: 'numeric',
+    })
+
+/** Whose rating it is, for the icon beside it. */
+export type Person = { firstName: string; initials: string | null; iconColor: string | null }
 
 function yearsText(t: MediaTitle): string | null {
     if (t.mediaType === 'movie' || !t.year) return t.year ? String(t.year) : null
@@ -25,7 +45,30 @@ function yearsText(t: MediaTitle): string | null {
     return t.endYear === t.year ? `${t.year}, ended` : `${t.year}–${t.endYear}, ended`
 }
 
-function Hero({ title }: { title: MediaTitle }) {
+function MyRating({ me, value, onChange, variant }: {
+    me: Person | null
+    value: WatchRating | null
+    onChange: (rating: WatchRating | null) => void
+    variant?: 'pill' | 'bare'
+}) {
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: RATING_SIZE, marginTop: 0.25 }}>
+            <Box sx={{ width: RATING_SIZE, height: RATING_SIZE, flexShrink: 0 }}>
+                {me && (
+                    <InitialsIcon
+                        name={me.firstName}
+                        initials={me.initials}
+                        iconColor={me.iconColor}
+                        sx={{ width: RATING_SIZE, height: RATING_SIZE, boxSizing: 'border-box', fontSize: 12 }}
+                    />
+                )}
+            </Box>
+            <RatingPicker value={value} onChange={onChange} variant={variant} />
+        </Box>
+    )
+}
+
+function Hero({ title, children }: { title: MediaTitle; children?: ReactNode }) {
     const length = title.mediaType === 'movie' ? runtimeText(title.runtimeMinutes) : lengthText(title)
     return (
         <Box component="section" sx={{ display: 'flex', gap: 2 }}>
@@ -52,33 +95,93 @@ function Hero({ title }: { title: MediaTitle }) {
                     <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{title.genres.join(', ')}</Box>
                 )}
                 <Scores title={title} />
+                {children}
             </Box>
         </Box>
     )
 }
 
-function StatusControl({ value, onChange }: { value: WatchStatus | null; onChange: (s: WatchStatus) => void }) {
-    return (
-        <Box role="group" aria-label="Status" sx={{ ...cardSx, display: 'flex', height: 44, boxSizing: 'border-box', overflow: 'hidden' }}>
-            {STATUSES.map((s, i) => (
+/** What you've done with it: a button until it's watched, then one line. */
+function Status({ item, saved, onChange }: { item: WatchItem; saved: boolean; onChange: (s: WatchState) => void }) {
+    const today = useToday()
+    const [open, setOpen] = useState(false)
+    const isMovie = item.title.mediaType === 'movie'
+    const set = (state: WatchState) => {
+        setOpen(false)
+        onChange(state)
+    }
+
+    let body
+    if (saved && item.status === 'watched') {
+        body = (
+            <>
+                <Box sx={{ ...bandSx, marginX: 0, height: 48, boxSizing: 'border-box', paddingX: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <IconChecks size={18} />
+                    <Box sx={{ flex: 1, fontSize: 15, fontWeight: 700 }}>
+                        {item.watchedOn ? `Watched ${dateText(item.watchedOn, today)}` : 'Watched'}
+                    </Box>
+                    <Box component="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)} sx={linkButtonSx}>
+                        {open ? 'Done' : 'Edit'}
+                    </Box>
+                </Box>
+                {open && (
+                    <Box sx={{ padding: '12px 16px 3px', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                        <FormDateField
+                            label="Watched"
+                            value={item.watchedOn ?? ''}
+                            max={today}
+                            onChange={(d) => d && onChange({ status: 'watched', rating: item.rating, progress: item.progress, watchedOn: d })}
+                        />
+                        <Box component="button" type="button" onClick={() => set(withStatus(item, 'to_watch', today))} sx={{ ...linkButtonSx, alignSelf: 'flex-start' }}>
+                            Move back to To watch
+                        </Box>
+                    </Box>
+                )}
+            </>
+        )
+    } else if (open) {
+        body = (
+            <Box sx={{ padding: '0 16px 3px' }}>
+                <WhenWatched onCancel={() => setOpen(false)} onConfirm={(date) => set(withStatus(item, 'watched', date))} />
+            </Box>
+        )
+    } else if (!saved || isMovie) {
+        body = (
+            <Box sx={{ display: 'flex', gap: 1.25, padding: '0 16px 3px' }}>
+                {!saved && (
+                    <Box
+                        component="button"
+                        type="button"
+                        onClick={() => onChange(withStatus(item, 'to_watch', today))}
+                        sx={{ ...actionButtonSx, backgroundColor: colors.primaryYellow }}>
+                        <IconPlus size={17} stroke={2.4} />
+                        Add to list
+                    </Box>
+                )}
                 <Box
-                    key={s.value}
                     component="button"
                     type="button"
-                    aria-pressed={value === s.value}
-                    onClick={() => onChange(s.value)}
-                    sx={{
-                        ...plainButtonSx,
-                        flex: 1,
-                        borderLeft: i ? HAIRLINE : 'none',
-                        fontSize: 14,
-                        fontWeight: value === s.value ? 700 : 400,
-                        backgroundColor: value === s.value ? colors.primaryYellow : 'transparent',
-                        transition: 'background-color 0.15s',
-                    }}>
-                    {s.label}
+                    onClick={() => setOpen(true)}
+                    sx={{ ...actionButtonSx, backgroundColor: saved ? colors.primaryYellow : colors.primaryWhite }}>
+                    <IconCheck size={17} stroke={2.4} />
+                    Mark watched
                 </Box>
-            ))}
+            </Box>
+        )
+    } else {
+        // A show follows its episodes; this is for one you saw long ago
+        body = (
+            <Box sx={{ paddingX: 2 }}>
+                <Box component="button" type="button" onClick={() => setOpen(true)} sx={linkButtonSx}>
+                    Mark the whole show watched
+                </Box>
+            </Box>
+        )
+    }
+    return (
+        // Edge to edge, so AnimatedHeight doesn't clip the line or a shadow
+        <Box component="section" sx={{ marginX: -2 }}>
+            <AnimatedHeight>{body}</AnimatedHeight>
         </Box>
     )
 }
@@ -103,8 +206,8 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
                     ...plainButtonSx,
                     ...pressRowSx,
                     width: '100%',
-                    minHeight: 56,
-                    padding: '8px 12px',
+                    minHeight: 52,
+                    padding: '8px 16px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -113,7 +216,7 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
                 <Box component="span" sx={{ fontSize: 14 }}>
                     <b>Season {season.number}</b>
                     {season.year && (
-                        <Box component="span" sx={{ display: 'block', fontSize: 12, color: colors.primaryBrown }}>
+                        <Box component="span" sx={{ marginLeft: 1, fontSize: 12, color: colors.primaryBrown }}>
                             {season.year}
                         </Box>
                     )}
@@ -126,44 +229,44 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
                     />
                 </Box>
             </Box>
-            {open && (
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-                        gap: 0.75,
-                        padding: 1.5,
-                        borderTop: HAIRLINE,
-                        backgroundColor: watchColors.tint,
-                    }}>
-                    {Array.from({ length: season.episodes }, (_, i) => i + 1).map((n) => {
-                        const done = n <= seen
-                        const current = n === upNext
-                        return (
-                            <Box
-                                key={n}
-                                component="button"
-                                type="button"
-                                aria-label={`Episode ${n}${done ? ', watched' : current ? ', up next' : ''}`}
-                                onClick={() => onEpisode(n)}
-                                sx={{
-                                    ...plainButtonSx,
-                                    height: 44,
-                                    fontSize: 15,
-                                    fontWeight: done || current ? 700 : 400,
-                                    border: HAIRLINE,
-                                    borderRadius: '4px',
-                                    backgroundColor: done ? colors.primaryYellow : colors.primaryWhite,
-                                    boxShadow: current ? `2px 2px 0px ${colors.primaryBlack}` : 'none',
-                                    transition: 'transform 0.1s',
-                                    '&:active': { transform: 'scale(0.94)' },
-                                }}>
-                                {n}
-                            </Box>
-                        )
-                    })}
-                </Box>
-            )}
+            <AnimatedHeight>
+                {open && (
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+                            gap: 0.75,
+                            padding: '2px 16px 16px',
+                        }}>
+                        {Array.from({ length: season.episodes }, (_, i) => i + 1).map((n) => {
+                            const done = n <= seen
+                            const current = n === upNext
+                            return (
+                                <Box
+                                    key={n}
+                                    component="button"
+                                    type="button"
+                                    aria-label={`Episode ${n}${done ? ', watched' : current ? ', up next' : ''}`}
+                                    onClick={() => onEpisode(n)}
+                                    sx={{
+                                        ...plainButtonSx,
+                                        height: 44,
+                                        fontSize: 15,
+                                        fontWeight: done || current ? 700 : 400,
+                                        border: HAIRLINE,
+                                        borderRadius: '4px',
+                                        backgroundColor: done ? colors.primaryYellow : colors.primaryWhite,
+                                        boxShadow: current ? `2px 2px 0px ${colors.primaryBlack}` : 'none',
+                                        transition: 'transform 0.1s',
+                                        '&:active': { transform: 'scale(0.94)' },
+                                    }}>
+                                    {n}
+                                </Box>
+                            )
+                        })}
+                    </Box>
+                )}
+            </AnimatedHeight>
         </Box>
     )
 }
@@ -172,9 +275,10 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: Watch
     const today = useToday()
     const { seasons } = item.title
     const next = nextEpisode(seasons, item.progress)
-    // Follows the season you're in until you open or close one yourself
-    const [picked, setPicked] = useState<number | null>(null)
-    const open = picked ?? next?.season ?? null
+    // The season you're in is open; the rest are however you left them
+    const [toggled, setToggled] = useState<Record<number, boolean>>({})
+    const isOpen = (n: number) => toggled[n] ?? n === next?.season
+    const setOpen = (n: number, open: boolean) => setToggled((t) => ({ ...t, [n]: open }))
     const total = totalEpisodes(seasons)
 
     return (
@@ -182,11 +286,11 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: Watch
             <Box
                 component="section"
                 sx={{
-                    ...cardSx,
+                    ...bandSx,
                     backgroundColor: watchColors.tint,
-                    minHeight: 70,
+                    minHeight: 68,
                     boxSizing: 'border-box',
-                    padding: '12px 14px',
+                    padding: '10px 16px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -202,10 +306,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: Watch
                     <Box
                         component="button"
                         type="button"
-                        onClick={() => {
-                            setPicked(null)
-                            onChange(withProgress(item, next, today))
-                        }}
+                        onClick={() => onChange(withProgress(item, next, today))}
                         sx={{
                             ...plainButtonSx,
                             flexShrink: 0,
@@ -228,17 +329,17 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: Watch
             </Box>
             <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <SectionHead title="Episodes" right={`${watchedCount(seasons, item.progress)} of ${total} watched`} />
-                <Box sx={listCardSx}>
+                <Box sx={flatListSx}>
                     {seasons.map((s) => (
                         <SeasonRow
                             key={s.number}
                             season={s}
                             seen={watchedInSeason(s, item.progress)}
                             upNext={next?.season === s.number ? next.episode : null}
-                            open={open === s.number}
-                            onToggle={() => setPicked(open === s.number ? 0 : s.number)}
+                            open={isOpen(s.number)}
+                            onToggle={() => setOpen(s.number, !isOpen(s.number))}
                             onEpisode={(n) => {
-                                setPicked(s.number)
+                                setOpen(s.number, true)
                                 onChange(withProgress(item, tapEpisode(seasons, item.progress, s.number, n), today))
                             }}
                         />
@@ -249,85 +350,25 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: Watch
     )
 }
 
-const dateText = (date: string) =>
-    new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-
-/** "Watched Dec 19, 2026" — tap to change it, for things seen a while ago. */
-function WatchedDate({ value, onChange }: { value: string; onChange: (date: string) => void }) {
-    const today = useToday()
-    return (
-        <Box
-            component="label"
-            sx={{ position: 'relative', fontSize: 13, color: colors.primaryBrown, textDecoration: 'underline', textUnderlineOffset: '3px' }}>
-            Watched {dateText(value)}
-            {/* The native picker, invisible over the text (with a taller tap area) */}
-            <Box
-                component="input"
-                type="date"
-                aria-label="Date watched"
-                value={value}
-                max={today}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => e.target.value && onChange(e.target.value)}
-                onClick={(e: React.MouseEvent<HTMLInputElement>) => {
-                    // Desktop browsers open it only from the little icon
-                    try {
-                        e.currentTarget.showPicker()
-                    } catch {}
-                }}
-                sx={{ position: 'absolute', inset: '-10px 0', width: '100%', opacity: 0, cursor: 'pointer' }}
-            />
-        </Box>
-    )
-}
-
-function Rating({ item, onChange }: { item: WatchItem; onChange: (state: WatchState) => void }) {
-    const { status, rating, watchedOn, progress } = item
-    return (
-        <Box component="section" sx={{ ...cardSx, padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Box component="h2" sx={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-                    Your rating
-                </Box>
-                {watchedOn && (
-                    <WatchedDate value={watchedOn} onChange={(d) => onChange({ status, rating, progress, watchedOn: d })} />
-                )}
-            </Box>
-            <RatingButtons value={rating} onChange={(r) => onChange({ status, progress, watchedOn, rating: r })} />
-        </Box>
-    )
-}
-
 function Links({ title }: { title: MediaTitle }) {
     if (!title.providers.length && !title.trailerKey) return null
     return (
-        <Box sx={{ display: 'flex', gap: 1.25 }}>
-            {title.providers.length > 0 && (
-                <Box sx={{ ...cardSx, flex: 1, minWidth: 0, minHeight: 44, boxSizing: 'border-box', padding: '6px 12px' }}>
-                    <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>Streaming on</Box>
-                    <Box sx={{ fontSize: 14, fontWeight: 700 }}>{title.providers.slice(0, 3).join(', ')}</Box>
-                </Box>
-            )}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, minHeight: 40 }}>
+            <Box sx={{ minWidth: 0, fontSize: 14, lineHeight: 1.4 }}>
+                {title.providers.length > 0 && (
+                    <>
+                        Streaming on <b>{title.providers.slice(0, 3).join(', ')}</b>
+                    </>
+                )}
+            </Box>
             {title.trailerKey && (
                 <Box
                     component="a"
                     href={`https://www.youtube.com/watch?v=${encodeURIComponent(title.trailerKey)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    sx={{
-                        ...cardSx,
-                        ...pressShadowSx,
-                        minHeight: 44,
-                        boxSizing: 'border-box',
-                        paddingX: 2,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        fontSize: 14,
-                        fontWeight: 700,
-                        color: 'inherit',
-                        textDecoration: 'none',
-                    }}>
-                    <IconPlayerPlay size={18} fill={colors.primaryYellow} />
+                    sx={{ ...actionButtonSx, flex: 'none', height: 40, paddingX: 1.5, color: 'inherit', textDecoration: 'none' }}>
+                    <IconPlayerPlay size={17} fill={colors.primaryYellow} />
                     Trailer
                 </Box>
             )}
@@ -364,21 +405,37 @@ function Facts({ title }: { title: MediaTitle }) {
     )
 }
 
-export function TitleDetail({ item, saved, onChange }: {
+export function TitleDetail({ item, saved, me, ratingVariant, onChange }: {
     /** Not saved yet → a blank To watch item around the title. */
     item: WatchItem
     saved: boolean
+    /** The signed-in person; null while loading. */
+    me: Person | null
+    /** Gallery only, until a style is picked. */
+    ratingVariant?: 'pill' | 'bare'
     /** Saves the title too, when it isn't yet. */
     onChange: (state: WatchState) => void
 }) {
-    const today = useToday()
-    const { title, status } = item
+    const { title, rating, watchedOn, progress } = item
+    // Movies are never "watching" (see isWatching)
+    const status = item.status === 'watching' && title.mediaType === 'movie' ? 'to_watch' : item.status
+    const statusRow = <Status item={item} saved={saved} onChange={onChange} />
+    const followsEpisodes = saved && title.mediaType === 'tv' && status !== 'watched'
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', maxWidth: 450, padding: 2, boxSizing: 'border-box' }}>
-            <Hero title={title} />
-            <StatusControl value={saved ? status : null} onChange={(s) => onChange(withStatus(item, s, today))} />
-            {saved && status === 'watched' && <Rating item={item} onChange={onChange} />}
+            <Hero title={title}>
+                {saved && status !== 'to_watch' && (
+                    <MyRating
+                        me={me}
+                        value={rating}
+                        onChange={(r) => onChange({ status, watchedOn, progress, rating: r })}
+                        variant={ratingVariant}
+                    />
+                )}
+            </Hero>
+            {!followsEpisodes && statusRow}
             {title.seasons.length > 0 && <Episodes item={item} onChange={onChange} />}
+            {followsEpisodes && statusRow}
             <Links title={title} />
             {title.overview && <Box sx={{ fontSize: 14, lineHeight: 1.5 }}>{title.overview}</Box>}
             <Facts title={title} />

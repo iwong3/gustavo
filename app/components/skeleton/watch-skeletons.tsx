@@ -4,7 +4,7 @@ import { Box } from '@mui/material'
 import { usePathname } from 'next/navigation'
 
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
-import { HAIRLINE } from 'components/watch/watch-bits'
+import { flatListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
 // Loading placeholders for Watch, mirroring the loaded pages. Used by
@@ -22,7 +22,7 @@ const columnSx = {
 /** A row's cover and text lines. */
 function RowBones({ poster, lines }: { poster: number; lines: number[] }) {
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding: 1.25 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding: '10px 16px' }}>
             <Bone width={poster} height={poster * 1.5} />
             <Box sx={{ flex: 1 }}>
                 {lines.map((w, i) => (
@@ -41,11 +41,14 @@ const Chips = ({ widths }: { widths: number[] }) => (
     </Box>
 )
 
+const FieldBone = () => <ChromeBox height={44} sx={{ boxSizing: 'border-box' }} />
+
 export function WatchListSkeleton() {
     const watched = useWatchViewStore((s) => s.side === 'watched')
     if (watched) {
         return (
             <Box sx={columnSx}>
+                <FieldBone />
                 <Chips widths={[45, 50, 43, 43]} />
                 <TextBone fontSize={16} lineHeight={1.2} width={110} />
                 {[0, 1, 2, 3].map((i) => (
@@ -58,13 +61,14 @@ export function WatchListSkeleton() {
     }
     return (
         <Box sx={columnSx}>
+            <FieldBone />
             <TextBone fontSize={16} lineHeight={1.2} width={80} />
             <Chips widths={[45, 72, 43]} />
-            <ChromeBox sx={{ '& > * + *': { borderTop: HAIRLINE } }}>
+            <Box sx={flatListSx}>
                 {[0, 1, 2, 3, 4].map((i) => (
                     <RowBones key={i} poster={54} lines={[50, 65, 40]} />
                 ))}
-            </ChromeBox>
+            </Box>
         </Box>
     )
 }
@@ -81,7 +85,6 @@ export function TitleDetailSkeleton() {
                 </Box>
             </Box>
             <ChromeBox height={44} />
-            <ChromeBox height={70} />
             <Box>
                 {[95, 100, 60].map((w) => (
                     <TextBone key={w} fontSize={14} width={`${w}%`} />
@@ -91,18 +94,13 @@ export function TitleDetailSkeleton() {
     )
 }
 
-export function SearchSkeleton({ field = true }: { field?: boolean }) {
-    const rows = (
-        <ChromeBox sx={{ '& > * + *': { borderTop: HAIRLINE } }}>
-            {[0, 1, 2, 3, 4].map((i) => (
-                <RowBones key={i} poster={64} lines={[45, 30, 40]} />
-            ))}
-        </ChromeBox>
-    )
-    if (!field) return rows
+/** Under the search field, while the first results load. */
+export function SearchSkeleton() {
     return (
-        <Box sx={{ ...columnSx, maxWidth: 450 }}>
-            <ChromeBox height={48} sx={{ boxSizing: 'border-box' }} />
+        <Box sx={flatListSx}>
+            {[0, 1, 2, 3, 4].map((i) => (
+                <RowBones key={i} poster={54} lines={[45, 30, 40]} />
+            ))}
         </Box>
     )
 }
@@ -110,6 +108,5 @@ export function SearchSkeleton({ field = true }: { field?: boolean }) {
 export function WatchRouteSkeleton() {
     const pathname = usePathname()
     if (pathname === '/gustavo/watch') return <WatchListSkeleton />
-    if (pathname === '/gustavo/watch/new') return <SearchSkeleton />
     return <TitleDetailSkeleton />
 }

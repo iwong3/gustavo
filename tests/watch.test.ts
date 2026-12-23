@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { filterToWatch, groupByMonth, lengthText, runtimeText } from '../lib/watch/list'
+import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, runtimeText, searchItems } from '../lib/watch/list'
 import { mapScores } from '../lib/watch/omdb'
 import { nextEpisode, tapEpisode, watchedCount, withProgress, withStatus } from '../lib/watch/progress'
 import { parseTitleSlug, parseWatchState } from '../lib/watch/state'
@@ -93,6 +93,22 @@ describe('lists', () => {
             ['2026-12', ['2026-12-19', '2026-12-03']],
             ['2026-11', ['2026-11-08']],
         ])
+    })
+
+    it('finds saved titles by any words, accents aside, names starting with it first', () => {
+        const items = ['Children of Dune', 'Dune: Part Two', 'Amélie'].map((name) => item({ title: title({ title: name }) }))
+        const names = (text: string) => searchItems(items, text).map((i) => i.title.title)
+        expect(names('dune')).toEqual(['Dune: Part Two', 'Children of Dune'])
+        expect(names('two dune')).toEqual(['Dune: Part Two'])
+        expect(names('amelie')).toEqual(['Amélie'])
+        expect(names('  ')).toEqual([])
+    })
+
+    it('only shows can be in progress', () => {
+        const movie = item({ status: 'watching', title: title({ mediaType: 'movie' }) })
+        expect([isWatching(movie), isToWatch(movie)]).toEqual([false, true])
+        expect([isWatching(item()), isToWatch(item())]).toEqual([true, false])
+        expect(isToWatch(item({ status: 'watched' }))).toBe(false)
     })
 
     it('writes lengths', () => {

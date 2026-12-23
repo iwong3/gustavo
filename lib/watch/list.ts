@@ -3,6 +3,25 @@
 
 import type { MediaTitle, MediaType, WatchItem, WatchRating } from './types'
 
+/** In the middle of it. Shows only: a movie is watched or it isn't (older
+ *  saves can still say 'watching' — they count as To watch). */
+export const isWatching = (i: WatchItem) => i.status === 'watching' && i.title.mediaType === 'tv'
+export const isToWatch = (i: WatchItem) => i.status !== 'watched' && !isWatching(i)
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** Saved titles whose name has every word typed; names starting with it first. */
+export function searchItems(items: WatchItem[], text: string): WatchItem[] {
+    const query = plain(text.trim())
+    if (!query) return []
+    const words = query.split(/\s+/)
+    const hits = items
+        .map((item) => ({ item, name: plain(item.title.title) }))
+        .filter(({ name }) => words.every((w) => name.includes(w)))
+    const starts = hits.filter((h) => h.name.startsWith(query))
+    return [...starts, ...hits.filter((h) => !h.name.startsWith(query))].map((h) => h.item)
+}
+
 export type ToWatchFilters = {
     kind: MediaType | null
     /** Lowest IMDb rating to show; 0 = any (unscored titles included). */

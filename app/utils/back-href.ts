@@ -102,13 +102,12 @@ export function getBackHref(
     } else if (pathname === '/gustavo/games') {
         backHref = '/gustavo'
     }
-    // /gustavo/watch/<title> → the search it was opened from, else Watch;
-    // /gustavo/watch/new → Watch; /gustavo/watch → home
+    // /gustavo/watch/<title> → Watch (which keeps a search you had open);
+    // /gustavo/watch → home
     else if (pathname === '/gustavo/watch') {
         backHref = '/gustavo'
     } else if (/^\/gustavo\/watch\/.+$/.test(pathname)) {
-        backHref =
-            searchParams.get('from') === 'search' ? '/gustavo/watch/new' : '/gustavo/watch'
+        backHref = '/gustavo/watch'
     }
     // /gustavo/settings/categories/new and /<id>/edit → categories
     else if (/^\/gustavo\/settings\/categories\/(?:new|[^/]+\/edit)$/.test(pathname)) {
