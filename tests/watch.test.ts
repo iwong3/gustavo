@@ -6,6 +6,7 @@ import {
     everyEpisode, fillSkipped, nextEpisode, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount, withProgress,
     withStatus, withStopped,
 } from '../lib/watch/progress'
+import { oneOfEach } from '../lib/watch/services'
 import { parseTitleSlug, parseWatchState } from '../lib/watch/state'
 import { fetchProviderLogos, mapDetails, mapSearch } from '../lib/watch/tmdb'
 import type { MediaTitle, Progress, WatchItem } from '../lib/watch/types'
@@ -255,6 +256,14 @@ describe('TMDB and OMDb mapping', () => {
             imdbRating: 8.5, rtScore: 99,
         })
         expect(mapScores({ imdbRating: 'N/A', Ratings: [] })).toEqual({ imdbRating: null, rtScore: null })
+    })
+
+    it('shows each streaming service once, itself over a channel of it', () => {
+        expect(oneOfEach(['Apple TV Amazon Channel', 'Apple TV'])).toEqual(['Apple TV'])
+        expect(oneOfEach(['Paramount Plus Premium', 'Paramount Plus Essential', 'Paramount+ Amazon Channel'])).toEqual(['Paramount Plus Premium'])
+        expect(oneOfEach(['Netflix', 'Netflix Standard with Ads', 'Hulu'])).toEqual(['Netflix', 'Hulu'])
+        // Only sold as a channel: still worth showing
+        expect(oneOfEach(['Shudder Amazon Channel'])).toEqual(['Shudder Amazon Channel'])
     })
 
     it("collects services' logos from movies and shows, skipping any without one", async () => {

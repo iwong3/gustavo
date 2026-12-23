@@ -4,6 +4,7 @@
 // Raw fields are typed optional: TMDB leaves out or blanks anything it
 // doesn't know, more so for obscure titles.
 
+import { oneOfEach } from './services'
 import type { MediaTitle, MediaType, Season, TitleSearchResult } from './types'
 
 const BASE = 'https://api.themoviedb.org/3'
@@ -111,10 +112,7 @@ export function mapDetails(
         creators: creators.map((c) => c.name),
         cast: (d.credits?.cast ?? []).slice(0, 5).map((c) => c.name),
         trailerKey: (videos.find((v) => v.official) ?? videos[0])?.key ?? null,
-        providers: (d['watch/providers']?.results?.[REGION]?.flatrate ?? [])
-            .map((p) => p.provider_name)
-            // "Netflix Standard with Ads" beside "Netflix" is noise
-            .filter((name) => !/with ads/i.test(name)),
+        providers: oneOfEach((d['watch/providers']?.results?.[REGION]?.flatrate ?? []).map((p) => p.provider_name)),
     }
 }
 

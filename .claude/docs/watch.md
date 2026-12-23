@@ -112,7 +112,8 @@ Games, so pages and data don't depend on it.
   cards.
 - **Logos, not names** (`watch-logos.tsx`): IMDb, a tomato (splat under 60%) and
   streaming services. Services' come from TMDB's list of all of them
-  (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name.
+  (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name. One per
+  service (`oneOfEach`): TMDB also lists price tiers and channels sold through Amazon.
 - **List color** (list form, `LIST_COLORS`): the card on Lists, the header chip,
   progress. Set once with `listTintSx`, used as `LIST_TINT`.
 
