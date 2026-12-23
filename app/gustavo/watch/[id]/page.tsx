@@ -2,12 +2,10 @@
 
 import { Box } from '@mui/material'
 import { IconDeviceTv, IconMovie, IconTrash } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
 import { colors, pressIconSx, watchColors } from '@/lib/colors'
-import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, listName } from '@/lib/watch/data'
 import type { WatchItem, WatchList, WatchState } from '@/lib/watch/types'
 import { ConfirmDeleteDialog } from 'components/confirm-delete-dialog'
@@ -17,9 +15,9 @@ import { TitleDetailSkeleton } from 'components/skeleton/watch-skeletons'
 import { TitleDetail } from 'components/watch/title-detail'
 import { listTintSx, plainButtonSx } from 'components/watch/watch-bits'
 import { useExitTo } from 'hooks/use-exit-to'
-import { NEW_STATE, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
+import { NEW_STATE, useFreshTitle, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
 import { useCurrentUser } from 'hooks/useCurrentUser'
-import { fetchTitle, NotFoundError } from 'utils/api'
+import { NotFoundError } from 'utils/api'
 
 /** One movie or show, as it is on the list it was opened from (?list=; none =
  *  the list Watch opens on). The id is "movie-<tmdb id>" / "tv-<tmdb id>", so
@@ -45,13 +43,8 @@ export default function TitlePage() {
     const addTo = editable.length > 1 || !canEdit ? editable : []
 
     const saved = bySlug.get(slug)
-    // Asked for even when it's in the list: opening a title is what refreshes
-    // old data, and a just-saved one has only the search result's basics
-    const { data: fetched, error, refetch } = useQuery({
-        queryKey: queryKeys.watch.title(slug),
-        queryFn: () => fetchTitle(slug),
-        staleTime: staleTimes.long,
-    })
+    // Shows what the list has until this is in
+    const { data: fetched, error, refetch } = useFreshTitle(slug)
     const title = fetched ?? saved?.title
 
     const isMovie = slug.startsWith('movie-')

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, runtimeText, searchItems } from '../lib/watch/list'
-import { mapScores } from '../lib/watch/omdb'
+import { fetchScores, mapScores } from '../lib/watch/omdb'
 import {
     everyEpisode, fillSkipped, nextEpisode, skippedBefore, tapEpisode, tapSeason, watchedCount, withProgress, withStatus,
 } from '../lib/watch/progress'
@@ -209,6 +209,22 @@ describe('TMDB and OMDb mapping', () => {
             imdbRating: 8.5, rtScore: 99,
         })
         expect(mapScores({ imdbRating: 'N/A', Ratings: [] })).toEqual({ imdbRating: null, rtScore: null })
+    })
+
+    it('tells "no such title" (an answer) from a refusal (ask again)', async () => {
+        vi.stubEnv('OMDB_API_KEY', 'test')
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        const reply = (status: number, Error: string) =>
+            vi.stubGlobal('fetch', async () => Response.json({ Response: 'False', Error }, { status }))
+        reply(200, 'Error getting data.')
+        expect(await fetchScores('tt1')).toBeNull()
+        reply(401, 'Invalid API key!')
+        expect(await fetchScores('tt1')).toBeNull()
+        reply(200, 'Movie not found!')
+        expect(await fetchScores('tt1')).toEqual({ imdbRating: null, rtScore: null })
+        vi.unstubAllGlobals()
+        vi.unstubAllEnvs()
+        vi.restoreAllMocks()
     })
 })
 

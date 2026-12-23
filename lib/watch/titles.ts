@@ -1,26 +1,23 @@
 // The shared title cache (media_titles). Server-only.
 //
-// Title data comes from TMDB (plus scores from OMDb) and is re-fetched once
-// it's REFRESH_DAYS old: when the title is opened, and a few at a time in the
-// background when anyone opens their list (refreshStaleTitles) — that covers
-// titles nobody opens, so nothing sits here for months (TMDB limits caching
-// to about six). What's on a list lives in watchlist_items, untouched.
+// Title data comes from TMDB, scores from OMDb. Opening a title always fetches
+// both again (getTitle). Lists show what's saved, except for what they can't
+// wait for (refreshForLists): scores OMDb never answered for, and new episodes
+// of shows you're watching. OMDb allows 1,000 lookups a day, so never a whole
+// list. What's on a list lives in watchlist_items, untouched.
 
 import pool from '@/lib/db'
 
 import { fetchScores, type Scores } from './omdb'
-import type { TitleRef } from './state'
+import { titleSlug, type TitleRef } from './state'
 import { fetchTmdbDetails, tmdbConfigured } from './tmdb'
 import type { MediaTitle } from './types'
 
-const REFRESH_DAYS = 30
-const REFRESH_BATCH = 5
-
-// Scores OMDb never answered for are asked again after a day, not a month
-const STALE_SQL = `(
-    t.fetched_at < now() - interval '${REFRESH_DAYS} days'
-    OR (t.scores_fetched_at IS NULL AND t.imdb_id IS NOT NULL AND t.fetched_at < now() - interval '1 day')
-)`
+// TMDB allows keeping its data about 6 months; titles nobody opens get there
+const MAX_AGE_DAYS = 150
+const OLD_BATCH = 5
+/** Most scores to ask for in one visit; the rest come with the next one. */
+const SCORES_BATCH = 40
 
 /** Columns for mapTitle; the table is aliased `t`. */
 export const TITLE_COLUMNS = `
@@ -99,17 +96,16 @@ async function storeTitle({ details: d, scores }: Fetched): Promise<string> {
 
 async function cachedTitle(ref: TitleRef) {
     const res = await pool.query(
-        `SELECT t.id, ${STALE_SQL} AS stale, ${TITLE_COLUMNS}
+        `SELECT t.id, ${TITLE_COLUMNS}
          FROM media_titles t WHERE t.media_type = $1 AND t.tmdb_id = $2`,
         [ref.mediaType, ref.tmdbId]
     )
     return res.rows[0] ?? null
 }
 
-/** A title for its page. Unsaved ones come straight from TMDB and aren't stored. */
+/** A title for its page, always fetched again. Unsaved ones aren't stored. */
 export async function getTitle(ref: TitleRef): Promise<MediaTitle> {
     const cached = await cachedTitle(ref)
-    if (cached && !cached.stale) return mapTitle(cached)
     try {
         const fetched = await fetchTitle(ref)
         if (cached) {
@@ -123,8 +119,9 @@ export async function getTitle(ref: TitleRef): Promise<MediaTitle> {
         }
     } catch (err) {
         // Old data beats none
-        if (cached) return mapTitle(cached)
-        throw err
+        if (!cached) throw err
+        console.error('Title refresh failed:', err)
+        return mapTitle(cached)
     }
 }
 
@@ -134,14 +131,59 @@ export async function ensureTitle(ref: TitleRef): Promise<string> {
     return cached ? cached.id : storeTitle(await fetchTitle(ref))
 }
 
-/** Refresh a few stale titles. Random picks, so one that always fails (gone
- *  from TMDB) can't hold up the rest. Never throws. */
-export async function refreshStaleTitles(): Promise<void> {
+/** True = something was stored. */
+async function fillScores(id: string, imdbId: string): Promise<boolean> {
+    const scores = await fetchScores(imdbId)
+    if (!scores) return false
+    await pool.query(
+        'UPDATE media_titles SET imdb_rating = $2, rt_score = $3, scores_fetched_at = now() WHERE id = $1',
+        [id, scores.imdbRating, scores.rtScore]
+    )
+    return true
+}
+
+/** What the lists can't wait for: scores OMDb never answered for, on any list
+ *  this person sees, and the episodes of running shows being watched on theirs
+ *  (TMDB only). Returns the titles that got something, by slug. */
+export async function refreshForLists(userId: number): Promise<Record<string, MediaTitle>> {
+    const { rows } = await pool.query(
+        `SELECT t.id, t.media_type, t.tmdb_id, t.imdb_id,
+                t.scores_fetched_at IS NULL AND t.imdb_id IS NOT NULL AS no_scores,
+                t.media_type = 'tv' AND t.end_year IS NULL
+                    AND bool_or(i.status = 'watching' AND p.id IS NOT NULL) AS airing
+         FROM watchlist_items i
+         JOIN watch_lists l ON l.id = i.list_id AND l.deleted_at IS NULL
+         LEFT JOIN watch_list_participants p ON p.list_id = l.id AND p.user_id = $1 AND p.left_at IS NULL
+         JOIN media_titles t ON t.id = i.title_id
+         WHERE i.deleted_at IS NULL AND (p.id IS NOT NULL OR l.visibility = 'all_users')
+         GROUP BY t.id
+         ORDER BY random()`,
+        [userId]
+    )
+    const jobs = [
+        ...rows.filter((r) => r.no_scores).slice(0, SCORES_BATCH).map(async (r) => ((await fillScores(r.id, r.imdb_id)) ? r.id : null)),
+        ...rows.filter((r) => r.airing).map(async (r) =>
+            storeTitle({ details: await fetchTmdbDetails(r.media_type, r.tmdb_id), scores: null })
+        ),
+    ]
+    const ids: string[] = []
+    for (const r of await Promise.allSettled(jobs)) {
+        if (r.status === 'rejected') console.error('Title refresh failed:', r.reason)
+        else if (r.value) ids.push(r.value)
+    }
+    if (!ids.length) return {}
+    const fresh = await pool.query(`SELECT ${TITLE_COLUMNS} FROM media_titles t WHERE t.id = ANY($1)`, [ids])
+    return Object.fromEntries(fresh.rows.map(mapTitle).map((t) => [titleSlug(t), t]))
+}
+
+/** Refresh a few titles nobody has opened for months. Random picks, so one that
+ *  always fails (gone from TMDB) can't hold up the rest. Never throws. */
+export async function refreshOldTitles(): Promise<void> {
     if (!tmdbConfigured()) return
     try {
         const { rows } = await pool.query(
-            `SELECT t.media_type, t.tmdb_id FROM media_titles t
-             WHERE ${STALE_SQL} ORDER BY random() LIMIT ${REFRESH_BATCH}`
+            `SELECT media_type, tmdb_id FROM media_titles
+             WHERE fetched_at < now() - interval '${MAX_AGE_DAYS} days' ORDER BY random() LIMIT ${OLD_BATCH}`
         )
         const done = await Promise.allSettled(
             rows.map(async (r) => storeTitle(await fetchTitle({ mediaType: r.media_type, tmdbId: r.tmdb_id })))

@@ -5,14 +5,14 @@ import pool from '@/lib/db'
 import { withAuditUser } from '@/lib/db-audit'
 import { addTitle, ensureWatchlist, fetchEntry, fetchWatchData } from '@/lib/watch/lists'
 import { isRowId, parseTitleRef, parseWatchState } from '@/lib/watch/state'
-import { ensureTitle, refreshStaleTitles } from '@/lib/watch/titles'
+import { ensureTitle, refreshOldTitles } from '@/lib/watch/titles'
 
 /** Every list the signed-in person can see, with titles and ratings. */
 export async function GET() {
     const authUser = await requireAuthWithUserId()
     if (!authUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    after(refreshStaleTitles)
+    after(refreshOldTitles)
     await ensureWatchlist(authUser.userId)
     return NextResponse.json(await fetchWatchData(pool, authUser.userId))
 }

@@ -17,10 +17,14 @@ Games, so pages and data don't depend on it.
   seasons, cast, trailer, US streaming. **OMDb** (`lib/watch/omdb.ts`,
   `OMDB_API_KEY`): IMDb + Rotten Tomatoes scores by IMDb id. OMDb never blocks
   anything: no key, limit reached or unknown title just means no scores.
-- **Refresh** (`lib/watch/titles.ts`): data over 30 days old is re-fetched when
-  the title is opened, plus up to 5 stale titles in the background (`after`)
-  each time anyone loads their list. TMDB limits how long data may be cached
-  (about 6 months). Missing scores are retried after a day.
+- **Refresh** (`lib/watch/titles.ts`): opening a title shows what's saved, always
+  fetches it again, and updates the page and its rows. Lists never refresh
+  (OMDb allows 1,000 lookups a day), except on opening Watch
+  (`POST /api/watch/refresh`): scores OMDb never answered for, and TMDB data for
+  running shows in Watching now, both shown as they come in. Titles nobody
+  opens are re-fetched in the background after 150 days, as TMDB limits
+  caching to about 6 months.
+- OMDb has no RT score for most shows. Its refusals (bad key, limit) are logged.
 - Titles are stored only when saved; opening a search result reads TMDB live.
 - Covers load straight from `image.tmdb.org`, not next/image or Blob (quotas).
 
