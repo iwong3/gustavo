@@ -85,6 +85,14 @@ export default function SidePager<S extends string>({
     const yOffRef = useRef(0)
     const movingRef = useRef(false)
     const timerRef = useRef<number | null>(null)
+    // On screen yet? A side set before then (from the URL) shows without a slide
+    const paintedRef = useRef(false)
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => {
+            paintedRef.current = true
+        })
+        return () => cancelAnimationFrame(frame)
+    }, [])
     const controlRef = useRef<{ settle: (to: 0 | 1) => void; rest: () => void } | null>(null)
     const sidesRef = useRef(sides)
     useEffect(() => {
@@ -147,7 +155,7 @@ export default function SidePager<S extends string>({
         const settle = (to: 0 | 1) => {
             if (timerRef.current !== null) window.clearTimeout(timerRef.current)
             const a = shownRef.current
-            const ms = reduceMotion() ? 0 : SETTLE_MS
+            const ms = reduceMotion() || !paintedRef.current ? 0 : SETTLE_MS
             if (to === a) {
                 if (!movingRef.current) return
                 place(0, ms > 0)

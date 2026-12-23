@@ -16,6 +16,7 @@ import { SwipeableRow } from 'components/receipts/swipeable-row'
 import { TextBone } from 'components/skeleton/bones'
 import { showToast } from 'components/toast-store'
 import { useScrollFocusedInput } from 'hooks/useScrollFocusedInput'
+import { useUrlView } from 'hooks/use-url-view'
 import type { AllowedEmail } from 'utils/api'
 import { addAllowedEmail, fetchAllowedEmails, removeAllowedEmail } from 'utils/api'
 import { InitialsIcon } from 'utils/icons'
@@ -136,6 +137,7 @@ export default function PeoplePage() {
         staleTime: staleTimes.medium,
     })
     const [sort, setSort] = useState<Sort>('newest')
+    useUrlView({ sort: sort === 'newest' ? null : sort }, (params) => setSort(params.get('sort') === 'az' ? 'az' : 'newest'))
     const sorted = useMemo(() => sortPeople(people ?? [], sort), [people, sort])
     const waiting = people?.filter((p) => !p.hasAccount).length ?? 0
 

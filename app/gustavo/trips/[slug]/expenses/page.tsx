@@ -21,6 +21,7 @@ import { useRegisterFab } from 'providers/fab-provider'
 import { useSpendData } from 'providers/spend-data-provider'
 import { useTripData } from 'providers/trip-data-provider'
 import { canAddExpense } from 'utils/permissions'
+import { ExpensesUrlView } from 'components/menu/expenses-url-view'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { queryKeys } from '@/lib/query-keys'
@@ -110,6 +111,7 @@ export default function ExpensesPage() {
                 // empty space below the rows too
                 minHeight: '100%',
             }}>
+            <ExpensesUrlView tripId={trip.id} />
             <TripToolbar />
             {/* One relative surface below the toolbar. While the panel closes,
                 the rows are already back in flow and the (opaque) panel fades

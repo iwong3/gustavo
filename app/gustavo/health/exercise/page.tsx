@@ -40,16 +40,19 @@ import {
 } from 'components/health/workout-log'
 import { useApplyWorkoutRoutine } from 'components/health/workout-presets'
 import {
+    CALENDAR_WINDOWS,
     useWorkoutsViewStore,
     type WorkoutsView,
 } from 'components/health/workouts-view-store'
 import { WorkoutsListSkeleton } from 'components/skeleton/health-skeletons'
 import { SlidingToggle } from 'components/sliding-toggle'
 import { useToday } from 'hooks/use-today'
+import { useUrlView } from 'hooks/use-url-view'
 import { useWorkoutData } from 'hooks/useWorkoutData'
 import { useRouter } from 'next/navigation'
 import { useRegisterFab } from 'providers/fab-provider'
 import { useCallback, useEffect, useMemo } from 'react'
+import { monthParam, oneOf } from 'utils/view-params'
 import { removeCachedWorkout } from 'utils/workout-cache'
 
 const LIST_URL = '/gustavo/health/exercise'
@@ -74,6 +77,21 @@ function ExercisePage() {
         filter,
         setFilter,
     } = useWorkoutsViewStore()
+    useUrlView(
+        {
+            view: view === 'calendar' ? view : null,
+            range: window === 'month' ? null : window,
+            month,
+            routine: filter === 'all' ? null : filter,
+        },
+        (params) => {
+            const asked = monthParam(params.get('month'), today.slice(0, 7))
+            setView(params.get('view') === 'calendar' ? 'calendar' : 'list')
+            setWindow(oneOf(params.get('range'), CALENDAR_WINDOWS, 'month'))
+            setMonth(asked === today.slice(0, 7) ? null : asked)
+            setFilter(params.get('routine') ?? 'all')
+        }
+    )
 
     // Warm the form routes so the FAB / ⚡ taps open instantly
     useEffect(() => {

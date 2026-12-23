@@ -36,10 +36,11 @@ if (typeof window !== 'undefined') {
 }
 
 // One key per history entry: the Navigation API's entry key where available
-// (Chromium, Safari 26.2+), else the URL — close enough as a fallback
+// (Chromium, Safari 26.2+), else the path — close enough as a fallback
+// (not the query: a page's filters live there and change under it)
 function entryKey(): string {
     const nav = (window as { navigation?: NavigationLike }).navigation
-    return nav?.currentEntry?.key ?? location.pathname + location.search
+    return nav?.currentEntry?.key ?? location.pathname
 }
 
 export function useScrollRestoration(pathname: string) {

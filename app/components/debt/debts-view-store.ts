@@ -1,6 +1,7 @@
 // What the debts page is showing — whose balance, which plan (while the
 // trip isn't locked to one), and which waterfall row is open — kept per
 // trip so drilling into an expense and coming back lands where you left.
+// In the URL too (the page's useUrlView).
 //
 // Leaf module (no component imports).
 
@@ -35,6 +36,7 @@ export function useDebtsView(tripId: number) {
     const update = useDebtsViewStore((s) => s.update)
     return {
         ...view,
+        setView: (view: Partial<TripView>) => update(tripId, view),
         setPersonId: (personId: number) => update(tripId, { personId: String(personId), selected: null }),
         setPlan: (plan: SettlePlan) => update(tripId, { plan }),
         setSelected: (selected: DebtsSelection) => update(tripId, { selected }),

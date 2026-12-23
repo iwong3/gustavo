@@ -65,6 +65,9 @@ Stack: Next.js 15 (App Router) + React 19 + TypeScript, MUI v7, Zustand 5, Neon 
   Never call `cookies()`/`headers()`/`auth()` in a server component under it —
   they silently come back empty — and per-user data must never reach a cached
   page. Middleware does the auth gating.
+- **View state is in the URL**: a toggle, filter or sort that changes what a page
+  shows goes through `useUrlView` (`hooks/use-url-view.ts`), so refresh and shared
+  links open the same view. See code-guide § The view is in the URL.
 - **State**: trip data lives in React state + Context (`app/providers/`); Zustand is for UI state only (filters, sort, view settings). Never `store.get()` inside computations.
 
 ## Branches & deploying

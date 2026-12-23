@@ -23,6 +23,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchActivity } from 'utils/api'
 import type { ActivityResponse } from 'utils/api'
 import { InitialsIcon } from 'utils/icons'
+import { useUrlView } from 'hooks/use-url-view'
 import { queryKeys } from '@/lib/query-keys'
 import { PageTitleRow } from 'components/page-title-row'
 import { ActivitySkeleton } from 'components/skeleton/trip-skeletons'
@@ -93,6 +94,15 @@ export default function ActivityPage() {
             a.name.localeCompare(b.name)
         )
     }, [data])
+
+    useUrlView(
+        { by: filterUser === null ? null : String(filterUser), sort: sortNewest ? null : 'oldest' },
+        (params) => {
+            setFilterUser(changeUsers.find((u) => String(u.id) === params.get('by'))?.id ?? null)
+            setSortNewest(params.get('sort') !== 'oldest')
+        },
+        { ready: data !== null }
+    )
 
     // Filtered + sorted entries
     const entries = useMemo(() => {

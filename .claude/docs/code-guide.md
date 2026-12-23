@@ -295,6 +295,23 @@ There is no nav drawer — tabs + the header corner are the whole navigation.
   not a boxed `SlidingToggle` (box in a box). Workout calendar range,
   Categories and People sorts.
 
+### The view is in the URL
+
+What a page shows (side, filters, sort, range, search) is in its URL, so a
+refresh, an app update or a shared link opens the same thing. Any new toggle
+that changes what a page shows goes through `useUrlView` (`hooks/use-url-view.ts`):
+
+- The page's state (store or `useState`) stays the source. Changes *replace* the
+  history entry, so back still leaves the page.
+- Leave defaults out (`null`). A default that differs per person ("you" on
+  Debts and Insights, Home's side) is always written.
+- `apply` gets whatever is in the link: check it (`utils/view-params.ts`).
+- A plain in-app link to the page keeps what's in memory.
+- `/gustavo/watch` names your list (`?list=`); opened by someone else it goes
+  to that list's own page.
+- Signed out, the login page returns to the link (`returnPath`).
+- Not in the URL: open panels, dialogs and half-filled forms.
+
 ---
 
 ## API Routes — Pattern Walkthrough

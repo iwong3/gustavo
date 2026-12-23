@@ -1,7 +1,8 @@
 // Watch's UI state: which side you're on (To watch | Watched — the page's
 // SidePager and the header's WatchSideRail both read it), each side's
 // filters, the search text, and the title being asked about after it's
-// marked watched. In memory, so opening a title and coming back keeps it.
+// marked watched. In memory, so opening a title and coming back keeps it;
+// the side, filters and search are in the URL too (watch-url-view.ts).
 //
 // Leaf module (no component imports).
 
@@ -45,6 +46,8 @@ const NO_FILTERS = {
 
 export const useWatchViewStore = create<WatchViewStore>((set) => ({
     ...sidePagerSlice<WatchSide>(set),
+    // Switching sides mid-search means you want to see that side
+    setSide: (side) => set((s) => (s.side === side ? s : { side, search: '' })),
     ...NO_FILTERS,
     setToWatch: (filters) => set((s) => ({ toWatch: { ...s.toWatch, ...filters } })),
     setWatched: (filters) => set((s) => ({ watched: { ...s.watched, ...filters } })),
