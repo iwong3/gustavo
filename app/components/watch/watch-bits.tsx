@@ -10,6 +10,8 @@ import { cardSx, colors, hardShadow, pressRowSx, watchColors } from '@/lib/color
 import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
 import { InitialsIcon } from 'utils/icons'
 
+import { ImdbLogo, TomatoIcon } from './watch-logos'
+
 export const HAIRLINE = `1px solid ${colors.primaryBlack}`
 
 /** The colour of the list you're in, set by listTintSx around it. */
@@ -86,28 +88,18 @@ export function StubButton({ label, expanded, on, onClick, children }: {
 }
 
 /** A title as a ticket: cover and text open it, the stub acts on it. Every
- *  row of titles on Watch is one (TicketStub is the watched kind). */
-export function Ticket({ href, title, stub, below, fresh = false, children }: {
+ *  search result is one. */
+export function Ticket({ href, title, stub, below, children }: {
     href: string
     title: Pick<MediaTitle, 'title' | 'posterPath'>
     stub?: ReactNode
     /** Opens under the ticket, inside its border. */
     below?: ReactNode
-    /** Just added: lights up. */
-    fresh?: boolean
     children: ReactNode
 }) {
     return (
         <Box
-            sx={{
-                ...cardSx,
-                'overflow': 'hidden',
-                'animation': fresh ? 'freshTicket 1.8s ease-out' : 'none',
-                '@keyframes freshTicket': {
-                    '0%, 40%': { backgroundColor: colors.primaryYellow },
-                    '100%': { backgroundColor: colors.primaryWhite },
-                },
-            }}>
+            sx={{ ...cardSx, overflow: 'hidden' }}>
             <Box sx={{ display: 'flex' }}>
                 <Box
                     component={Link}
@@ -148,16 +140,17 @@ export const ticketListSx = { display: 'flex', flexDirection: 'column', gap: 1.2
  *  would count against Vercel's image quota). No cover → its name. */
 export function Poster({ title, width, shadow }: {
     title: Pick<MediaTitle, 'title' | 'posterPath'>
-    width: number
+    /** 'fill' = as wide as what it's in. */
+    width: number | 'fill'
     shadow?: boolean
 }) {
     const [failed, setFailed] = useState<string | null>(null)
     const path = title.posterPath
+    const large = width === 'fill' || width > 92
     return (
         <Box
             sx={{
-                width,
-                height: width * 1.5,
+                ...(width === 'fill' ? { width: '100%', aspectRatio: '2 / 3' } : { width, height: width * 1.5 }),
                 boxSizing: 'border-box',
                 flexShrink: 0,
                 overflow: 'hidden',
@@ -168,7 +161,7 @@ export function Poster({ title, width, shadow }: {
             }}>
             {path && failed !== path ? (
                 <img
-                    src={`https://image.tmdb.org/t/p/${width > 92 ? 'w342' : 'w185'}${path}`}
+                    src={`https://image.tmdb.org/t/p/${large ? 'w342' : 'w185'}${path}`}
                     alt=""
                     loading="lazy"
                     decoding="async"
@@ -184,7 +177,7 @@ export function Poster({ title, width, shadow }: {
                         alignItems: 'center',
                         justifyContent: 'center',
                         padding: 0.5,
-                        fontSize: width > 92 ? 16 : 9,
+                        fontSize: large ? 15 : 9,
                         fontWeight: 700,
                         lineHeight: 1.15,
                         textAlign: 'center',
@@ -197,46 +190,29 @@ export function Poster({ title, width, shadow }: {
     )
 }
 
-function ScoreBadge({ color, children }: { color: string; children: ReactNode }) {
-    return (
-        <Box
-            component="span"
-            sx={{
-                fontSize: 12,
-                fontWeight: 700,
-                lineHeight: 1.3,
-                padding: '2px 6px',
-                backgroundColor: color,
-                border: HAIRLINE,
-                borderRadius: '3px',
-                whiteSpace: 'nowrap',
-            }}>
-            {children}
-        </Box>
-    )
-}
-
 /** IMDb and Rotten Tomatoes, whichever exist; nothing when neither does. */
-export function Scores({ title }: { title: MediaTitle }) {
+export function Scores({ title, small = false, color = colors.primaryBlack }: { title: MediaTitle; small?: boolean; color?: string }) {
     const { imdbRating, rtScore } = title
     if (imdbRating === null && rtScore === null) return null
+    const scoreSx = { display: 'flex', alignItems: 'center', gap: small ? '3px' : 0.5 } as const
     return (
-        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-            {imdbRating !== null && (
-                <ScoreBadge color={colors.primaryYellow}>IMDb {imdbRating.toFixed(1)}</ScoreBadge>
-            )}
-            {rtScore !== null && <ScoreBadge color={watchColors.tint}>RT {rtScore}%</ScoreBadge>}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: small ? '6px' : 1, fontSize: small ? 12 : 13, fontWeight: 700, lineHeight: small ? '16px' : '20px', color }}>
+            {imdbRating !== null && <Box sx={scoreSx}><ImdbLogo height={small ? 12 : 15} />{imdbRating.toFixed(1)}</Box>}
+            {rtScore !== null && <Box sx={scoreSx}><TomatoIcon score={rtScore} size={small ? 14 : 17} />{rtScore}%</Box>}
         </Box>
     )
 }
 
-/** A row's one line of details, scores at its right end. The scores never make
- *  it taller; the text gives way when both don't fit. */
-export function DetailsWithScores({ title, children }: { title: MediaTitle; children: ReactNode }) {
+/** A row's third line: the critics' scores, then a hairline and what
+ *  follows (your ratings, or where it's streaming). */
+export function RatingsLine({ title, children }: { title: MediaTitle; children?: ReactNode }) {
+    const scored = title.imdbRating !== null || title.rtScore !== null
+    if (!scored && !children) return null
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: colors.primaryBrown }}>
-            <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</Box>
-            <Box sx={{ flexShrink: 0, marginTop: '-6px', color: colors.primaryBlack }}><Scores title={title} /></Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 7px', minHeight: 22 }}>
+            <Scores title={title} />
+            {scored && children && <Box aria-hidden sx={{ width: '1px', height: 16, backgroundColor: colors.primaryBrown, opacity: 0.4 }} />}
+            {children}
         </Box>
     )
 }
@@ -318,6 +294,20 @@ export function PeopleRatings({ people, ratings, size }: {
     })
 }
 
+/** PeopleRatings for a row: the thumb is a sticker on the person's icon. */
+export function PeopleStickers({ people, ratings }: Pick<Parameters<typeof PeopleRatings>[0], 'people' | 'ratings'>) {
+    return people.map((p) => {
+        const rating = ratings.find((r) => r.userId === p.id)?.rating
+        if (!rating) return null
+        return (
+            <Box key={p.id} role="img" aria-label={`${p.firstName}: ${RATING_LABELS[rating]}`} sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                <PersonIcon person={p} size={22} />
+                <Box sx={{ position: 'relative', marginLeft: '-6px' }}><RatingIcon rating={rating} size={13} /></Box>
+            </Box>
+        )
+    })
+}
+
 /** The three choices with their names, in one rounded box. Tapping the
  *  current one clears it. (On a title's page: RatingPicker.) */
 export function RatingButtons({ value, onChange }: {
@@ -390,6 +380,7 @@ export function Chip({ on, onClick, label, children }: {
                 whiteSpace: 'nowrap',
                 border: HAIRLINE,
                 borderRadius: '4px',
+                color: colors.primaryBlack,
                 backgroundColor: on ? colors.primaryYellow : colors.primaryWhite,
                 transition: 'transform 0.1s',
                 '&:active': { transform: 'scale(0.96)' },

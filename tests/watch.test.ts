@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, runtimeText, searchItems } from '../lib/watch/list'
+import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, yearsText } from '../lib/watch/list'
 import { fetchScores, mapScores } from '../lib/watch/omdb'
 import {
-    everyEpisode, fillSkipped, nextEpisode, skippedBefore, tapEpisode, tapSeason, watchedCount, withProgress, withStatus,
+    everyEpisode, fillSkipped, nextEpisode, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount, withProgress,
+    withStatus, withStopped,
 } from '../lib/watch/progress'
 import { parseTitleSlug, parseWatchState } from '../lib/watch/state'
-import { mapDetails, mapSearch } from '../lib/watch/tmdb'
-import type { MediaTitle, WatchItem } from '../lib/watch/types'
+import { fetchProviderLogos, mapDetails, mapSearch } from '../lib/watch/tmdb'
+import type { MediaTitle, Progress, WatchItem } from '../lib/watch/types'
 
 const seasons = [
     { number: 1, year: 2022, episodes: 3 },
@@ -85,22 +86,29 @@ describe('episode progress', () => {
 })
 
 describe('status changes', () => {
-    it('seeing all of an ended show marks it watched today', () => {
-        expect(withProgress(item(), ALL, TODAY)).toMatchObject({ status: 'watched', watchedOn: TODAY })
+    it('is being watched only in the middle of a season', () => {
+        const status = (progress: Progress, over = {}) => withProgress(item(over), progress, TODAY)
+        expect(status(at({ 1: [1] }))).toMatchObject({ status: 'watching', watchedOn: null })
+        // Season 1 done, season 2 not started
+        expect(status(at({ 1: [1, 2, 3] }))).toMatchObject({ status: 'watched', watchedOn: TODAY })
+        expect(status(ALL)).toMatchObject({ status: 'watched', watchedOn: TODAY })
+        expect(status(null)).toMatchObject({ status: 'to_watch', watchedOn: null })
+        // From anywhere, an episode of a new season brings it back
+        const next = at({ 1: [1, 2, 3], 2: [1] })
+        for (const from of ['to_watch', 'watched'] as const) expect(status(next, { status: from }).status).toBe('watching')
     })
 
-    it('with a season skipped, the last episode leaves it for you to finish, and it stays skipped', () => {
+    it('stays in the season underway when an earlier one is marked', () => {
+        expect(seasonUnderway(item({ progress: at({ 1: [2], 2: [1] }, 1, 2) }))?.number).toBe(1)
+        expect(seasonUnderway(item({ progress: at({ 1: [3], 2: [1] }, 1, 3) }))?.number).toBe(2)
+        expect(withProgress(item(), tapSeason(at({ 2: [1] }), seasons[0]), TODAY).status).toBe('watching')
+    })
+
+    it('a season skipped on purpose stays skipped; marking it later keeps the date', () => {
         const latest = at({ 2: [1, 2] })
-        expect(withProgress(item(), latest, TODAY).status).toBe('watching')
-        const done = item(withStatus(item({ progress: latest }), 'watched', TODAY))
+        const done = item(withProgress(item(), latest, TODAY))
         expect(done).toMatchObject({ status: 'watched', progress: latest })
-        // Marking the skipped season later keeps it watched, and its date
         expect(withProgress(done, tapSeason(latest, seasons[0]), '2026-12-30')).toEqual({ status: 'watched', watchedOn: TODAY, progress: ALL })
-    })
-
-    it('catching up on a running show keeps it in Watching', () => {
-        const running = item({ title: title({ endYear: null }) })
-        expect(withProgress(running, ALL, TODAY).status).toBe('watching')
     })
 
     it('un-marking the last episode of a watched show moves it back to Watching', () => {
@@ -108,6 +116,25 @@ describe('status changes', () => {
         expect(withProgress(watched, tapEpisode(ALL, 2, 2), TODAY)).toMatchObject({
             status: 'watching', watchedOn: null,
         })
+    })
+
+    it('maybe later and not for me both keep your place', () => {
+        const progress = at({ 1: [1, 2] })
+        expect(withStatus(item({ progress }), 'to_watch', TODAY)).toEqual({ status: 'to_watch', watchedOn: null, progress })
+        const stopped = item(withStopped(item({ progress }), TODAY))
+        expect(stopped).toMatchObject({ status: 'watched', watchedOn: TODAY, progress })
+        expect(partSeenText(stopped)).toBe('Stopped at S1 E2')
+        // Seasons left to see: back to Coming soon, place kept
+        const some = item({ status: 'watched', progress: at({ 1: [1, 2, 3] }) })
+        expect(withStatus(some, 'to_watch', TODAY).progress).toEqual(some.progress)
+    })
+
+    it('settles older saves: between seasons is watched, on no known date', () => {
+        const old = (progress: Progress) => settled({ status: 'watching' as const, watchedOn: null, progress }, title())
+        expect(old(at({ 1: [1] })).status).toBe('watching')
+        expect(old(at({ 1: [1, 2, 3] }))).toMatchObject({ status: 'watched', watchedOn: null })
+        expect(old(null).status).toBe('to_watch')
+        expect(settled({ status: 'watching', watchedOn: null, progress: null }, title({ mediaType: 'movie', seasons: [] })).status).toBe('watching')
     })
 
     it('marking watched fills in every episode; going back clears them', () => {
@@ -163,10 +190,29 @@ describe('lists', () => {
         expect(isToWatch(item({ status: 'watched' }))).toBe(false)
     })
 
+    it('says how much of a show was seen, and where to pick it up', () => {
+        const many = title({ seasons: Array.from({ length: 6 }, (_, i) => ({ number: i + 1, year: null, episodes: 2 })) })
+        const seen = (...n: number[]) => ({ title: many, progress: at(Object.fromEntries(n.map((x) => [x, [1, 2]]))) })
+        expect(partSeenText(seen(1))).toBe('Season 1 of 6')
+        expect(partSeenText(seen(1, 2, 3, 5))).toBe('Seasons 1–3, 5 of 6')
+        expect(partSeenText(seen(1, 2, 3, 4, 5, 6))).toBeNull()
+        expect(partSeenText({ title: many, progress: null })).toBeNull()
+        expect(partSeenText({ title: many, progress: at({ 1: [2] }) })).toBe('1 of 12 episodes')
+        expect(resumeText(seen(1, 3))).toBe('Next: season 4')
+        expect(resumeText({ title: many, progress: at({ 1: [1] }) })).toBe('S1 · 1/2')
+        expect(resumeText({ title: many, progress: null })).toBeNull()
+    })
+
     it('writes lengths', () => {
         expect(runtimeText(106)).toBe('1h 46m')
         expect(runtimeText(120)).toBe('2h')
         expect(lengthText(title())).toBe('2 seasons, 5 episodes')
+    })
+
+    it("writes a show's run, open while it's still going", () => {
+        const years = (year: number | null, endYear: number | null) => yearsText(title({ year, endYear }))
+        expect([years(2012, 2016), years(2012, null), years(2019, 2019), years(null, null)]).toEqual(['2012–2016', '2012–', '2019', null])
+        expect(yearsText(title({ mediaType: 'movie', year: 2019 }))).toBe('2019')
     })
 })
 
@@ -209,6 +255,16 @@ describe('TMDB and OMDb mapping', () => {
             imdbRating: 8.5, rtScore: 99,
         })
         expect(mapScores({ imdbRating: 'N/A', Ratings: [] })).toEqual({ imdbRating: null, rtScore: null })
+    })
+
+    it("collects services' logos from movies and shows, skipping any without one", async () => {
+        vi.stubGlobal('fetch', async (url: string) =>
+            Response.json({ results: url.includes('/movie')
+                ? [{ provider_name: 'Netflix', logo_path: '/n.jpg' }, { provider_name: 'Nothing', logo_path: null }]
+                : [{ provider_name: 'Netflix', logo_path: '/n.jpg' }, { provider_name: 'Hulu', logo_path: '/h.jpg' }] })
+        )
+        expect(await fetchProviderLogos()).toEqual({ Netflix: '/n.jpg', Hulu: '/h.jpg' })
+        vi.unstubAllGlobals()
     })
 
     it('tells "no such title" (an answer) from a refusal (ask again)', async () => {

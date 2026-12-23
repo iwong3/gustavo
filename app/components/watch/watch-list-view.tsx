@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { watchColors } from '@/lib/colors'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, draftId, listName, sameState, sharedWith, titlesOnYourLists } from '@/lib/watch/data'
-import { withStatus } from '@/lib/watch/progress'
+import { isAllSeen, withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
 import type { WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
 import { GoneState } from 'components/gone-state'
@@ -144,7 +144,8 @@ export function WatchListView({ listId }: {
     const onUpdate = useCallback(
         (item: WatchItem, state: WatchState) => {
             if (state.status === 'watched') {
-                setAsking({ slug: item.slug, title: item.title, listId: item.listId, before: editable(item.slug) })
+                const season = isAllSeen({ title: item.title, progress: state.progress }) ? undefined : state.progress?.season
+                setAsking({ slug: item.slug, title: item.title, listId: item.listId, before: editable(item.slug), season })
             }
             update({ entry: item, state })
         },
@@ -250,6 +251,7 @@ export function WatchListView({ listId }: {
                 <RatePrompt
                     askKey={asking.slug}
                     title={asking.title.title}
+                    season={asking.season}
                     onClose={closeAsking}
                     onRate={onRate}
                     onUndo={onUndo}

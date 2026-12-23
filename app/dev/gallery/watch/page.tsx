@@ -18,7 +18,7 @@ import { ToWatchSide } from 'components/watch/to-watch-side'
 import { WatchedSide } from 'components/watch/watched-side'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
-import { andor, ivan, jenny, parasite, searchResults, watchItems, watchLists } from '../watch-fixtures'
+import { andor, horrorStory, ivan, jenny, parasite, searchResults, watchItems, watchLists } from '../watch-fixtures'
 
 const Page = ({ children }: { children: React.ReactNode }) => (
     <Box sx={{ backgroundColor: colors.secondaryYellow, padding: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -124,6 +124,7 @@ export default function WatchGallery() {
                 </SpecimenGroup>
                 <SpecimenGroup title="Title pages">
                     <Specimen label="Show, mid-season"><Detail start={andor} /></Specimen>
+                    <Specimen label="Show, some seasons seen"><Detail start={horrorStory} /></Specimen>
                     <Specimen label="Movie, watched"><Detail start={parasite} /></Specimen>
                     <Specimen label="Shared list, two ratings, two lists"><Detail start={parasite} shared lists /></Specimen>
                     <Specimen label="Shared list, not rated yet"><Detail start={{ ...parasite, rating: null }} shared /></Specimen>
@@ -142,7 +143,7 @@ export default function WatchGallery() {
                     </Specimen>
                     <Specimen label="Rating — loved, liked, not rated"><Ratings /></Specimen>
                     <Specimen label="Rating bar">
-                        <Page><RatePromptBar title="Past Lives" onRate={() => {}} onUndo={() => {}} /></Page>
+                        <Page><RatePromptBar title="Past Lives" onRate={() => {}} onUndo={() => {}} /><RatePromptBar title="Severance" season={1} onRate={() => {}} onUndo={() => {}} /></Page>
                     </Specimen>
                 </SpecimenGroup>
                 <SpecimenGroup title="Skeletons">

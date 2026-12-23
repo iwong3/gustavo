@@ -14,8 +14,9 @@ import { type SidePagerState, sidePagerSlice } from 'components/side-pager/side-
 export type WatchSide = 'to_watch' | 'watched'
 
 /** A title just marked watched, and how it was on each of your lists before
- *  (Undo puts them back; a list missing here is one it was just added to). */
-export type Asking = { slug: string; title: MediaTitle; listId: string; before: WatchEntry[] }
+ *  (Undo puts them back; a list missing here is one it was just added to).
+ *  `season`: only that one was finished. */
+export type Asking = { slug: string; title: MediaTitle; listId: string; before: WatchEntry[]; season?: number }
 
 type WatchedFilters = { kind: MediaType | null; rating: WatchRating | null }
 

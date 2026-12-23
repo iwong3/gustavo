@@ -17,8 +17,10 @@ import { plainButtonSx, RatingButtons } from './watch-bits'
 
 const DURATION_MS = 6000
 
-export function RatePromptBar({ title, onRate, onUndo }: {
+export function RatePromptBar({ title, season, onRate, onUndo }: {
     title: string
+    /** Only this season of it was finished. */
+    season?: number
     onRate: (rating: WatchRating) => void
     onUndo: () => void
 }) {
@@ -41,7 +43,7 @@ export function RatePromptBar({ title, onRate, onUndo }: {
             }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
                 <Box sx={{ fontSize: 14, minWidth: 0, lineHeight: 1.3 }}>
-                    <b>{title}</b> marked watched
+                    <b>{title}</b> {season ? `season ${season} finished` : 'marked watched'}
                 </Box>
                 <Box
                     component="button"

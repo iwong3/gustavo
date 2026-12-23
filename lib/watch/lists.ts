@@ -8,7 +8,7 @@ import pool from '@/lib/db'
 import { withAuditUser } from '@/lib/db-audit'
 import { occTokensMatch } from '@/lib/occ'
 
-import { canDeleteList, canEditTitles, canManageList } from './data'
+import { canDeleteList, canEditTitles, canManageList, reachesOtherLists } from './data'
 import { titleSlug } from './state'
 import { mapTitle, TITLE_COLUMNS } from './titles'
 import type { ListInput, ListRole, WatchData, WatchEntry, WatchRating, WatchState } from './types'
@@ -152,9 +152,11 @@ const stateValues = ({ status, watchedOn, progress: p }: WatchState) => [
 ]
 
 /** A title is watched once, with one date: put it on the other lists this
- *  person can edit too. */
-const spreadWatched = (client: Queryable, userId: number, titleId: string, state: WatchState) =>
-    client.query(
+ *  person can edit too, unless it's only part of a show. */
+async function spreadWatched(client: Queryable, userId: number, titleId: string, state: WatchState) {
+    const { rows } = await client.query(`SELECT ${TITLE_COLUMNS} FROM media_titles t WHERE t.id = $1`, [titleId])
+    if (!reachesOtherLists(state, mapTitle(rows[0]))) return
+    await client.query(
         `UPDATE watchlist_items i
          SET status = $3, watched_on = $4, progress_season = $5, progress_episode = $6, watched_episodes = $7
          FROM watch_list_participants p, watch_lists l
@@ -165,6 +167,7 @@ const spreadWatched = (client: Queryable, userId: number, titleId: string, state
                IS DISTINCT FROM ($3::text, $4::date, $5::int, $6::int, $7::jsonb)`,
         [userId, titleId, ...stateValues(state)]
     )
+}
 
 /** Add a title (already there → set its state). Null = not allowed. */
 export async function addTitle(

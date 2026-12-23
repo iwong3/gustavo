@@ -1,13 +1,15 @@
 'use client'
 
-/** The To watch side: what you're in the middle of, then the list. */
+/** The To watch side: what you're in the middle of (Now showing), then the
+ *  rest of the list as posters (Coming soon). */
 import { Box } from '@mui/material'
 import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'
-import { memo, useCallback, useState } from 'react'
+import Link from 'next/link'
+import { memo, useState } from 'react'
 
-import { colors } from '@/lib/colors'
-import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText } from '@/lib/watch/list'
-import { nextEpisode, tapEpisode, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
+import { colors, hardShadow, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
+import { filterToWatch, genresOf, isToWatch, isWatching, resumeText, runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
+import { nextEpisode, seasonUnderway, tapEpisode, watchedInSeason, withProgress } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
@@ -15,144 +17,131 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import {
-    Chip, DetailsWithScores, EmptyNote, HAIRLINE, LIST_TINT, Scores, SectionHead, StubButton, Ticket, ticketListSx, ticketPanelSx,
-} from './watch-bits'
+import { LitFrame, Marquee } from './marquee'
+import { Chip, EmptyNote, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, Scores } from './watch-bits'
+import { ProviderLogo } from './watch-logos'
 import { useWatchViewStore } from './watch-view-store'
-import { WhenWatched } from './when-watched'
 
 type OnUpdate = (item: WatchItem, state: WatchState) => void
 
-type RowActions = {
-    /** Open this title's date panel (null = close). */
-    onPick: (slug: string | null) => void
-    onWatched: (item: WatchItem, date: string | null) => void
-}
-
 /** One you're watching: where you are, and a one-tap "seen the next one". */
-function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions & {
+function ShowingRow({ item, onUpdate }: {
     item: WatchItem
     /** Missing = just looking at this list. */
     onUpdate?: OnUpdate
-    picking: boolean
 }) {
     const { title, progress } = item
-    const titleHref = useTitleHref()
+    const href = useTitleHref()(item.slug)
     const next = nextEpisode(title.seasons, progress)
-    // The season you're in — or, caught up, the last one
-    const at = next ?? progress
-    const season = title.seasons.find((s) => s.number === at?.season)
-    const seen = season ? watchedInSeason(season, progress) : 0
-    const caughtUp = !!progress && !next
-    const where = caughtUp ? 'All caught up' : season ? `S${season.number} · ${seen} of ${season.episodes}` : kindText(title.mediaType)
-
+    const season = seasonUnderway(item)
+    const where = resumeText(item) ?? ''
+    const provider = title.providers[0]
     return (
-        <Ticket
-            href={titleHref(item.slug)}
-            title={title}
-            stub={
-                onUpdate && (
-                    <StubButton
-                        on
-                        label={next ? `Watched season ${next.season}, episode ${next.episode} of ${title.title}` : `Mark ${title.title} watched`}
-                        expanded={next ? undefined : picking}
-                        onClick={() =>
-                            next
-                                ? onUpdate(item, withProgress(item, tapEpisode(item.progress, next.season, next.episode), localDateString()))
-                                : onPick(picking ? null : item.slug)
-                        }>
-                        <IconCheck size={20} stroke={2.2} />
-                        {next ? `E${next.episode}` : 'Finished'}
-                    </StubButton>
-                )
-            }
-            below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
-            <DetailsWithScores title={title}>{season ? where : [where, title.providers[0]].filter(Boolean).join(' · ')}</DetailsWithScores>
-            {season && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 7 }}>
-                    <Box sx={{ flex: 1, height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
-                        <Box
-                            style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
-                            sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
-                        />
-                    </Box>
-                    {title.providers[0] && <Box sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap' }}>{title.providers[0]}</Box>}
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+            <Box
+                component={Link}
+                href={href}
+                prefetch={false}
+                data-href={href}
+                sx={{ ...pressRowSx, flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '11px', padding: '8px 9px', color: 'inherit', textDecoration: 'none' }}>
+                <Poster title={title} width={46} />
+                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                    <Box sx={{ fontSize: 17, fontWeight: 900, lineHeight: '20px', textTransform: 'uppercase', letterSpacing: '0.3px', overflowWrap: 'anywhere' }}>{title.title}</Box>
+                    {season && (
+                        // A set width for the text, so every row's bar is the same
+                        <Box sx={{ display: 'grid', gridTemplateColumns: '75px 1fr', alignItems: 'center', lineHeight: '17px', color: colors.primaryBrown }}>
+                            <Box sx={{ whiteSpace: 'nowrap', fontSize: where.length > 12 ? 9.5 : 12 }}>{where}</Box>
+                            <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
+                                <Box
+                                    style={{ width: `${(watchedInSeason(season, progress) / season.episodes) * 100}%` }}
+                                    sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
+                                />
+                            </Box>
+                        </Box>
+                    )}
+                    <RatingsLine title={title}>{provider && <ProviderLogo name={provider} />}</RatingsLine>
+                </Box>
+            </Box>
+            {onUpdate && next && (
+                <Box
+                    component="button"
+                    type="button"
+                    aria-label={`Watched season ${next.season}, episode ${next.episode} of ${title.title}`}
+                    onClick={() => onUpdate(item, withProgress(item, tapEpisode(progress, next.season, next.episode), localDateString()))}
+                    sx={{
+                        ...plainButtonSx,
+                        ...hardShadow,
+                        ...pressShadowSx,
+                        width: 44,
+                        height: 44,
+                        margin: '0 10px 0 3px',
+                        flexShrink: 0,
+                        boxSizing: 'border-box',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: '50%',
+                        backgroundColor: colors.primaryYellow,
+                    }}>
+                    <IconCheck size={20} stroke={2.2} />
                 </Box>
             )}
-        </Ticket>
-    )
-}
-
-function WatchingNow({ items, onUpdate, picking, onPick, onWatched }: RowActions & {
-    items: WatchItem[]
-    onUpdate?: OnUpdate
-    picking: string | null
-}) {
-    return (
-        <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-            <SectionHead title="Watching now" />
-            <Box sx={ticketListSx}>
-                {items.map((item) => (
-                    <WatchingRow
-                        key={item.slug}
-                        item={item}
-                        onUpdate={onUpdate}
-                        picking={picking === item.slug}
-                        onPick={onPick}
-                        onWatched={onWatched}
-                    />
-                ))}
-            </Box>
         </Box>
     )
 }
 
-/** Opens under a ticket whose stub was tapped: the second tap that counts. */
-function WhenPanel({ item, open, onPick, onWatched }: RowActions & { item: WatchItem; open: boolean }) {
-    return (
-        <AnimatedHeight>
-            {open && (
-                <Box sx={ticketPanelSx}>
-                    <WhenWatched onCancel={() => onPick(null)} onConfirm={(date) => onWatched(item, date)} />
-                </Box>
-            )}
-        </AnimatedHeight>
-    )
-}
-
-export const ToWatchRow = memo(function ToWatchRow({ item, canEdit, picking, fresh, onPick, onWatched }: RowActions & {
+/** One to watch, as a poster on the wall. Its page is where it's marked. */
+const PosterCell = memo(function PosterCell({ item, fresh }: {
     item: WatchItem
-    canEdit: boolean
-    /** Its date panel is open. */
-    picking: boolean
     /** Just added. */
     fresh: boolean
 }) {
     const { title } = item
-    const meta = [kindText(title.mediaType), title.year, lengthText(title)].filter(Boolean).join(' · ')
-    const where = [title.genres[0], title.providers[0]].filter(Boolean).join(' · ')
     const href = useTitleHref()(item.slug)
+    const length = title.mediaType === 'tv' ? seasonsText(title) : runtimeText(title.runtimeMinutes)
+    // One already started says where you'd pick it up
+    const details = resumeText(item) ?? [yearsText(title), length].filter(Boolean).join(' · ')
+    const provider = title.providers[0]
     return (
-        <Ticket
+        <Box
+            component={Link}
             href={href}
-            title={title}
-            fresh={fresh}
-            stub={
-                canEdit && (
-                    <StubButton
-                        on={picking}
-                        label={`Mark ${title.title} watched`}
-                        expanded={picking}
-                        onClick={() => onPick(picking ? null : item.slug)}>
-                        <IconCheck size={22} />
-                    </StubButton>
-                )
-            }
-            below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
-            <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
-            {where && <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{where}</Box>}
-            <Scores title={title} />
-        </Ticket>
+            prefetch={false}
+            data-href={href}
+            sx={{
+                'minWidth': 0,
+                'display': 'flex',
+                'flexDirection': 'column',
+                'gap': '4px',
+                'color': 'inherit',
+                'textDecoration': 'none',
+                'transition': 'transform 0.1s',
+                '&:active': { transform: 'scale(0.97)' },
+            }}>
+            <LitFrame glow={fresh}>
+                <Poster title={title} width="fill" />
+                {provider && (
+                    <Box sx={{ position: 'absolute', right: 8, bottom: 8 }}>
+                        <ProviderLogo name={provider} size={22} onCover />
+                    </Box>
+                )}
+            </LitFrame>
+            <Box
+                sx={{
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    lineHeight: '16px',
+                    overflowWrap: 'anywhere',
+                }}>
+                {title.title}
+            </Box>
+            {details && <Box sx={{ fontSize: 12, lineHeight: '15px', color: watchColors.nightText }}>{details}</Box>}
+            <Scores title={title} small color={colors.primaryWhite} />
+        </Box>
     )
 })
 
@@ -203,7 +192,6 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
     const filters = useWatchViewStore((s) => s.toWatch)
     const setFilters = useWatchViewStore((s) => s.setToWatch)
     const fresh = useWatchViewStore((s) => s.fresh)
-    const [picking, setPicking] = useState<string | null>(null)
     const titleHref = useTitleHref()
 
     const watching = items.filter(isWatching)
@@ -216,25 +204,26 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
     if (filters.genre && !genres.includes(filters.genre)) genres.push(filters.genre)
 
     const onPointerDown = usePressPrefetch(shown[0] && titleHref(shown[0].slug))
-    const onWatched = useCallback(
-        (item: WatchItem, date: string | null) => {
-            setPicking(null)
-            onUpdate?.(item, withStatus(item, 'watched', date))
-        },
-        [onUpdate]
-    )
 
+    if (!watching.length && !saved.length) return <EmptyNote>Nothing saved yet</EmptyNote>
     return (
         <>
             {watching.length > 0 && (
-                <WatchingNow items={watching} onUpdate={onUpdate} picking={picking} onPick={setPicking} onWatched={onWatched} />
+                <Marquee title="Now showing" color={watchColors.sign}>
+                    <Box
+                        sx={{
+                            'borderTop': HAIRLINE,
+                            'borderBottom': HAIRLINE,
+                            'backgroundColor': colors.primaryWhite,
+                            '& > * + *': { borderTop: `2px solid ${watchColors.rail}` },
+                        }}>
+                        {watching.map((item) => <ShowingRow key={item.slug} item={item} onUpdate={onUpdate} />)}
+                    </Box>
+                </Marquee>
             )}
-            {saved.length === 0 ? (
-                watching.length === 0 && <EmptyNote>Nothing saved yet</EmptyNote>
-            ) : (
-                <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-                    <SectionHead title="Up next" right={`${shown.length} title${shown.length === 1 ? '' : 's'}`} />
-                    <Box>
+            {saved.length > 0 && (
+                <Marquee title="Coming soon" color={watchColors.night}>
+                    <Box sx={{ padding: '8px 10px 12px', color: colors.primaryWhite }}>
                         <Box sx={{ display: 'flex', gap: 0.75 }}>
                             <Chip on={!filters.kind} onClick={() => setFilters({ kind: null })}>All</Chip>
                             <Chip on={filters.kind === 'movie'} onClick={() => setFilters({ kind: 'movie' })}>Movies</Chip>
@@ -246,25 +235,17 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
                             </Chip>
                         </Box>
                         <AnimatedHeight>{filtersOpen && <FilterPanel genres={genres} />}</AnimatedHeight>
+                        {shown.length === 0 ? (
+                            <Box sx={{ padding: '28px 0 16px', textAlign: 'center', fontSize: 14, color: watchColors.nightText }}>Nothing matches these filters</Box>
+                        ) : (
+                            <Box
+                                onPointerDown={onPointerDown}
+                                sx={{ marginTop: 1.5, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '16px 10px' }}>
+                                {visible.map((item) => <PosterCell key={item.slug} item={item} fresh={fresh === item.slug} />)}
+                            </Box>
+                        )}
                     </Box>
-                    {shown.length === 0 ? (
-                        <EmptyNote>Nothing matches these filters</EmptyNote>
-                    ) : (
-                        <Box onPointerDown={onPointerDown} sx={ticketListSx}>
-                            {visible.map((item) => (
-                                <ToWatchRow
-                                    key={item.slug}
-                                    item={item}
-                                    canEdit={!!onUpdate}
-                                    picking={picking === item.slug}
-                                    fresh={fresh === item.slug}
-                                    onPick={setPicking}
-                                    onWatched={onWatched}
-                                />
-                            ))}
-                        </Box>
-                    )}
-                </Box>
+                </Marquee>
             )}
         </>
     )

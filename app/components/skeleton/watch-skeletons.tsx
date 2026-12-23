@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
+import { colors, watchColors } from '@/lib/colors'
+import { Marquee } from 'components/watch/marquee'
 import { ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
@@ -52,26 +54,34 @@ export function WatchListSkeleton() {
                 <FieldBone />
                 <Chips widths={[45, 50, 43, 43]} />
                 <TextBone fontSize={16} lineHeight={1.2} width={110} />
-                {[0, 1, 2, 3].map((i) => (
-                    <ChromeBox key={i}>
-                        <RowBones poster={46} lines={[55, 35]} />
-                    </ChromeBox>
-                ))}
+                <ChromeBox>
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                        <Box key={i} sx={{ display: 'flex' }}>
+                            <Box sx={{ width: 77, flexShrink: 0, backgroundColor: watchColors.film }} />
+                            <Box sx={{ flex: 1, height: 77, boxSizing: 'border-box', padding: '9px 12px' }}>
+                                <TextBone fontSize={15} width="55%" />
+                                <TextBone fontSize={12} width="35%" />
+                                <TextBone fontSize={12} width="45%" />
+                            </Box>
+                        </Box>
+                    ))}
+                </ChromeBox>
             </Box>
         )
     }
     return (
         <Box sx={columnSx}>
             <FieldBone />
-            <TextBone fontSize={16} lineHeight={1.2} width={80} />
-            <Chips widths={[45, 72, 43]} />
-            <Box sx={ticketListSx}>
-                {[0, 1, 2, 3, 4].map((i) => (
-                    <ChromeBox key={i}>
-                        <RowBones poster={46} lines={[50, 65, 40]} />
-                    </ChromeBox>
-                ))}
-            </Box>
+            <Marquee title="Coming soon" color={watchColors.night}>
+                <Box sx={{ padding: '8px 10px 12px' }}>
+                    <Chips widths={[45, 72, 43]} />
+                    <Box sx={{ marginTop: 3, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '62px 10px', paddingBottom: 5 }}>
+                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                            <Box key={i} sx={{ aspectRatio: '2 / 3', borderRadius: '4px', backgroundColor: colors.primaryYellow, opacity: 0.35 }} />
+                        ))}
+                    </Box>
+                </Box>
+            </Marquee>
         </Box>
     )
 }

@@ -480,6 +480,13 @@ export const fetchTitle = async (slug: string): Promise<MediaTitle> => {
     return res.json()
 }
 
+/** Streaming services' logos: TMDB image paths, by service name. */
+export const fetchProviderLogos = async (): Promise<Record<string, string>> => {
+    const res = await fetch('/api/watch/providers')
+    if (!res.ok) throw new Error(`Failed to fetch service logos: ${res.status}`)
+    return res.json()
+}
+
 /** Missing scores and new episodes for the lists; the titles that changed. */
 export const refreshWatchTitles = async (): Promise<WatchData['titles']> => {
     const res = await fetch('/api/watch/refresh', { method: 'POST' })

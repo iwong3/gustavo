@@ -1,19 +1,19 @@
 'use client'
 
-/** The Watched side: ticket stubs by month. */
+/** The Watched side: a reel of film for each month. */
 import { Box } from '@mui/material'
 import Link from 'next/link'
 import { memo } from 'react'
 
-import { cardSx, colors, pressShadowSx } from '@/lib/colors'
-import { filterWatched, groupByMonth, kindText, seasonsText } from '@/lib/watch/list'
+import { cardSx, colors, pressRowSx, watchColors } from '@/lib/colors'
+import { filterWatched, groupByMonth, kindText, partSeenText, seasonsText, yearsText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, DetailsWithScores, EmptyNote, LIST_TINT, PeopleRatings, Poster, RATING_LABELS, RatingIcon, SectionHead, stubSx } from './watch-bits'
+import { Chip, EmptyNote, HAIRLINE, PeopleStickers, Poster, RATING_LABELS, RatingIcon, RatingsLine, SectionHead } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -26,48 +26,53 @@ function monthTitle(key: string): string {
     return year === localDateString().slice(0, 4) ? name : `${name} ${year}`
 }
 
-export const TicketStub = memo(function TicketStub({ item, people }: {
+/** Everyone's ratings; on a list that's only yours, just the thumb. */
+function Rated({ item, people }: { item: WatchItem; people: WatchPerson[] | null }) {
+    if (people) return <PeopleStickers people={people} ratings={item.ratings} />
+    if (!item.rating) return null
+    return <Box role="img" aria-label={RATING_LABELS[item.rating]}><RatingIcon rating={item.rating} size={17} /></Box>
+}
+
+const HOLES = `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='7' height='15'><rect y='4' width='7' height='7' rx='2' fill='${colors.secondaryYellow}'/></svg>`
+)}")`
+const holesSx = { width: 7, alignSelf: 'stretch', backgroundImage: HOLES, backgroundRepeat: 'repeat-y' } as const
+
+/** One frame of the film, and what it was. */
+const WatchedRow = memo(function WatchedRow({ item, people }: {
     item: WatchItem
     /** Whose ratings to show, by icon; null = the list is only yours. */
     people: WatchPerson[] | null
 }) {
     const { title, rating, watchedOn } = item
     const href = useTitleHref()(item.slug)
-    const [, month, day] = watchedOn?.split('-').map(Number) ?? []
-    // A lone year is a movie's: the scores need the room
-    const meta =
-        title.mediaType === 'movie' && title.year ? title.year : [kindText(title.mediaType), seasonsText(title)].filter(Boolean).join(' · ')
+    const day = watchedOn && new Date(`${watchedOn}T12:00:00`)
+    const meta = [yearsText(title), partSeenText(item) ?? seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
+    const rated = people ? item.ratings.length > 0 : rating
     return (
         <Box
             component={Link}
             href={href}
             prefetch={false}
             data-href={href}
-            sx={{ ...cardSx, ...pressShadowSx, display: 'flex', color: 'inherit', textDecoration: 'none' }}>
-            <Box sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 1.5, padding: 1.25 }}>
-                <Poster title={title} width={46} />
-                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
-                    <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
-                    <DetailsWithScores title={title}>{meta}</DetailsWithScores>
-                    {people && item.ratings.length > 0 && (
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', minHeight: 22 }}>
-                            <PeopleRatings people={people} ratings={item.ratings} size={22} />
-                        </Box>
-                    )}
-                    {!people && rating && (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: 22, fontSize: 12, fontWeight: 500 }}>
-                            <RatingIcon rating={rating} size={17} />
-                            {RATING_LABELS[rating]}
-                        </Box>
-                    )}
-                </Box>
+            sx={{ ...pressRowSx, display: 'flex', color: 'inherit', textDecoration: 'none' }}>
+            <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', paddingX: '4px', borderRight: HAIRLINE, backgroundColor: watchColors.film }}>
+                <Box sx={holesSx} />
+                <Box sx={{ paddingY: '4px' }}><Poster title={title} width={46} /></Box>
+                <Box sx={holesSx} />
             </Box>
-            {watchedOn && (
-                <Box sx={{ ...stubSx, borderRadius: '0 3px 3px 0', backgroundColor: LIST_TINT }}>
-                    <Box component="span" sx={{ fontSize: 12, fontWeight: 500 }}>{MONTHS[month - 1].slice(0, 3)}</Box>
-                    <Box component="span" sx={{ fontSize: 24, fontWeight: 900, lineHeight: 1.05 }}>{day}</Box>
+            <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5, padding: '4px 12px' }}>
+                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
+                    <Box sx={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{title.title}</Box>
+                    {day && (
+                        <Box sx={{ fontSize: 13, whiteSpace: 'nowrap' }}>
+                            {day.toLocaleDateString('en-US', { weekday: 'short' })} <b>{day.getDate()}</b>
+                        </Box>
+                    )}
                 </Box>
-            )}
+                <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
+                <RatingsLine title={title}>{rated && <Rated item={item} people={people} />}</RatingsLine>
+            </Box>
         </Box>
     )
 })
@@ -113,9 +118,9 @@ export function WatchedSide({ items, people }: { items: WatchItem[]; people: Wat
                 return (
                     <Box key={g.key} component="section" onPointerDown={onPointerDown} sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                         <SectionHead title={monthTitle(g.key)} right={`${g.items.length} watched`} />
-                        {rows.map((item) => (
-                            <TicketStub key={item.slug} item={item} people={people} />
-                        ))}
+                        <Box sx={{ ...cardSx, overflow: 'hidden' }}>
+                            {rows.map((item) => <WatchedRow key={item.slug} item={item} people={people} />)}
+                        </Box>
                     </Box>
                 )
             })}

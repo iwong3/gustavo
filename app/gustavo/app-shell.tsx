@@ -110,6 +110,10 @@ function MainScroll({ children }: { children: React.ReactNode }) {
                 // the whole page sideways. Wide content gets
                 // its own overflowX container instead.
                 overflowX: 'hidden',
+                // Desktop scrollbars take up width: keep their room on a
+                // short page too, or content jumps wider as they go
+                // (Watch's search field, typing over a long list)
+                scrollbarGutter: 'stable',
                 // Opaque, matching the body: iOS 26+ samples
                 // fixed elements to tint its bars, and a big
                 // transparent fixed scroller invites a wrong

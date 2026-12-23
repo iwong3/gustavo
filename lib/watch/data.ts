@@ -2,6 +2,7 @@
 // Pure; shared by the server's rules and the optimistic client. Tests:
 // tests/watch-lists.test.ts.
 
+import { isAllSeen, settled } from './progress'
 import { titleSlug, type TitleRef } from './state'
 import type { ListRole, MediaTitle, WatchData, WatchEntry, WatchItem, WatchList, WatchRating, WatchState } from './types'
 
@@ -71,7 +72,7 @@ function buildItem(entry: WatchEntry, title: MediaTitle, rating: WatchRating | n
     ) {
         return old
     }
-    const item = { ...entry, title, rating, ratings }
+    const item = { ...settled(entry, title), title, rating, ratings }
     built.set(entry, item)
     return item
 }
@@ -107,7 +108,8 @@ export function yourEntries(data: WatchData): Map<string, WatchEntry[]> {
     const map = new Map<string, WatchEntry[]>()
     for (const e of data.entries) {
         if (!yours.has(e.listId)) continue
-        map.set(e.slug, [...(map.get(e.slug) ?? []), e])
+        const title = data.titles[e.slug]
+        map.set(e.slug, [...(map.get(e.slug) ?? []), title ? settled(e, title) : e])
     }
     return map
 }
@@ -122,12 +124,15 @@ export const sameState = (a: WatchState, b: WatchState) =>
     // Season keys always come out in number order, and episodes are kept sorted
     JSON.stringify(a.progress?.watched) === JSON.stringify(b.progress?.watched)
 
-/** Set a title's state on one list. Watched is a fact about the title, with one
- *  date, so it also lands on every other list you can edit; anything else
- *  (moving it back, an episode) stays on this list. */
+/** Watched is a fact about the title, with one date, so it goes on every list
+ *  you can edit. Part of a show isn't: another list may be further along. */
+export const reachesOtherLists = (state: WatchState, title: MediaTitle | undefined) =>
+    state.status === 'watched' && (!title || isAllSeen({ title, progress: state.progress }))
+
+/** Set a title's state on one list, and the others when it reaches them. */
 export function withState(data: WatchData, listId: string, slug: string, state: WatchState, onlyHere = false): WatchData {
     const editable = new Set(data.lists.filter((l) => canEditTitles(l.role)).map((l) => l.id))
-    const spread = state.status === 'watched' && !onlyHere
+    const spread = !onlyHere && reachesOtherLists(state, data.titles[slug])
     return {
         ...data,
         entries: data.entries.map((e) =>
