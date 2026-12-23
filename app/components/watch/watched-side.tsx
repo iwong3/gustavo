@@ -13,7 +13,7 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, EmptyNote, LIST_TINT, PeopleRatings, Poster, RATING_LABELS, RatingIcon, SectionHead, stubSx } from './watch-bits'
+import { Chip, EmptyNote, LIST_TINT, PeopleRatings, Poster, RATING_LABELS, RatingIcon, Scores, SectionHead, stubSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -49,6 +49,7 @@ export const TicketStub = memo(function TicketStub({ item, people }: {
                 <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
                     <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
                     <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
+                    <Scores title={title} />
                     {people && item.ratings.length > 0 && (
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', minHeight: 22 }}>
                             <PeopleRatings people={people} ratings={item.ratings} size={22} />
