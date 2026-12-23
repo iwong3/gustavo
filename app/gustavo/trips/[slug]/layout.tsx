@@ -8,7 +8,7 @@ import { useParams, usePathname, useRouter } from 'next/navigation'
 import { RefreshProvider } from 'providers/refresh-provider'
 import { SpendDataProvider } from 'providers/spend-data-provider'
 import { TripDataProvider } from 'providers/trip-data-provider'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchExpenses, fetchSettlements, NotFoundError } from 'utils/api'
 import { taxRefundFilterOptions } from 'utils/expense-filters'
@@ -79,8 +79,9 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
     // Reset menu/search stores once per loaded (trip, expenses) pair so
     // sub-pages mount into clean filter state. Keyed by trip.id + expenses
     // identity so we don't reset on every background refetch.
+    // Before paint: the expense list then takes its filters from the URL.
     const resetKeyRef = useRef<string | null>(null)
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!trip || !expensesQuery.data) return
         const key = `${trip.id}:${expensesQuery.dataUpdatedAt}`
         if (resetKeyRef.current === key) return
@@ -110,7 +111,11 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
         useSortStore.getState().reset()
         // A fresh trip shouldn't open onto the refine panel.
         useRefineStore.getState().close()
+        // Set up: the URL's filters can go on now (ExpensesUrlView)
+        useRefineStore.getState().setTripId(String(trip.id))
     }, [trip, expensesQuery.data, expensesQuery.dataUpdatedAt, resetSearchBarStore])
+
+    useLayoutEffect(() => () => useRefineStore.getState().setTripId(null), [])
 
     const refreshData = useCallback(async () => {
         if (!trip) return

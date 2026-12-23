@@ -7,6 +7,8 @@ import { IconScale } from '@tabler/icons-react'
 import { HealthPageLayout, HealthPageHeader } from 'components/health/health-page-layout'
 import { SwipeableRow } from 'components/receipts/swipeable-row'
 import { useWeightLogs } from 'hooks/useWeightLogs'
+import { useUrlView } from 'hooks/use-url-view'
+import { oneOf } from 'utils/view-params'
 import { useRouter } from 'next/navigation'
 import { useRegisterFab } from 'providers/fab-provider'
 import { useCallback, useEffect, useState } from 'react'
@@ -42,7 +44,8 @@ const WEIGHT_BORDER = '#0288d1'
 
 // ── Chart Range Picker ──────────────────────────────────────────────────────
 
-type ChartRange = '3m' | '6m' | '1y' | 'all'
+const CHART_RANGES = ['3m', '6m', '1y', 'all'] as const
+type ChartRange = (typeof CHART_RANGES)[number]
 
 function getDateDaysAgo(days: number): Date {
     const d = new Date()
@@ -317,6 +320,7 @@ export default function WeightPage() {
     const router = useRouter()
     const queryClient = useQueryClient()
     const [chartRange, setChartRange] = useState<ChartRange>('3m')
+    useUrlView({ range: chartRange === '3m' ? null : chartRange }, (params) => setChartRange(oneOf(params.get('range'), CHART_RANGES, '3m')))
 
     const { logs, loading } = useWeightLogs()
 

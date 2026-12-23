@@ -22,6 +22,9 @@ import { countActive } from 'utils/expense-filters'
 
 type RefineStore = {
     open: boolean
+    /** The trip the filters, sort and search are set up for; null until they are. */
+    tripId: string | null
+    setTripId: (tripId: string | null) => void
     toggle: () => void
     show: () => void
     close: () => void
@@ -29,6 +32,8 @@ type RefineStore = {
 
 export const useRefineStore = create<RefineStore>()((set) => ({
     open: false,
+    tripId: null,
+    setTripId: (tripId) => set({ tripId }),
     toggle: () => set((s) => ({ open: !s.open })),
     show: () => set({ open: true }),
     close: () => set({ open: false }),

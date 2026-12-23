@@ -18,6 +18,7 @@ import { Bone } from 'components/skeleton/bones'
 import { showToast } from 'components/toast-store'
 import { useRegisterFab } from 'providers/fab-provider'
 import { fetchExpenseCategoriesWithMeta } from 'utils/api'
+import { useUrlView } from 'hooks/use-url-view'
 
 const LIST_URL = '/gustavo/settings/categories'
 const NEW_URL = `${LIST_URL}/new`
@@ -50,6 +51,7 @@ export default function CategoriesPage() {
         staleTime: staleTimes.medium,
     })
     const [sort, setSort] = useState<Sort>('used')
+    useUrlView({ sort: sort === 'used' ? null : sort }, (params) => setSort(params.get('sort') === 'az' ? 'az' : 'used'))
     const sorted = useMemo(() => sortCategories(categories ?? [], sort), [categories, sort])
     const total = useMemo(() => (categories ?? []).reduce((t, c) => t + c.usageCount, 0), [categories])
 

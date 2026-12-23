@@ -7,6 +7,9 @@ import { buildSupplementHistory } from '@/lib/health/supplement-calendar'
 import { queryKeys } from '@/lib/query-keys'
 import { HealthPageLayout } from 'components/health/health-page-layout'
 import { HealthHub } from 'components/health/hub/health-hub'
+import { HUB_WINDOWS } from '@/lib/health/hub-window'
+import { useUrlView } from 'hooks/use-url-view'
+import { oneOf } from 'utils/view-params'
 import { useHubWindowStore } from 'components/health/hub/hub-window-store'
 import { useSupplementData } from 'hooks/useSupplementData'
 import { useLogDay, useToday } from 'hooks/use-today'
@@ -29,6 +32,7 @@ export default function HealthPage() {
     const queryClient = useQueryClient()
     const window = useHubWindowStore((s) => s.window)
     const setWindow = useHubWindowStore((s) => s.setWindow)
+    useUrlView({ range: window === '30d' ? null : window }, (params) => setWindow(oneOf(params.get('range'), HUB_WINDOWS, '30d')))
 
     const { workouts, pending, workoutsPartial } = useWorkoutData()
     const { logs: weightLogs, loading: weightPending } = useWeightLogs()

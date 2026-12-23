@@ -39,6 +39,8 @@ import { addSettlement, deleteSettlement } from 'utils/api'
 import { formatUsd } from 'utils/currency'
 import { refreshTripTotals } from 'utils/expense-cache'
 import { canSettlePayment } from 'utils/permissions'
+import { useUrlView } from 'hooks/use-url-view'
+import { oneOf } from 'utils/view-params'
 
 const PLAN_OPTIONS = [
     { value: 'fewest', label: 'Fewest payments' },
@@ -74,6 +76,16 @@ export default function DebtsPage() {
     // The first payment locks the trip to its plan; until then either can be viewed
     const locked = lockedPlan(settlementRecords)
     const plan: SettlePlan = locked ?? view.plan
+    useUrlView(
+        // The person always: "you" is someone else for whoever opens the link
+        { person: String(personId), plan: locked || plan === 'fewest' ? null : plan, open: view.selected },
+        (params) =>
+            view.setView({
+                personId: params.get('person'),
+                plan: oneOf<SettlePlan, SettlePlan>(params.get('plan'), ['fewest', 'direct'], 'fewest'),
+                selected: params.get('open'),
+            })
+    )
 
     const payments = useMemo(() => planSettlements(plan, debtMap, participants), [plan, debtMap, participants])
     // The sheet explains what's left; once everything is paid it walks through

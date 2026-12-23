@@ -26,7 +26,7 @@ function isStandaloneMode(): boolean {
     )
 }
 
-export default function LoginClient({ error }: { error?: string }) {
+export default function LoginClient({ error, returnTo }: { error?: string; returnTo: string }) {
     const [isLoading, setIsLoading] = useState(false)
     const [isWaiting, setIsWaiting] = useState(false)
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -82,7 +82,7 @@ export default function LoginClient({ error }: { error?: string }) {
     const handleSignIn = async () => {
         if (!isStandaloneMode()) {
             setIsLoading(true)
-            await signIn('google', { callbackUrl: '/gustavo' })
+            await signIn('google', { callbackUrl: returnTo })
             // Only reached if redirect fails
             setIsLoading(false)
             return
@@ -119,7 +119,7 @@ export default function LoginClient({ error }: { error?: string }) {
             setIsWaiting(true)
         } catch {
             // Fallback: normal redirect (breaks standalone, but at least signs in)
-            await signIn('google', { callbackUrl: '/gustavo' })
+            await signIn('google', { callbackUrl: returnTo })
         } finally {
             setIsLoading(false)
         }

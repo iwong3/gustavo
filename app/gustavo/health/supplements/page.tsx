@@ -20,9 +20,11 @@ import { SupplementsHelp } from 'components/health/supplements/supplements-help'
 import { SupplementsSkeleton } from 'components/skeleton/health-skeletons'
 import { useStackDay } from 'hooks/use-stack-day'
 import { useDoseTaps } from 'hooks/use-supplement-dose'
+import { useUrlView } from 'hooks/use-url-view'
 import { useSupplementData } from 'hooks/useSupplementData'
 import { useRegisterFab } from 'providers/fab-provider'
 import { logDateString } from 'utils/time'
+import { dateParam, monthParam } from 'utils/view-params'
 
 const LIST_URL = '/gustavo/health/supplements'
 // Your Stack + the supplement form (the Manage pages until they're redesigned)
@@ -46,6 +48,11 @@ export default function SupplementsPage() {
     const { date: today, nightNote } = useStackDay()
     const [selected, setSelected] = useState<string | null>(null)
     const [month, setMonth] = useState(() => today.slice(0, 7))
+    useUrlView({ month: month === today.slice(0, 7) ? null : month, day: selected }, (params) => {
+        const day = dateParam(params.get('day'))
+        setMonth(monthParam(params.get('month'), today.slice(0, 7)) ?? today.slice(0, 7))
+        setSelected(day && day <= today ? day : null)
+    }, { ready: !historyPending })
 
     useEffect(() => {
         router.prefetch(STACK_URL)

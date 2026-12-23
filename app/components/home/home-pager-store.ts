@@ -5,6 +5,7 @@
 // `side` is null until Home first decides (your "Home opens on" preference),
 // then lives in memory for the session: leaving Home and coming back keeps
 // the page you were on; a fresh launch starts from the preference again.
+// The side is in Home's URL too, so a refresh keeps it.
 // The pager's side / progress come from the shared slice (side-pager-store).
 //
 // Leaf module (no component imports).

@@ -15,6 +15,7 @@ import { PrefetchOnVisible } from 'components/prefetch-on-visible'
 import { prefetchTripData } from 'utils/trip-prefetch'
 import { fetchTrips } from 'utils/api'
 import { useToday } from 'hooks/use-today'
+import { useUrlView } from 'hooks/use-url-view'
 
 import { queryKeys } from '@/lib/query-keys'
 import { isDatedTrip, sortOngoingTrips } from '@/lib/trip-dates'
@@ -94,7 +95,7 @@ export default function TripsPage() {
     const queryClient = useQueryClient()
     const router = useRouter()
 
-    const { data: trips = [], isPending: loading } = useQuery({
+    const { data: trips = [], isPending: loading, isSuccess: loaded } = useQuery({
         queryKey: queryKeys.trips.list(),
         queryFn: fetchTrips,
     })
@@ -118,16 +119,21 @@ export default function TripsPage() {
     const hasOngoing = myOngoing.length + otherOngoing.length > 0
 
     // The header's switch shows once there's an Ongoing side (decided after
-    // the load, so it doesn't flicker off while the cache restores); with
-    // none left, back to Trips
+    // the load, so it doesn't flicker off while the cache restores, or on a
+    // failed load); with none left, back to Trips
     const setHasOngoing = useTripsSideStore((st) => st.setHasOngoing)
     useEffect(() => {
-        if (loading) return
+        if (!loaded) return
         setHasOngoing(hasOngoing)
         if (!hasOngoing && useTripsSideStore.getState().side === 'ongoing') {
             useTripsSideStore.getState().setSide('trips')
         }
-    }, [loading, hasOngoing, setHasOngoing])
+    }, [loaded, hasOngoing, setHasOngoing])
+
+    const side = useTripsSideStore((st) => st.side)
+    useUrlView({ side: side === 'ongoing' ? side : null }, (params) =>
+        useTripsSideStore.getState().setSide(params.get('side') === 'ongoing' ? 'ongoing' : 'trips')
+    )
 
     // The + starts a trip; on the Ongoing side, an ongoing one (the form
     // reads the side: app/gustavo/trips/new)

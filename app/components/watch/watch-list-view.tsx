@@ -3,7 +3,7 @@
 import { Box } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { watchColors } from '@/lib/colors'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
@@ -27,6 +27,7 @@ import type { OnAddTitle } from './search-results'
 import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
 import { Faces, listTintSx } from './watch-bits'
+import { useHomeListUrl, useWatchUrlView } from './watch-url-view'
 import { useWatchViewStore, type WatchSide } from './watch-view-store'
 import { WatchedSide } from './watched-side'
 
@@ -60,9 +61,11 @@ export function WatchListView({ listId }: {
     const canEdit = canEditTitles(list?.role ?? null)
     const id = list?.id
     const openList = useWatchViewStore((s) => s.openList)
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (id) openList(id)
     }, [id, openList])
+    useWatchUrlView(id)
+    useHomeListUrl(id, !listId)
     const side = useWatchViewStore((s) => s.side) ?? 'to_watch'
     const searching = useWatchViewStore((s) => s.search.trim() !== '')
     const setSearch = useWatchViewStore((s) => s.setSearch)
@@ -91,12 +94,6 @@ export function WatchListView({ listId }: {
         },
         [setAsking, setSearch]
     )
-    // Switching sides mid-search means you want to see that side
-    const lastSide = useRef(side)
-    useEffect(() => {
-        if (lastSide.current !== side) setSearch('')
-        lastSide.current = side
-    }, [side, setSearch])
     useEffect(() => {
         if (!fresh) return
         const t = setTimeout(() => setFresh(null), FRESH_MS)

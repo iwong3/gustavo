@@ -38,6 +38,7 @@ import { tripMapBounds } from '@/lib/trip-map'
 import type { LocalSpend, TripMapCity, TripMapSummary } from '@/lib/trip-map'
 import { SlidingToggle } from 'components/sliding-toggle'
 import { FormattedMoney } from 'utils/currency'
+import { useUrlView } from 'hooks/use-url-view'
 
 const MAX_ZOOM = 18 // individual buildings
 const INITIAL_MAX_ZOOM = 9 // don't over-zoom the opening fit on a tight cluster
@@ -483,6 +484,7 @@ export function TripsMap({
         setSelectedCity(null)
         setMode(m === 'places' ? 'places' : 'cities')
     }
+    useUrlView({ view: mode === 'places' ? mode : null }, (params) => changeMode(params.get('view') ?? 'cities'))
 
     // The card's height caps the info card. Measured synchronously on mount —
     // that works even when a ResizeObserver hasn't fired (a backgrounded tab).

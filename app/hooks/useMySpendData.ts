@@ -13,11 +13,15 @@ import { expenseShareForUser } from '@/lib/spend'
 import { taxRefundUsd } from '@/lib/tax-refund'
 import { tripLengthDays } from '@/lib/trip-dates'
 import { useToday } from 'hooks/use-today'
+import { TYPING_DELAY, useUrlView } from 'hooks/use-url-view'
+import { dateParam, oneOf } from 'utils/view-params'
 import type { Expense, UserSummary } from '@/lib/types'
 
-export type MySpendDimension = 'day' | 'category' | 'location'
+const DIMENSIONS = ['day', 'category', 'location'] as const
+export type MySpendDimension = (typeof DIMENSIONS)[number]
 
-export type MySpendSort = 'date-asc' | 'date-desc' | 'amount-desc' | 'amount-asc'
+const SORTS = ['date-asc', 'date-desc', 'amount-desc', 'amount-asc'] as const
+export type MySpendSort = (typeof SORTS)[number]
 
 export type MySpendChartDatum = {
     key: string
@@ -103,6 +107,24 @@ export function useMySpendData() {
     const [filters, setFilters] = useState<MySpendFilters>(EMPTY_FILTERS)
     const [search, setSearch] = useState('')
     const [sort, setSort] = useState<MySpendSort>('date-asc')
+    useUrlView(
+        {
+            // Always: "you" is someone else for whoever opens the link
+            person: String(personId),
+            view: dimension === 'category' ? null : dimension,
+            category: filters.category,
+            place: filters.location,
+            day: filters.day,
+            sort: sort === 'date-asc' ? null : sort,
+        },
+        (params) => {
+            setPersonId(participants.find((p) => String(p.id) === params.get('person'))?.id ?? defaultPersonId)
+            setDimension(oneOf(params.get('view'), DIMENSIONS, 'category'))
+            setFilters({ category: params.get('category'), location: params.get('place'), day: dateParam(params.get('day')) })
+            setSort(oneOf(params.get('sort'), SORTS, 'date-asc'))
+        }
+    )
+    useUrlView({ q: search.trim() || null }, (params) => setSearch(params.get('q') ?? ''), { delay: TYPING_DELAY })
 
     const person: UserSummary | undefined = participants.find(
         (p) => String(p.id) === String(personId)

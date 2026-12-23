@@ -49,6 +49,7 @@ import WorkoutsCard from 'components/home/workouts-card'
 import { PrefetchOnVisible } from 'components/prefetch-on-visible'
 import { prefetchTripData } from 'utils/trip-prefetch'
 import { useApplyWorkoutRoutine } from 'components/health/workout-presets'
+import { useUrlView } from 'hooks/use-url-view'
 import { useToday } from 'hooks/use-today'
 import { useStackDay } from 'hooks/use-stack-day'
 import { useDoseTaps, useReorderStack } from 'hooks/use-supplement-dose'
@@ -437,9 +438,14 @@ export default function GustavoHomePage() {
     useEffect(() => setHasHealth(hasHealth), [hasHealth, setHasHealth])
     // First visit this session: open on your chosen page
     useEffect(() => {
-        if (side !== null || !prefs) return
+        // Read again: the URL may have just set it (below)
+        if (!prefs || useHomePagerStore.getState().side !== null) return
         setSide(prefs.homeOpensOn === 'health' && hasHealth ? 'health' : 'trips')
     }, [side, prefs, hasHealth, setSide])
+    // Always in the URL with a Health page: which side is the default is yours
+    useUrlView({ side: hasHealth || side === 'health' ? side : null }, (params) =>
+        setSide(params.get('side') === 'health' ? 'health' : 'trips')
+    )
 
     // Trips-only people get one page: no pager, no rail
     return (

@@ -40,7 +40,7 @@ on a Push / Pull / Legs / Jogging (+ Core) rotation.
 
 - **Title row:** only the List / Calendar icon toggle (`SlidingToggle` options
   take an `icon`). View / calendar window / month / filter live in
-  `components/health/workouts-view-store.ts` (in memory, like the Hub's window).
+  `components/health/workouts-view-store.ts` (in memory, like the Hub's window, and in the URL).
 - **⚡ (→ Routines) leads the routines row** in both modes.
 - **List** (`components/health/workout-log.tsx`): rotation tiles — name only,
   days since in a corner badge on Home's green / orange / red scale, tap = log

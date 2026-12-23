@@ -24,6 +24,8 @@ export type FilterActions = {
     isActive: () => boolean
     count: () => number
     selected: () => string[]
+    /** Select exactly these; ones that aren't options are ignored. */
+    select: (options: string[]) => void
     /** Deselect everything, keeping the options. This is the "All" row. */
     clear: () => void
     /** Rebuild the options, dropping any selection. Used on trip load. */
@@ -55,6 +57,9 @@ const createFilterStore = () =>
         isActive: () => countActive(get().filters) > 0,
         count: () => countActive(get().filters),
         selected: () => selectedOptions(get().filters),
+
+        select: (options) =>
+            set((s) => ({ filters: new Map(Array.from(s.filters.keys(), (o) => [o, options.includes(o)])) })),
 
         clear: () =>
             set((s) => {
