@@ -16,7 +16,7 @@ import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
 import {
-    Chip, EmptyNote, HAIRLINE, LIST_TINT, Scores, SectionHead, StubButton, Ticket, ticketListSx, ticketPanelSx,
+    Chip, DetailsWithScores, EmptyNote, HAIRLINE, LIST_TINT, Scores, SectionHead, StubButton, Ticket, ticketListSx, ticketPanelSx,
 } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 import { WhenWatched } from './when-watched'
@@ -67,13 +67,16 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
                 )
             }
             below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
-            <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{[where, title.providers[0]].filter(Boolean).join(' · ')}</Box>
+            <DetailsWithScores title={title}>{season ? where : [where, title.providers[0]].filter(Boolean).join(' · ')}</DetailsWithScores>
             {season && (
-                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
-                    <Box
-                        style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
-                        sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
-                    />
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 7 }}>
+                    <Box sx={{ flex: 1, height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
+                        <Box
+                            style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
+                            sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
+                        />
+                    </Box>
+                    {title.providers[0] && <Box sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap' }}>{title.providers[0]}</Box>}
                 </Box>
             )}
         </Ticket>

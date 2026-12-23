@@ -94,7 +94,9 @@ Games, so pages and data don't depend on it.
   sit beside it.
 - **Titles are tickets** (`Ticket` in `watch-bits.tsx`) on both sides and in
   search: the stub past the dashed line acts (mark watched, next episode, Add),
-  and is the date once watched. On a title's page, seasons and strips sit
+  and is the date once watched. Scores show on every row; on Watching now and
+  Watched they sit beside the details (`DetailsWithScores`), never on a line of
+  their own, so rows don't get taller. On a title's page, seasons and strips sit
   straight on the page, edge to edge (`flatListSx` / `bandSx`): no cards inside
   cards.
 - **List color** (list form, `LIST_COLORS`): the card on Lists, the header chip,

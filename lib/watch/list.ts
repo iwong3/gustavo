@@ -84,11 +84,14 @@ export function runtimeText(minutes: number | null): string | null {
 }
 
 /** "2 seasons, 24 episodes" or "1h 46m". */
+export const seasonsText = (t: MediaTitle) => (t.seasons.length ? count(t.seasons.length, 'season') : null)
+
 export function lengthText(t: MediaTitle): string | null {
     if (t.mediaType === 'movie') return runtimeText(t.runtimeMinutes)
-    if (!t.seasons.length) return null
+    const seasons = seasonsText(t)
+    if (!seasons) return null
     const episodes = t.seasons.reduce((n, s) => n + s.episodes, 0)
-    return `${count(t.seasons.length, 'season')}, ${count(episodes, 'episode')}`
+    return `${seasons}, ${count(episodes, 'episode')}`
 }
 
 export const kindText = (type: MediaType) => (type === 'movie' ? 'Movie' : 'TV')

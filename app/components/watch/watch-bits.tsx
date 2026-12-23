@@ -230,6 +230,17 @@ export function Scores({ title }: { title: MediaTitle }) {
     )
 }
 
+/** A row's one line of details, scores at its right end. The scores never make
+ *  it taller; the text gives way when both don't fit. */
+export function DetailsWithScores({ title, children }: { title: MediaTitle; children: ReactNode }) {
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: colors.primaryBrown }}>
+            <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</Box>
+            <Box sx={{ flexShrink: 0, marginTop: '-6px', color: colors.primaryBlack }}><Scores title={title} /></Box>
+        </Box>
+    )
+}
+
 export const RATING_LABELS: Record<WatchRating, string> = {
     down: 'Not for me',
     up: 'Liked it',
