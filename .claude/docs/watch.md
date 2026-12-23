@@ -61,7 +61,8 @@ Games, so pages and data don't depend on it.
   `ParticipantsField`, shared with the trip form.
 - **List screen** — SidePager: To watch | Watched (header `WatchSideRail`). A row's
   check opens the week strip on today (`WhenWatched`), so marking watched is
-  always two taps; then `RatePrompt` shows for 6s.
+  always two taps ("No date" there marks it watched
+  without one; those sit last on Watched, under "No date"); then `RatePrompt` shows for 6s.
 - **One search field** on top (`watch-search.tsx`) covers both your list and
   TMDB: results take the lists' place, best match first, each saying where you
   have it, other lists included. "On your lists" narrows it (local, instant). Adding returns to the
@@ -73,7 +74,7 @@ Games, so pages and data don't depend on it.
   list it was opened from (`useTitleHref`), and back returns there. "Your lists"
   adds it to another one.
 - **Status** has no control of its own: a movie is "Mark watched", then one
-  "Watched <date> · Edit" line. Shows follow their episodes. Movies are never
+  "Watched <date> · Edit" line (Edit can change or remove the date). Shows follow their episodes. Movies are never
   "watching" (`isWatching`; older saves may still say so).
 - **Rating** (`RatingPicker`): your icon beside the poster, expanding into all
   three when tapped. Its box is as tall as the person's icon. Others on the list

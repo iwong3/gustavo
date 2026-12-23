@@ -72,6 +72,14 @@ describe('status changes', () => {
         expect(withStatus(item(done), 'to_watch', TODAY)).toMatchObject({ progress: null, watchedOn: null })
     })
 
+    it('watched with no date stays undated, and groups last', () => {
+        const undated = item(withStatus(item(), 'watched', null))
+        expect(undated).toMatchObject({ status: 'watched', watchedOn: null, progress: { season: 2, episode: 2 } })
+        expect(withProgress(undated, { season: 2, episode: 2 }, TODAY).watchedOn).toBeNull()
+        const dated = item({ id: '2', status: 'watched', watchedOn: '2020-01-01' })
+        expect(groupByMonth([undated, dated]).map((g) => g.key)).toEqual(['2020-01', ''])
+    })
+
     it('re-tapping the current status changes nothing', () => {
         const watched = item({ status: 'watched', watchedOn: '2026-01-01' })
         expect(withStatus(watched, 'watched', TODAY).watchedOn).toBe('2026-01-01')

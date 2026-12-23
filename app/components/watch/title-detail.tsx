@@ -158,8 +158,19 @@ function Status({ item, saved, canEdit, onChange }: {
                             max={today}
                             onChange={(d) => d && onChange({ status: 'watched', progress: item.progress, watchedOn: d })}
                         />
-                        <Box component="button" type="button" onClick={() => set(withStatus(item, 'to_watch', today))} sx={{ ...linkButtonSx, alignSelf: 'flex-start' }}>
-                            Move back to To watch
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Box component="button" type="button" onClick={() => set(withStatus(item, 'to_watch', today))} sx={linkButtonSx}>
+                                Move back to To watch
+                            </Box>
+                            {item.watchedOn && (
+                                <Box
+                                    component="button"
+                                    type="button"
+                                    onClick={() => onChange({ status: 'watched', progress: item.progress, watchedOn: null })}
+                                    sx={linkButtonSx}>
+                                    Remove date
+                                </Box>
+                            )}
                         </Box>
                     </Box>
                 )}
