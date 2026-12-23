@@ -1,12 +1,13 @@
 // OMDb: IMDb rating and Rotten Tomatoes score, by IMDb id. Server-only.
 // Scores are a bonus — every failure (no key, daily limit, unknown title)
-// is a null, never an error, so it can't block saving a title.
+// is a null, never an error, so it can't block saving a title. Refusals are
+// logged: a key that isn't activated otherwise looks like titles with no scores.
 
 const TIMEOUT_MS = 4000
 
 export type Scores = { imdbRating: number | null; rtScore: number | null }
 
-type RawOmdb = { Response?: string; imdbRating?: string; Ratings?: { Source: string; Value: string }[] }
+type RawOmdb = { Response?: string; Error?: string; imdbRating?: string; Ratings?: { Source: string; Value: string }[] }
 
 /** Pure; missing scores come back as the string "N/A". */
 export function mapScores(raw: RawOmdb): Scores {
@@ -27,10 +28,13 @@ export async function fetchScores(imdbId: string): Promise<Scores | null> {
         const res = await fetch(`https://www.omdbapi.com/?${params}`, {
             signal: AbortSignal.timeout(TIMEOUT_MS),
         })
-        if (!res.ok) return null
-        const raw = (await res.json()) as RawOmdb
-        return raw.Response === 'True' ? mapScores(raw) : null
-    } catch {
+        // Refusals carry their reason in the body too ("Invalid API key!")
+        const raw = (await res.json().catch(() => ({}))) as RawOmdb
+        if (res.ok && raw.Response === 'True') return mapScores(raw)
+        console.error(`OMDb gave no scores for ${imdbId}: ${res.status} ${raw.Error ?? ''}`)
+        return null
+    } catch (err) {
+        console.error(`OMDb didn't answer for ${imdbId}:`, err instanceof Error ? err.name : err)
         return null
     }
 }

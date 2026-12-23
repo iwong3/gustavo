@@ -14,12 +14,12 @@ import { fetchTmdbDetails, tmdbConfigured } from './tmdb'
 import type { MediaTitle } from './types'
 
 const REFRESH_DAYS = 30
-const REFRESH_BATCH = 5
+const REFRESH_BATCH = 20
 
-// Scores OMDb never answered for are asked again after a day, not a month
+// Scores OMDb never answered for are asked again after an hour, not a month
 const STALE_SQL = `(
     t.fetched_at < now() - interval '${REFRESH_DAYS} days'
-    OR (t.scores_fetched_at IS NULL AND t.imdb_id IS NOT NULL AND t.fetched_at < now() - interval '1 day')
+    OR (t.scores_fetched_at IS NULL AND t.imdb_id IS NOT NULL AND t.fetched_at < now() - interval '1 hour')
 )`
 
 /** Columns for mapTitle; the table is aliased `t`. */

@@ -18,9 +18,11 @@ Games, so pages and data don't depend on it.
   `OMDB_API_KEY`): IMDb + Rotten Tomatoes scores by IMDb id. OMDb never blocks
   anything: no key, limit reached or unknown title just means no scores.
 - **Refresh** (`lib/watch/titles.ts`): data over 30 days old is re-fetched when
-  the title is opened, plus up to 5 stale titles in the background (`after`)
+  the title is opened, plus up to 20 stale titles in the background (`after`)
   each time anyone loads their list. TMDB limits how long data may be cached
-  (about 6 months). Missing scores are retried after a day.
+  (about 6 months). Scores OMDb didn't answer for are
+  retried after an hour, and its refusals are logged. No RT score is usually
+  OMDb not having one (most shows).
 - Titles are stored only when saved; opening a search result reads TMDB live.
 - Covers load straight from `image.tmdb.org`, not next/image or Blob (quotas).
 
