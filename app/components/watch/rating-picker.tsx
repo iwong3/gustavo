@@ -3,7 +3,7 @@
 /**
  * RatingPicker — your rating as one icon that grows into all three choices.
  * At rest only the chosen icon shows; tapping it slides the other two out
- * from either side, and choosing slides them back in. Not rated yet = open.
+ * inside one rounded box, and choosing slides them back in. Not rated yet = open.
  * Tapping the current one while open clears it; tapping elsewhere closes it.
  */
 import { Box } from '@mui/material'
@@ -22,16 +22,13 @@ const PAD_Y = (TAP - RATING_SIZE) / 2
 const EASE = '220ms cubic-bezier(0.22, 1, 0.36, 1)'
 const calm = { '@media (prefers-reduced-motion: reduce)': { transition: 'none' } } as const
 
-export function RatingPicker({ value, onChange, variant = 'pill' }: {
+export function RatingPicker({ value, onChange }: {
     value: WatchRating | null
     onChange: (rating: WatchRating | null) => void
-    /** pill: one rounded box around the open choices; bare: icons only. */
-    variant?: 'pill' | 'bare'
 }) {
     const [editing, setEditing] = useState(false)
     const rootRef = useRef<HTMLDivElement>(null)
     const open = editing || value === null
-    const boxed = open && variant === 'pill'
 
     useEffect(() => {
         if (!editing) return
@@ -65,7 +62,7 @@ export function RatingPicker({ value, onChange, variant = 'pill' }: {
                     borderRadius: `${RATING_SIZE / 2}px`,
                     backgroundColor: colors.primaryWhite,
                     boxShadow: `1px 1px 0px ${colors.primaryBlack}`,
-                    opacity: boxed ? 1 : 0,
+                    opacity: open ? 1 : 0,
                     transition: `opacity ${EASE}`,
                     ...calm,
                 }}
@@ -106,7 +103,7 @@ export function RatingPicker({ value, onChange, variant = 'pill' }: {
                                 right: i === 2 ? 1 : 0,
                                 borderRadius: i === 0 ? '15px 0 0 15px' : i === 2 ? '0 15px 15px 0' : 0,
                                 backgroundColor: colors.primaryYellow,
-                                opacity: boxed && on ? 1 : 0,
+                                opacity: open && on ? 1 : 0,
                                 transition: `opacity ${EASE}`,
                                 ...calm,
                             }}
@@ -114,7 +111,7 @@ export function RatingPicker({ value, onChange, variant = 'pill' }: {
                         <Box
                             component="span"
                             sx={{ 'position': 'relative', 'display': 'flex', 'flexShrink': 0, 'transition': 'transform 0.1s', 'button:active > &': { transform: 'scale(0.88)' } }}>
-                            <RatingIcon rating={r} size={19} fill={on && !boxed ? colors.primaryYellow : colors.primaryWhite} />
+                            <RatingIcon rating={r} size={19} fill={on && !open ? colors.primaryYellow : colors.primaryWhite} />
                         </Box>
                     </Box>
                 )

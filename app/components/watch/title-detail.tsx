@@ -45,11 +45,10 @@ function yearsText(t: MediaTitle): string | null {
     return t.endYear === t.year ? `${t.year}, ended` : `${t.year}–${t.endYear}, ended`
 }
 
-function MyRating({ me, value, onChange, variant }: {
+function MyRating({ me, value, onChange }: {
     me: Person | null
     value: WatchRating | null
     onChange: (rating: WatchRating | null) => void
-    variant?: 'pill' | 'bare'
 }) {
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: RATING_SIZE, marginTop: 0.25 }}>
@@ -63,7 +62,7 @@ function MyRating({ me, value, onChange, variant }: {
                     />
                 )}
             </Box>
-            <RatingPicker value={value} onChange={onChange} variant={variant} />
+            <RatingPicker value={value} onChange={onChange} />
         </Box>
     )
 }
@@ -405,14 +404,12 @@ function Facts({ title }: { title: MediaTitle }) {
     )
 }
 
-export function TitleDetail({ item, saved, me, ratingVariant, onChange }: {
+export function TitleDetail({ item, saved, me, onChange }: {
     /** Not saved yet → a blank To watch item around the title. */
     item: WatchItem
     saved: boolean
     /** The signed-in person; null while loading. */
     me: Person | null
-    /** Gallery only, until a style is picked. */
-    ratingVariant?: 'pill' | 'bare'
     /** Saves the title too, when it isn't yet. */
     onChange: (state: WatchState) => void
 }) {
@@ -429,7 +426,6 @@ export function TitleDetail({ item, saved, me, ratingVariant, onChange }: {
                         me={me}
                         value={rating}
                         onChange={(r) => onChange({ status, watchedOn, progress, rating: r })}
-                        variant={ratingVariant}
                     />
                 )}
             </Hero>
