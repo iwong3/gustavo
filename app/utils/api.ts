@@ -134,7 +134,7 @@ export type AddExpenseData = {
     date: string // YYYY-MM-DD
     cost: number
     currency: string
-    category_id?: number
+    category_id?: number | null // null clears it on update
     // People are user ids (strings — BIGINT), checked against the trip's
     // participants server-side (lib/expense-people.ts). Never first names:
     // two people can share one.
@@ -249,6 +249,9 @@ export type AddSettlementData = {
     amountUsd: number
     /** The plan it's settled under — the API rejects mixing plans (409). */
     plan: SettlePlan
+    /** Ids of the payments on screen that involve either person. The API
+     *  refuses (409) if that has changed, so one debt isn't settled twice. */
+    seenPaymentIds: string[]
     note?: string
     settledOn?: string // YYYY-MM-DD, defaults to today server-side
 }

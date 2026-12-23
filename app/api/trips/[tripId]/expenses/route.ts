@@ -6,6 +6,7 @@ import { withAuditUser } from '@/lib/db-audit'
 import { isValidExchangeFee } from '@/lib/spend'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
 import { getUserTripRole, getTripAccess, canAddExpense, canViewTrip } from '@/lib/permissions'
+import { findOrAddLocation } from '@/lib/trip-locations'
 import { upsertPlaceDetails, type PlaceUpsertBody } from '@/lib/place-details'
 import {
     effectiveCovered,
@@ -126,17 +127,8 @@ export async function POST(
                 participantIds,
             })
 
-            // Resolve location name → location ID (optional)
-            let locationId: number | null = null
-            if (body.location) {
-                const locRes = await client.query(
-                    `SELECT id FROM locations WHERE name = $1 AND trip_id = $2 AND deleted_at IS NULL LIMIT 1`,
-                    [body.location, id]
-                )
-                if (locRes.rows.length > 0) {
-                    locationId = locRes.rows[0].id
-                }
-            }
+            // Location name → id (optional), adding a city new to the trip
+            const locationId = body.location ? await findOrAddLocation(client, id, body.location) : null
 
             // Cache the picked place (no-op when the expense has no place)
             await upsertPlaceDetails(client, body)

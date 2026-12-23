@@ -424,7 +424,7 @@ users 1──* settlements (from_user_id, to_user_id, created_by)
 - **owner** — exactly one per trip (the creator). Everything an admin can do, plus delete the trip. Can never be removed or have their role changed.
 - **admin** — edit the trip, manage roles (grant/change admin/editor/viewer), add/remove anyone but the owner.
 - **editor** — edit the trip, add/edit/delete any expense, manage locations, add/remove editors and viewers. No role management: can't grant admin, remove an admin, or change roles.
-- **viewer** — can add expenses and edit/delete only their own (where `reported_by = current user`).
+- **viewer** — can add expenses and edit/delete only their own (where `reported_by = current user`). Can't manage locations, but saving an expense adds its city if the trip doesn't have it (`lib/trip-locations.ts`).
 - Nobody can change their own role (role route). New participants get admin/editor/viewer only — never `owner`. Enforced server-side in `participants/route.ts` + `participants/[userId]/role/route.ts`; the trip form hides what the server would refuse.
 
 ### Trip visibility

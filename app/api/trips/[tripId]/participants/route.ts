@@ -79,8 +79,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
 // ── DELETE: Remove participant from trip (set left_at) ──
 
-/** Refused: the person is still on this trip's expenses (answered 409). */
-class OnExpensesError extends Error {}
+/** Refused: the person is still on this trip's expenses or payments (409). */
+class StillOnTripError extends Error {}
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const { tripId } = await params
@@ -136,8 +136,25 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
             )
             const { count, first_name } = onExpenses.rows[0]
             if (count > 0) {
-                throw new OnExpensesError(
+                throw new StillOnTripError(
                     `${first_name || 'This person'} is on ${count === 1 ? '1 expense' : `${count} expenses`} in this trip. Take them off ${count === 1 ? 'it' : 'those'} first, or their debts would drop off the debts page.`
+                )
+            }
+
+            // Same for recorded payments: only their half would drop out,
+            // leaving whoever they paid (or were paid by) out of balance
+            const onPayments = await client.query(
+                `SELECT COUNT(*)::int AS count, MAX(split_part(u.name, ' ', 1)) AS first_name
+                 FROM settlements s
+                 JOIN users u ON u.id = $2
+                 WHERE s.trip_id = $1 AND s.deleted_at IS NULL
+                   AND (s.from_user_id = $2 OR s.to_user_id = $2)`,
+                [id, body.userId]
+            )
+            const payments = onPayments.rows[0]
+            if (payments.count > 0) {
+                throw new StillOnTripError(
+                    `${payments.first_name || 'This person'} has ${payments.count === 1 ? 'a recorded payment' : `${payments.count} recorded payments`} on this trip. Undo ${payments.count === 1 ? 'it' : 'them'} on the debts page first.`
                 )
             }
 
@@ -150,7 +167,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 
         return NextResponse.json({ success: true })
     } catch (err) {
-        if (err instanceof OnExpensesError) {
+        if (err instanceof StillOnTripError) {
             return NextResponse.json({ error: err.message }, { status: 409 })
         }
         if (err instanceof Error && err.message === 'NOT_FOUND') {

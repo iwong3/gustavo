@@ -382,6 +382,7 @@ export default function WorkoutForm({
                 // Edit moved it onto a day that already has a workout (one per day)
                 const body = (await res.json().catch(() => null)) as { error?: string } | null
                 setError(body?.error ?? 'That day already has a workout.')
+                setSaving(false)
                 return
             }
             if (!res.ok) throw new Error('Save failed')
@@ -400,9 +401,10 @@ export default function WorkoutForm({
             onSuccess()
         } catch {
             setError('Could not save the workout. Please try again.')
-        } finally {
             setSaving(false)
         }
+        // Stays busy on success: the page is navigating away, and a second
+        // tap in the meantime would save again.
     }, [
         date,
         selectedIds,

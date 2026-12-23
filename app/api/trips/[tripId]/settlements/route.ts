@@ -5,6 +5,9 @@ import { requireAuthWithUserId } from '@/lib/api-helpers'
 import { getUserTripRole, getTripAccess, canSettlePayment, canViewTrip } from '@/lib/permissions'
 import { isSettlePlan, planOf } from '@/lib/debt-proof'
 
+/** Refused: these two's payments changed since the client loaded (409). */
+class PaymentsChangedError extends Error {}
+
 export async function GET(
     _request: NextRequest,
     { params }: { params: Promise<{ tripId: string }> }
@@ -91,6 +94,11 @@ export async function POST(
             ? body.settledOn
             : null // DB defaults to CURRENT_DATE
 
+    // Absent from app versions older than the check: those skip it
+    const seen: Set<string> | null = Array.isArray(body.seenPaymentIds)
+        ? new Set(body.seenPaymentIds.map(String))
+        : null
+
     if (!/^\d+$/.test(fromUserId) || !/^\d+$/.test(toUserId)) {
         return NextResponse.json({ error: 'Invalid payer or receiver' }, { status: 400 })
     }
@@ -125,6 +133,23 @@ export async function POST(
                 [id]
             )
             if (live.rows.length > 0 && live.rows[0].plan !== plan) return null
+            // Settled from an out-of-date screen (say payer and receiver both
+            // tapped): a second payment would flip the debt the other way.
+            // Payments between other people don't matter here.
+            if (seen) {
+                const current = await client.query(
+                    `SELECT id FROM settlements
+                     WHERE trip_id = $1 AND deleted_at IS NULL
+                       AND (from_user_id = ANY($2::bigint[]) OR to_user_id = ANY($2::bigint[]))`,
+                    [id, [fromUserId, toUserId]]
+                )
+                if (
+                    current.rows.length !== seen.size ||
+                    current.rows.some((r) => !seen.has(String(r.id)))
+                ) {
+                    throw new PaymentsChangedError()
+                }
+            }
             const ins = await client.query(
                 `INSERT INTO settlements (trip_id, from_user_id, to_user_id, amount_usd, plan, note, settled_on, created_by)
                  VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7::date, CURRENT_DATE), $8)
@@ -141,6 +166,12 @@ export async function POST(
         }
         return NextResponse.json({ id: created.id }, { status: 201 })
     } catch (err) {
+        if (err instanceof PaymentsChangedError) {
+            return NextResponse.json(
+                { error: 'Someone just updated these payments. Check the new amounts, then try again.' },
+                { status: 409 }
+            )
+        }
         console.error('Error creating settlement:', err)
         const message = err instanceof Error ? err.message : 'Unknown error'
         return NextResponse.json({ error: message }, { status: 500 })

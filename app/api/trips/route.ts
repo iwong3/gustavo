@@ -4,6 +4,7 @@ import { withAuditUser } from '@/lib/db-audit'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
 import { computeTripStats, type SpendExpense } from '@/lib/spend'
 import { isCustomLeftover } from '@/lib/expense-shares'
+import { assertTripNameFree, TripNameTakenError, tripSlug } from '@/lib/trip-name'
 import type { TripRole } from '@/lib/permissions'
 import type { TripStats } from '@/lib/types'
 
@@ -347,10 +348,6 @@ type CreateTripBody = {
 // Roles a trip's creator (its owner) can hand out — never a second owner
 const GRANTABLE_ROLES = new Set(['admin', 'editor', 'viewer'])
 
-function slugify(name: string): string {
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-}
-
 export async function POST(request: NextRequest) {
     const authUser = await requireAuthWithUserId()
     if (!authUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -368,10 +365,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid dates' }, { status: 400 })
     }
 
-    const slug = body.slug || slugify(body.name)
-
     try {
-        const tripId = await withAuditUser(creatorId, async (client) => {
+        const { tripId, slug } = await withAuditUser(creatorId, async (client) => {
+            await assertTripNameFree(client, body.name)
+            const slugsRes = await client.query('SELECT slug FROM trips WHERE deleted_at IS NULL')
+            const slug = tripSlug(body.slug || body.name, slugsRes.rows.map((r) => r.slug))
+
             // Get user's default preferences
             const prefsRes = await client.query(
                 'SELECT default_trip_visibility, default_participant_role FROM users WHERE id = $1',
@@ -435,13 +434,15 @@ export async function POST(request: NextRequest) {
                 }
             }
 
-            return newTripId
+            return { tripId: newTripId, slug }
         })
 
         return NextResponse.json({ id: tripId, slug }, { status: 201 })
     } catch (err) {
+        if (err instanceof TripNameTakenError) {
+            return NextResponse.json({ error: err.message }, { status: 400 })
+        }
         console.error('Error creating trip:', err)
-        const message = err instanceof Error ? err.message : 'Failed to create trip'
-        return NextResponse.json({ error: message }, { status: 500 })
+        return NextResponse.json({ error: 'Failed to create trip' }, { status: 500 })
     }
 }

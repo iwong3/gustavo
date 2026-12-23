@@ -6,6 +6,7 @@ import { canonicalTaxRefundCompany } from '@/lib/tax-refund-db'
 import { withAuditUser } from '@/lib/db-audit'
 import { isValidExchangeFee } from '@/lib/spend'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
+import { findOrAddLocation } from '@/lib/trip-locations'
 import { getUserTripRole, canEditExpense, canDeleteExpense } from '@/lib/permissions'
 import { occMatchSql, occTokensMatch } from '@/lib/occ'
 import { upsertPlaceDetails, type PlaceUpsertBody } from '@/lib/place-details'
@@ -167,12 +168,18 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                     sets.push(`location_id = $${idx++}`)
                     values.push(null)
                 } else {
-                    const locRes = await client.query(
-                        'SELECT id FROM locations WHERE name = $1 AND trip_id = $2 AND deleted_at IS NULL LIMIT 1',
-                        [body.location, tripIdNum]
+                    // Unchanged → left alone, so saving an expense doesn't
+                    // bring back a location since deleted from the trip
+                    const current = await client.query(
+                        `SELECT l.name FROM expenses e JOIN locations l ON l.id = e.location_id
+                         WHERE e.id = $1`,
+                        [expenseIdNum]
                     )
-                    sets.push(`location_id = $${idx++}`)
-                    values.push(locRes.rows.length > 0 ? locRes.rows[0].id : null)
+                    if (current.rows[0]?.name !== body.location) {
+                        const locationId = await findOrAddLocation(client, tripIdNum, body.location)
+                        sets.push(`location_id = $${idx++}`)
+                        values.push(locationId)
+                    }
                 }
             }
 

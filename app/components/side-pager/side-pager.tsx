@@ -12,6 +12,10 @@
  * of the screen (wherever you'd scrolled to), and on commit the two swap
  * roles and the scroll position shifts to match, so nothing jumps.
  *
+ * The swipe works anywhere on the page, not just on the sides' content: a
+ * short or empty side would leave only a sliver to swipe on. So the gesture
+ * listens on the page's scroller.
+ *
  * Gestures follow the code guide's Touch Gesture Conventions: axis-lock,
  * `touch-action: pan-y`, preventDefault once owned, and yield to anything
  * inside that claimed the drag first — supplement rows (Undo), the Latest
@@ -95,6 +99,7 @@ export default function SidePager<S extends string>({
         if (!wrap || !leftEl || !rightEl) return
         const els = [leftEl, rightEl]
         const scroller = document.getElementById('main-scroll')
+        const area = scroller ?? wrap
         const state = store.getState
         const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
         const width = () => wrap.clientWidth || 1
@@ -183,7 +188,11 @@ export default function SidePager<S extends string>({
         const onStart = (e: TouchEvent) => {
             axis = null
             owned = false
-            yielded = e.touches.length !== 1
+            // A drag in the field being typed in moves its cursor
+            const typing =
+                e.target === document.activeElement &&
+                (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+            yielded = e.touches.length !== 1 || typing
             if (yielded) return
             const t = e.touches[0]
             startX = lastX = t.clientX
@@ -191,7 +200,7 @@ export default function SidePager<S extends string>({
             lastT = e.timeStamp
             velocity = 0
             dx = 0
-            sideways = sidewaysScroller(e.target, wrap)
+            sideways = sidewaysScroller(e.target, area)
         }
 
         const onMove = (e: TouchEvent) => {
@@ -262,15 +271,18 @@ export default function SidePager<S extends string>({
             }
         }
 
-        wrap.addEventListener('touchstart', onStart, { passive: true })
-        wrap.addEventListener('touchmove', onMove, { passive: false })
-        wrap.addEventListener('touchend', onEnd, { passive: true })
-        wrap.addEventListener('touchcancel', onEnd, { passive: true })
+        const touchAction = area.style.touchAction
+        area.style.touchAction = 'pan-y'
+        area.addEventListener('touchstart', onStart, { passive: true })
+        area.addEventListener('touchmove', onMove, { passive: false })
+        area.addEventListener('touchend', onEnd, { passive: true })
+        area.addEventListener('touchcancel', onEnd, { passive: true })
         return () => {
-            wrap.removeEventListener('touchstart', onStart)
-            wrap.removeEventListener('touchmove', onMove)
-            wrap.removeEventListener('touchend', onEnd)
-            wrap.removeEventListener('touchcancel', onEnd)
+            area.style.touchAction = touchAction
+            area.removeEventListener('touchstart', onStart)
+            area.removeEventListener('touchmove', onMove)
+            area.removeEventListener('touchend', onEnd)
+            area.removeEventListener('touchcancel', onEnd)
             if (timerRef.current !== null) window.clearTimeout(timerRef.current)
             controlRef.current = null
         }

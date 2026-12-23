@@ -15,7 +15,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             )
             return res.rows.length > 0
         },
-        authorized: ({ auth }) => !!auth,
+        // Pages go to /login. API calls get a 401: fetch follows a redirect to
+        // the login page and sees its 200, so a save looked like it worked.
+        authorized: ({ auth, request }) => {
+            if (auth) return true
+            if (!request.nextUrl.pathname.startsWith('/api/')) return false
+            return Response.json(
+                { error: "You're signed out. Sign in again to save." },
+                { status: 401 }
+            )
+        },
     },
     pages: {
         signIn: '/login',

@@ -19,6 +19,7 @@ import { useExitTo } from 'hooks/use-exit-to'
 import { GoneState } from 'components/gone-state'
 import { queryKeys } from '@/lib/query-keys'
 import { tripTools } from '@/lib/trip-tools'
+import { refreshTripTotals } from 'utils/expense-cache'
 
 export default function TripLayout({ children }: { children: React.ReactNode }) {
     const { slug } = useParams<{ slug: string }>()
@@ -113,6 +114,7 @@ export default function TripLayout({ children }: { children: React.ReactNode }) 
 
     const refreshData = useCallback(async () => {
         if (!trip) return
+        refreshTripTotals(queryClient)
         // Parent key: refreshes expenses, settlements, locations together
         await queryClient.invalidateQueries({
             queryKey: queryKeys.trips.detail(trip.id),

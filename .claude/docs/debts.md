@@ -68,7 +68,11 @@ trusting the math, so every screen here is built to be checkable.
   pays whom).
 - **Settle** is one tap + Undo on the toast (optimistic cache update). Only
   payer, receiver, or trip owner/admin can settle or undo
-  (`canSettlePayment`, enforced server-side too).
+  (`canSettlePayment`, enforced server-side too). The client sends the
+  payments it saw between or involving the two (`seenPaymentIds`); if that has
+  changed the API answers 409, so two stale screens can't settle a debt twice.
+- **Someone with recorded payments can't be removed** from the trip (same as
+  someone on its expenses): undo the payments first.
 - **Expense list rows** are the Expenses page's own `ExpenseRow` plus a
   `trailing` debt column (unsigned amount in red/green, 👥 split count, 🎁 if
   someone was treated), 12px even padding around a dashed divider, one

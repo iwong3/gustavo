@@ -507,7 +507,8 @@ export default function TripForm({
                     <PageInfoSection title="Participants & roles">
                         Everyone splitting costs. Each person has a role:{' '}
                         <b>Admin</b> manages the trip and roles, <b>Editor</b>{' '}
-                        adds and edits expenses, <b>Viewer</b> can only look.
+                        edits the trip and anyone&apos;s expenses,{' '}
+                        <b>Viewer</b> adds expenses and edits only their own.
                     </PageInfoSection>
                     <PageInfoSection title="Trip visibility">
                         <b>Participants only</b> — just the people on the trip

@@ -87,9 +87,10 @@ export default function WeightForm({ mode, log, onCancel, onSuccess }: Props) {
         } catch (err) {
             console.error('Failed to save weight log:', err)
             setError('Could not save the weight. Please try again.')
-        } finally {
             setSaving(false)
         }
+        // Stays busy on success: the page is navigating away, and a second
+        // tap in the meantime would save again.
     }, [date, weightValid, weightNum, isEdit, log, queryClient, onSuccess])
 
     return (

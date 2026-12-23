@@ -27,9 +27,8 @@ export function useAccessGuard() {
             try {
                 const res = await fetch('/api/users/me')
                 // Removed from the allowlist → the route's 401. No session at
-                // all → middleware redirects to /login, which fetch follows.
-                const toLogin = res.redirected && new URL(res.url).pathname === '/login'
-                if (res.status === 401 || toLogin) {
+                // all → the middleware's 401 (app/auth.ts).
+                if (res.status === 401) {
                     signingOut = true
                     await signOutAndClear()
                 }

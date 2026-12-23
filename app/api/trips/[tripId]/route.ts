@@ -3,6 +3,7 @@ import { withAuditUser } from '@/lib/db-audit'
 import { requireAuthWithUserId } from '@/lib/api-helpers'
 import { getUserTripRole, canEditTrip, canDeleteTrip } from '@/lib/permissions'
 import { occMatchSql, occTokensMatch } from '@/lib/occ'
+import { assertTripNameFree, TripNameTakenError } from '@/lib/trip-name'
 
 type RouteParams = { params: Promise<{ tripId: string }> }
 
@@ -56,7 +57,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     try {
         await withAuditUser(userId, async (client) => {
             const existing = await client.query(
-                'SELECT id, updated_at FROM trips WHERE id = $1 AND deleted_at IS NULL',
+                'SELECT id, name, updated_at FROM trips WHERE id = $1 AND deleted_at IS NULL',
                 [id]
             )
             if (existing.rows.length === 0) {
@@ -67,6 +68,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                 !occTokensMatch(existing.rows[0].updated_at, body.expectedUpdatedAt)
             ) {
                 throw new Error('CONFLICT')
+            }
+            // Only a rename is checked, so an older duplicate can still be edited
+            if (body.name !== undefined && body.name !== existing.rows[0].name) {
+                await assertTripNameFree(client, body.name, id)
             }
 
             const sets: string[] = []
@@ -154,6 +159,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                 { error: 'conflict', message: 'This trip was changed by someone else.' },
                 { status: 409 }
             )
+        }
+        // 400, not 409: the form reads a 409 as "changed by someone else"
+        if (err instanceof TripNameTakenError) {
+            return NextResponse.json({ error: err.message }, { status: 400 })
         }
         console.error('Error updating trip:', err)
         return NextResponse.json({ error: 'Failed to update trip' }, { status: 500 })

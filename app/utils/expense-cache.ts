@@ -8,6 +8,16 @@ import type { Expense } from '@/lib/types'
 // Ids compared as strings (BIGINTs arrive as strings at runtime).
 
 /**
+ * Refresh what sums up a trip elsewhere: the trips list (balances, spent
+ * today — Home and Trips) and the map. The list is off screen while you're
+ * in a trip, so it's refetched now rather than when you land on it.
+ */
+export function refreshTripTotals(queryClient: QueryClient) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list(), refetchType: 'all' })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.trips.map() })
+}
+
+/**
  * Remove an expense from the cached list. Returns an undo that puts the
  * previous list back (for when the delete request then fails).
  */

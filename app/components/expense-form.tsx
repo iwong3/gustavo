@@ -22,6 +22,7 @@ import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { colors, pressIconSx, pressTextSx, toneColors } from '@/lib/colors'
 import { expenseShares, leftoverModeOf, type CustomLeftover } from '@/lib/expense-shares'
 import { findPossibleDuplicates } from '@/lib/expense-duplicates'
+import { computeBlendedRates } from '@/lib/spend'
 import { derivePlaceCity } from '@/lib/place-display'
 import type { PlaceDetails } from '@/lib/types'
 import {
@@ -43,6 +44,7 @@ import { FormDateField } from 'components/form-date-field'
 import { FormPage } from 'components/form-page'
 import PlaceAutocomplete from 'components/place-autocomplete'
 import { showToast } from 'components/toast-store'
+import { NoRateNote } from 'components/no-rate-note'
 import { TaxRefundCompanyField } from 'components/tax-refund-company-field'
 import { useTripData } from 'providers/trip-data-provider'
 import { addExpense, ConflictError, updateExpense } from 'utils/api'
@@ -327,7 +329,7 @@ export default function ExpenseForm({
     const isLegacyTrip = LEGACY_TRIP_IDS.has(String(trip.id))
 
     // Handle Google Place selection — auto-derive location, pre-fill name + category
-    const handlePlaceChange = async (place: PlaceDetails | null) => {
+    const handlePlaceChange = (place: PlaceDetails | null) => {
         setGooglePlace(place)
 
         if (place) {
@@ -361,26 +363,12 @@ export default function ExpenseForm({
             if (!isLegacyTrip) {
                 const city = derivePlaceCity(place.addressComponents)
                 if (city) {
+                    // A city new to the trip is added when the expense saves
+                    // (lib/trip-locations.ts)
                     const existingLoc = tripLocations.find(
                         (l) => l.toLowerCase() === city.toLowerCase()
                     )
-                    if (existingLoc) {
-                        setLocation(existingLoc)
-                    } else {
-                        try {
-                            await fetch(`/api/trips/${trip.id}/locations`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ name: city }),
-                            })
-                            queryClient.invalidateQueries({
-                                queryKey: queryKeys.trips.locations(trip.id),
-                            })
-                            setLocation(city)
-                        } catch {
-                            setLocation(city)
-                        }
-                    }
+                    setLocation(existingLoc ?? city)
                 }
             }
         } else {
@@ -717,6 +705,17 @@ export default function ExpenseForm({
         [expenses, cost, currency, date, expense?.id, isCurrencyExchange]
     )
 
+    // Nothing to value this currency with yet: it would count as $0. Older
+    // expenses carry a stored USD value, so those are fine.
+    const noRate = useMemo(
+        () =>
+            !isCurrencyExchange &&
+            currency !== 'USD' &&
+            !Number.isFinite(expense?.costConvertedUsd) &&
+            !computeBlendedRates(expenses).pooled.has(currency),
+        [isCurrencyExchange, currency, expense?.costConvertedUsd, expenses]
+    )
+
     // Currency lives in the cost field's symbol (tap to switch) — most
     // expenses are card charges in USD, so a full picker is wasted space.
     // Currency Exchange keeps its explicit "To currency" picker instead.
@@ -793,7 +792,7 @@ export default function ExpenseForm({
             date,
             cost: costNum,
             currency,
-            category_id: categoryId || undefined,
+            category_id: categoryId || null, // null clears it on edit — see below
             // Ids, resolved against this trip's participants server-side
             paid_by_id: paidBy,
             split_everyone: isEveryone || undefined,
@@ -1550,6 +1549,13 @@ export default function ExpenseForm({
                         />
                     </Box>
                 </Box>
+            )}
+
+            {noRate && (
+                <NoRateNote>
+                    No {currency} exchange is logged on this trip, so this
+                    won&apos;t count toward totals or debts until one is.
+                </NoRateNote>
             )}
 
             {/* Possible duplicate — informational, never blocks: two equal

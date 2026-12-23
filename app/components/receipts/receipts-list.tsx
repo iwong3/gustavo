@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 
 import { cardSx, colors } from '@/lib/colors'
+import { queryKeys } from '@/lib/query-keys'
 import { tripLengthDays } from '@/lib/trip-dates'
 import { sortSpec, useSortStore } from 'components/menu/sort/sort-store'
 import { ExpenseRow } from 'components/receipts/expense-row'
@@ -21,7 +22,7 @@ import { useTripData } from 'providers/trip-data-provider'
 import { canEditExpense, canDeleteExpense } from 'utils/permissions'
 import { ConflictError, deleteExpense } from 'utils/api'
 import { deleteErrorMessage } from 'utils/delete-error'
-import { removeCachedExpense } from 'utils/expense-cache'
+import { refreshTripTotals, removeCachedExpense } from 'utils/expense-cache'
 import { useQueryClient } from '@tanstack/react-query'
 
 import type { Expense } from '@/lib/types'
@@ -125,6 +126,8 @@ export const ReceiptsList = ({ expenses }: ReceiptsListProps) => {
             const restore = removeCachedExpense(queryClient, trip.id, expense.id)
             try {
                 await deleteExpense(trip.id, expense.id, expense.updatedAt)
+                refreshTripTotals(queryClient)
+                queryClient.invalidateQueries({ queryKey: queryKeys.trips.activity(trip.id) })
                 onRefresh()
             } catch (err) {
                 restore()

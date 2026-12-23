@@ -28,6 +28,7 @@ import { PlanPopover } from 'components/debt/plan-popover'
 import { ProofList, type ProofRow } from 'components/debt/proof-list'
 import { PaymentsCard, type OtherPaymentRow } from 'components/debt/payments-card'
 import { PersonPicker } from 'components/insights/person-picker'
+import { NoRateNote } from 'components/no-rate-note'
 import { PageInfo } from 'components/page-info'
 import { PageTitleRow } from 'components/page-title-row'
 import { SlidingToggle } from 'components/sliding-toggle'
@@ -36,6 +37,7 @@ import { useSpendData } from 'providers/spend-data-provider'
 import { useTripData } from 'providers/trip-data-provider'
 import { addSettlement, deleteSettlement } from 'utils/api'
 import { formatUsd } from 'utils/currency'
+import { refreshTripTotals } from 'utils/expense-cache'
 import { canSettlePayment } from 'utils/permissions'
 
 const PLAN_OPTIONS = [
@@ -87,6 +89,13 @@ export default function DebtsPage() {
         () => balanceSteps(personId, expenseDebtMap, settlementRecords, participants, totalCents),
         [personId, expenseDebtMap, settlementRecords, participants, totalCents]
     )
+    // Foreign expenses with nothing to value them: they count as $0 here
+    const unpriced = useMemo(
+        () => expenses.filter((e) => e.currency !== 'USD' && e.costOriginal > 0 && getUsdValue(e) === 0),
+        [expenses, getUsdValue]
+    )
+    const unpricedCurrencies = Array.from(new Set(unpriced.map((e) => e.currency))).join(' or ')
+
     // ── Settling ────────────────────────────────────────────────────────────
     const [pending, setPending] = useState<string | null>(null)
     const [planOpen, setPlanOpen] = useState(false)
@@ -98,6 +107,12 @@ export default function DebtsPage() {
             same(s.debtorId, trip.currentUserId) || same(s.creditorId, trip.currentUserId)
         )
 
+    const refreshAfterPayment = useCallback(() => {
+        queryClient.invalidateQueries({ queryKey: settlementsKey })
+        queryClient.invalidateQueries({ queryKey: queryKeys.trips.activity(trip.id) })
+        refreshTripTotals(queryClient)
+    }, [queryClient, settlementsKey, trip.id])
+
     const undo = useCallback(
         async (recordId: number) => {
             const before = queryClient.getQueryData<SettlementRecord[]>(settlementsKey)
@@ -108,10 +123,10 @@ export default function DebtsPage() {
                 queryClient.setQueryData(settlementsKey, before)
                 showToast(err instanceof Error ? err.message : 'Couldn’t undo that payment')
             } finally {
-                queryClient.invalidateQueries({ queryKey: settlementsKey })
+                refreshAfterPayment()
             }
         },
-        [queryClient, settlementsKey, trip.id]
+        [queryClient, settlementsKey, trip.id, refreshAfterPayment]
     )
 
     // One tap: recorded straight away (optimistically), with Undo on the toast
@@ -139,7 +154,16 @@ export default function DebtsPage() {
                     toUserId: s.creditorId,
                     amountUsd: s.amount,
                     plan,
+                    seenPaymentIds: (before ?? [])
+                        .filter((r) =>
+                            [r.fromUserId, r.toUserId].some((u) => same(u, s.debtorId) || same(u, s.creditorId))
+                        )
+                        .map((r) => String(r.id)),
                 })
+                // The real id, so settling the next one straight away sends it
+                queryClient.setQueryData<SettlementRecord[]>(settlementsKey, (old) =>
+                    old?.map((r) => (r.id === optimistic.id ? { ...r, id } : r))
+                )
                 const who = (uid: number) => (same(uid, trip.currentUserId) ? 'You' : nameOf(uid))
                 showToast(`${who(s.debtorId)} → ${who(s.creditorId)} · ${formatUsd(s.amount, 2)} settled`, 'success', {
                     label: 'Undo',
@@ -150,10 +174,10 @@ export default function DebtsPage() {
                 showToast(err instanceof Error ? err.message : 'Couldn’t record that payment')
             } finally {
                 setPending(null)
-                queryClient.invalidateQueries({ queryKey: settlementsKey })
+                refreshAfterPayment()
             }
         },
-        [payments, pending, queryClient, settlementsKey, plan, trip.currentUserId, trip.id, nameOf, undo]
+        [payments, pending, queryClient, settlementsKey, plan, trip.currentUserId, trip.id, nameOf, undo, refreshAfterPayment]
     )
 
     // ── Rows ────────────────────────────────────────────────────────────────
@@ -279,6 +303,13 @@ export default function DebtsPage() {
                     <DebtsHelp />
                 </PageInfo>
             </PageTitleRow>
+
+            {unpriced.length > 0 && (
+                <NoRateNote>
+                    {unpriced.length === 1 ? "1 expense isn't" : `${unpriced.length} expenses aren't`}{' '}
+                    counted here: no {unpricedCurrencies} exchange is logged on this trip.
+                </NoRateNote>
+            )}
 
             <PersonPicker
                 participants={participants}
