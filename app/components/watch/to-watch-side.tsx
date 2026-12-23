@@ -6,7 +6,7 @@ import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'
 import { memo, useCallback, useState } from 'react'
 
 import { colors } from '@/lib/colors'
-import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText } from '@/lib/watch/list'
+import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText, seasonsText } from '@/lib/watch/list'
 import { nextEpisode, tapEpisode, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
@@ -18,6 +18,7 @@ import { localDateString } from 'utils/time'
 import {
     Chip, DetailsWithScores, EmptyNote, HAIRLINE, LIST_TINT, Scores, SectionHead, StubButton, Ticket, ticketListSx, ticketPanelSx,
 } from './watch-bits'
+import { ProviderLogo } from './watch-logos'
 import { useWatchViewStore } from './watch-view-store'
 import { WhenWatched } from './when-watched'
 
@@ -44,7 +45,7 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
     const season = title.seasons.find((s) => s.number === at?.season)
     const seen = season ? watchedInSeason(season, progress) : 0
     const caughtUp = !!progress && !next
-    const where = caughtUp ? 'All caught up' : season ? `S${season.number} · ${seen} of ${season.episodes}` : kindText(title.mediaType)
+    const where = caughtUp ? 'All caught up' : season ? `S${season.number} · ${seen}/${season.episodes}` : kindText(title.mediaType)
 
     return (
         <Ticket
@@ -67,16 +68,13 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
                 )
             }
             below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
-            <DetailsWithScores title={title}>{season ? where : [where, title.providers[0]].filter(Boolean).join(' · ')}</DetailsWithScores>
+            <DetailsWithScores title={title} provider={title.providers[0]}>{where}</DetailsWithScores>
             {season && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 7 }}>
-                    <Box sx={{ flex: 1, height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
-                        <Box
-                            style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
-                            sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
-                        />
-                    </Box>
-                    {title.providers[0] && <Box sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap' }}>{title.providers[0]}</Box>}
+                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
+                    <Box
+                        style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
+                        sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
+                    />
                 </Box>
             )}
         </Ticket>
@@ -129,8 +127,8 @@ export const ToWatchRow = memo(function ToWatchRow({ item, canEdit, picking, fre
     fresh: boolean
 }) {
     const { title } = item
-    const meta = [kindText(title.mediaType), title.year, lengthText(title)].filter(Boolean).join(' · ')
-    const where = [title.genres[0], title.providers[0]].filter(Boolean).join(' · ')
+    const meta = [title.year, title.genres[0], title.mediaType === 'tv' ? seasonsText(title) : lengthText(title)].filter(Boolean).join(' · ')
+    const provider = title.providers[0]
     const href = useTitleHref()(item.slug)
     return (
         <Ticket
@@ -149,9 +147,11 @@ export const ToWatchRow = memo(function ToWatchRow({ item, canEdit, picking, fre
                 )
             }
             below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
-            <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
-            {where && <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{where}</Box>}
-            <Scores title={title} />
+            <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta || kindText(title.mediaType)}</Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                <Scores title={title} />
+                {provider && <ProviderLogo name={provider} />}
+            </Box>
         </Ticket>
     )
 })

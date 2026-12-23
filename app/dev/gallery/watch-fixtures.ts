@@ -72,7 +72,7 @@ export const watchItems: WatchItem[] = [
     item(title({ mediaType: 'movie', tmdbId: 1, title: 'Untitled Project' })),
     parasite,
     item(title({ mediaType: 'tv', tmdbId: 1396, title: 'Breaking Bad', year: 2008, endYear: 2013, seasons: [{ number: 1, year: 2008, episodes: 7 }, { number: 2, year: 2009, episodes: 13 }], genres: ['Drama'] }), { status: 'watched', rating: 'up', watchedOn: '2025-11-22' }),
-    item(title({ mediaType: 'movie', tmdbId: 841, title: 'Dune', year: 1984, genres: ['Sci-fi'] }), { status: 'watched' }),
+    item(title({ mediaType: 'movie', tmdbId: 841, title: 'Dune', year: 1984, genres: ['Sci-fi'], imdbRating: 6.3, rtScore: 37 }), { status: 'watched' }),
     item(title({ mediaType: 'movie', tmdbId: 120467, title: 'The Grand Budapest Hotel', year: 2014, genres: ['Comedy'] }), { status: 'watched', rating: 'down', watchedOn: '2025-11-08' }),
 ]
 

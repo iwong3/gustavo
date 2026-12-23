@@ -120,10 +120,11 @@ export function mapDetails(
 
 export const tmdbConfigured = () => !!process.env.TMDB_READ_TOKEN
 
-async function tmdb<T>(path: string, params: Record<string, string>): Promise<T> {
+async function tmdb<T>(path: string, params: Record<string, string>, cacheSeconds?: number): Promise<T> {
     const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
         headers: { Authorization: `Bearer ${process.env.TMDB_READ_TOKEN}`, Accept: 'application/json' },
         signal: AbortSignal.timeout(TIMEOUT_MS),
+        ...(cacheSeconds && { next: { revalidate: cacheSeconds } }),
     })
     if (!res.ok) throw new Error(`TMDB ${path} failed: ${res.status}`)
     return res.json() as Promise<T>
@@ -142,4 +143,16 @@ export async function fetchTmdbDetails(mediaType: MediaType, tmdbId: number) {
         append_to_response: 'credits,external_ids,videos,watch/providers',
     })
     return mapDetails(mediaType, raw)
+}
+
+type RawProviders = { results?: { provider_name: string; logo_path?: string | null }[] }
+
+/** Every streaming service's logo path, by the name titles have it under. */
+export async function fetchProviderLogos(): Promise<Record<string, string>> {
+    const lists = await Promise.all(
+        (['movie', 'tv'] as const).map((type) => tmdb<RawProviders>(`/watch/providers/${type}`, { watch_region: REGION }, 24 * 60 * 60))
+    )
+    return Object.fromEntries(
+        lists.flatMap((l) => l.results ?? []).flatMap((p) => (p.logo_path ? [[p.provider_name, p.logo_path]] : []))
+    )
 }

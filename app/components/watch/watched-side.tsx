@@ -34,9 +34,7 @@ export const TicketStub = memo(function TicketStub({ item, people }: {
     const { title, rating, watchedOn } = item
     const href = useTitleHref()(item.slug)
     const [, month, day] = watchedOn?.split('-').map(Number) ?? []
-    // A lone year is a movie's: the scores need the room
-    const meta =
-        title.mediaType === 'movie' && title.year ? title.year : [kindText(title.mediaType), seasonsText(title)].filter(Boolean).join(' · ')
+    const meta = [title.year, seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
     return (
         <Box
             component={Link}

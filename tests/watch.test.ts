@@ -6,7 +6,7 @@ import {
     everyEpisode, fillSkipped, nextEpisode, skippedBefore, tapEpisode, tapSeason, watchedCount, withProgress, withStatus,
 } from '../lib/watch/progress'
 import { parseTitleSlug, parseWatchState } from '../lib/watch/state'
-import { mapDetails, mapSearch } from '../lib/watch/tmdb'
+import { fetchProviderLogos, mapDetails, mapSearch } from '../lib/watch/tmdb'
 import type { MediaTitle, WatchItem } from '../lib/watch/types'
 
 const seasons = [
@@ -209,6 +209,16 @@ describe('TMDB and OMDb mapping', () => {
             imdbRating: 8.5, rtScore: 99,
         })
         expect(mapScores({ imdbRating: 'N/A', Ratings: [] })).toEqual({ imdbRating: null, rtScore: null })
+    })
+
+    it("collects services' logos from movies and shows, skipping any without one", async () => {
+        vi.stubGlobal('fetch', async (url: string) =>
+            Response.json({ results: url.includes('/movie')
+                ? [{ provider_name: 'Netflix', logo_path: '/n.jpg' }, { provider_name: 'Nothing', logo_path: null }]
+                : [{ provider_name: 'Netflix', logo_path: '/n.jpg' }, { provider_name: 'Hulu', logo_path: '/h.jpg' }] })
+        )
+        expect(await fetchProviderLogos()).toEqual({ Netflix: '/n.jpg', Hulu: '/h.jpg' })
+        vi.unstubAllGlobals()
     })
 
     it('tells "no such title" (an answer) from a refusal (ask again)', async () => {

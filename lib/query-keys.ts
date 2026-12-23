@@ -60,6 +60,8 @@ export const queryKeys = {
         all: ['watch'] as const,
         /** Every list, title and rating (WatchData). */
         data: ['watch', 'data'] as const,
+        /** Streaming services' logos, by name. */
+        providers: ['watch', 'providers'] as const,
         // Lookups: not persisted to disk (query-provider.tsx)
         search: (query: string) => ['watch-lookup', 'search', query] as const,
         title: (slug: string) => ['watch-lookup', 'title', slug] as const,
@@ -112,5 +114,6 @@ export const staleTimes = {
     short: 30_000,
     medium: 5 * 60_000,
     long: 10 * 60_000,
+    day: 24 * 60 * 60_000,
     forever: Infinity,
 } as const

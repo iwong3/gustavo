@@ -22,6 +22,7 @@ import { useToday } from 'hooks/use-today'
 import { RATING_SIZE, RatingPicker } from './rating-picker'
 import { SavedTag, stateTag } from './search-results'
 import { bandSx, flatListSx, HAIRLINE, LIST_TINT, PeopleRatings, PersonIcon, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
+import { ProviderLogo } from './watch-logos'
 import { actionButtonSx, WhenWatched } from './when-watched'
 
 const linkButtonSx = {
@@ -451,9 +452,12 @@ function Links({ title }: { title: MediaTitle }) {
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, minHeight: 40 }}>
             <Box sx={{ minWidth: 0, fontSize: 14, lineHeight: 1.4 }}>
                 {title.providers.length > 0 && (
-                    <>
-                        Streaming on <b>{title.providers.slice(0, 3).join(', ')}</b>
-                    </>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        Streaming on
+                        {title.providers.slice(0, 3).map((name) => (
+                            <ProviderLogo key={name} name={name} size={30} />
+                        ))}
+                    </Box>
                 )}
             </Box>
             {title.trailerKey && (

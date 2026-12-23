@@ -10,6 +10,8 @@ import { cardSx, colors, hardShadow, pressRowSx, watchColors } from '@/lib/color
 import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
 import { InitialsIcon } from 'utils/icons'
 
+import { ImdbLogo, ProviderLogo, TomatoIcon } from './watch-logos'
+
 export const HAIRLINE = `1px solid ${colors.primaryBlack}`
 
 /** The colour of the list you're in, set by listTintSx around it. */
@@ -197,46 +199,29 @@ export function Poster({ title, width, shadow }: {
     )
 }
 
-function ScoreBadge({ color, children }: { color: string; children: ReactNode }) {
-    return (
-        <Box
-            component="span"
-            sx={{
-                fontSize: 12,
-                fontWeight: 700,
-                lineHeight: 1.3,
-                padding: '2px 6px',
-                backgroundColor: color,
-                border: HAIRLINE,
-                borderRadius: '3px',
-                whiteSpace: 'nowrap',
-            }}>
-            {children}
-        </Box>
-    )
-}
-
 /** IMDb and Rotten Tomatoes, whichever exist; nothing when neither does. */
 export function Scores({ title }: { title: MediaTitle }) {
     const { imdbRating, rtScore } = title
     if (imdbRating === null && rtScore === null) return null
+    const scoreSx = { display: 'flex', alignItems: 'center', gap: 0.5 } as const
     return (
-        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-            {imdbRating !== null && (
-                <ScoreBadge color={colors.primaryYellow}>IMDb {imdbRating.toFixed(1)}</ScoreBadge>
-            )}
-            {rtScore !== null && <ScoreBadge color={watchColors.tint}>RT {rtScore}%</ScoreBadge>}
+        <Box sx={{ display: 'flex', gap: 1, fontSize: 13, fontWeight: 700, lineHeight: '20px', color: colors.primaryBlack }}>
+            {imdbRating !== null && <Box sx={scoreSx}><ImdbLogo />{imdbRating.toFixed(1)}</Box>}
+            {rtScore !== null && <Box sx={scoreSx}><TomatoIcon score={rtScore} />{rtScore}%</Box>}
         </Box>
     )
 }
 
-/** A row's one line of details, scores at its right end. The scores never make
- *  it taller; the text gives way when both don't fit. */
-export function DetailsWithScores({ title, children }: { title: MediaTitle; children: ReactNode }) {
+/** A row's one line of details, scores (and where it's streaming) at its right
+ *  end. They never make it taller; the text gives way when it doesn't all fit. */
+export function DetailsWithScores({ title, provider, children }: { title: MediaTitle; provider?: string; children: ReactNode }) {
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: colors.primaryBrown }}>
             <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</Box>
-            <Box sx={{ flexShrink: 0, marginTop: '-6px', color: colors.primaryBlack }}><Scores title={title} /></Box>
+            <Box sx={{ flexShrink: 0, marginY: '-3px', display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Scores title={title} />
+                {provider && <ProviderLogo name={provider} logoOnly />}
+            </Box>
         </Box>
     )
 }

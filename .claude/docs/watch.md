@@ -96,9 +96,12 @@ Games, so pages and data don't depend on it.
   search: the stub past the dashed line acts (mark watched, next episode, Add),
   and is the date once watched. Scores show on every row; on Watching now and
   Watched they sit beside the details (`DetailsWithScores`), never on a line of
-  their own, so rows don't get taller. On a title's page, seasons and strips sit
+  their own, so rows don't get taller. No "Movie"/"TV" on rows: the length says it. On a title's page, seasons and strips sit
   straight on the page, edge to edge (`flatListSx` / `bandSx`): no cards inside
   cards.
+- **Logos, not names** (`watch-logos.tsx`): IMDb, a tomato (splat under 60%) and
+  streaming services. Services' come from TMDB's list of all of them
+  (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name.
 - **List color** (list form, `LIST_COLORS`): the card on Lists, the header chip,
   date stubs, progress. Set once with `listTintSx`, used as `LIST_TINT`.
 

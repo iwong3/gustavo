@@ -94,9 +94,13 @@ export const weightColors = {
     line: '#0288d1',
 } as const
 
-/** Watch's coral: a list's colour until it's given another, RT scores. */
+/** Watch's coral: a list's colour until it's given another. The rest: logos. */
 export const watchColors = {
     tint: '#f4b6a6',
+    imdb: '#f5c518',
+    tomato: '#fa4a2a',
+    leaf: '#6fae3e',
+    splat: '#9ccc3c',
 } as const
 
 /** Colours a watch list can have. All light: black text goes on them. */
