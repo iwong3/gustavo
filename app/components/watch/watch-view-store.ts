@@ -1,11 +1,13 @@
-// Watch's UI state: which side you're on (To watch | Watched — the page's
+// Watch's UI state: which side you're on (Watchlist | Watched — the page's
 // SidePager and the header's WatchSideRail both read it), each side's
 // filters, the search text, and the title being asked about after it's
 // marked watched. In memory, so opening a title and coming back keeps it;
 // the side, filters and search are in the URL too (watch-url-view.ts).
+// Going anywhere else puts the side back to Watchlist (useResetWatchSide).
 //
 // Leaf module (no component imports).
 
+import { useEffect } from 'react'
 import { create } from 'zustand'
 
 import type { ToWatchFilters } from '@/lib/watch/list'
@@ -61,3 +63,15 @@ export const useWatchViewStore = create<WatchViewStore>((set) => ({
     openList: (listId) =>
         set((s) => (s.listId === listId ? s : { listId, ...(s.listId && { ...NO_FILTERS, search: '', fresh: null }) })),
 }))
+
+/** A list, or a title opened from one: where the side you're on is kept. */
+const KEEPS_SIDE = /^\/gustavo\/watch(?:\/lists\/\d+|\/(?:movie|tv)-\d+)?$/
+
+/** Lists always open on Watchlist. Runs in the app shell, which sees every
+ *  page change, so leaving from a title's page counts too. */
+export function useResetWatchSide(pathname: string) {
+    const keep = KEEPS_SIDE.test(pathname)
+    useEffect(() => {
+        if (!keep) useWatchViewStore.setState({ side: null, progress: 0, dragging: false })
+    }, [keep])
+}

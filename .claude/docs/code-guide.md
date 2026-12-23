@@ -753,6 +753,16 @@ these rules so gestures never fight each other or the browser:
 Reference implementations: `swipeable-row.tsx` (horizontal, rules 1–4) and
 `pull-to-refresh.tsx` (vertical, rules 1, 3–5).
 
+**Swipe back** (`components/swipe-back.tsx`): a right swipe anywhere on a page
+does what the header's ← does. The arrow mounts it, so tab roots (Gus) and Home
+don't have it; form pages (`/new`, `/edit`) don't either, so a stray swipe can't
+throw away input. It listens on the document and decides last, so a new
+sideways gesture wins just by following the rules above (`preventDefault` no
+later than the move after its axis lock) or setting `touch-action: none`. It also
+ignores sideways scrollers, a finger that rested first (long-press) and the
+24px left edge (the system's own back swipe). SidePager hands it a right swipe
+on its first side.
+
 Pinch/pan zoom (the trip map) → `hooks/use-pan-zoom.ts` + `lib/pan-zoom.ts`:
 native-map behavior (1:1 pinch anchored at the fingers' midpoint, midpoint
 pans, double-tap zooms in, edges clamp). Keep the live view in a ref updated

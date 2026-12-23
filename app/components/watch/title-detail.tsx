@@ -574,7 +574,7 @@ function YourLists({ lists, entries, onAdd }: { lists: WatchList[]; entries: Wat
 }
 
 export function TitleDetail({ item, saved, me, people, canEdit, isMember, addTo, entries, onChange, onRate, onAddTo }: {
-    /** Not on this list → a blank To watch item around the title. */
+    /** Not on this list → a blank to-watch item around the title. */
     item: WatchItem
     saved: boolean
     /** The signed-in person; null while loading. */
