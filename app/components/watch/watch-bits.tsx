@@ -268,6 +268,26 @@ export function PersonIcon({ person, size }: { person: Omit<WatchPerson, 'id'>; 
     )
 }
 
+const FACES = 3
+
+/** People's icons, overlapping; past three, the rest are a "+2". */
+export function Faces({ people, size }: { people: WatchPerson[]; size: number }) {
+    const more = people.length - FACES
+    return (
+        <Box
+            role="img"
+            aria-label={people.map((p) => p.firstName).join(', ')}
+            sx={{ 'display': 'flex', 'flexShrink': 0, '& > * + *': { marginLeft: '-7px' } }}>
+            {people.slice(0, more > 0 ? FACES - 1 : FACES).map((p) => (
+                <PersonIcon key={p.id} person={p} size={size} />
+            ))}
+            {more > 0 && (
+                <PersonIcon person={{ firstName: '', initials: `+${more + 1}`, iconColor: colors.primaryWhite }} size={size} />
+            )}
+        </Box>
+    )
+}
+
 /** Each person who rated it, beside what they gave it. */
 export function PeopleRatings({ people, ratings, size }: {
     people: WatchPerson[]

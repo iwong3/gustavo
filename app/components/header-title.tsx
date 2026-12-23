@@ -18,12 +18,15 @@ export function HeaderTitle({
     icon,
     title,
     color = colors.primaryYellow,
+    after,
     right,
     onTitleClick,
 }: {
     icon?: ReactNode
     title: string
     color?: string
+    /** In the chip, after the title. */
+    after?: ReactNode
     right?: ReactNode
     onTitleClick?: () => void
 }) {
@@ -61,6 +64,7 @@ export function HeaderTitle({
                         }}>
                         {title}
                     </Typography>
+                    {after}
                     {onTitleClick && (
                         <IconChevronRight size={16} stroke={2.4} color={colors.primaryBlack} style={{ marginLeft: -4, flexShrink: 0 }} />
                     )}

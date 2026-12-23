@@ -16,7 +16,7 @@ import type { ListInput, ListRole, WatchData, WatchEntry, WatchRating, WatchStat
 type Queryable = Pick<PoolClient, 'query'>
 
 const ENTRY_COLUMNS = `i.id, i.list_id, i.status, to_char(i.watched_on, 'YYYY-MM-DD') AS watched_on,
-    i.progress_season, i.progress_episode, i.created_at`
+    i.progress_season, i.progress_episode, i.watched_episodes, i.created_at`
 
 const EDIT_ROLES = `('owner', 'admin', 'editor')`
 
@@ -28,8 +28,8 @@ const mapEntry = (r: any, slug: string): WatchEntry => ({
     status: r.status,
     watchedOn: r.watched_on,
     progress:
-        r.progress_season !== null && r.progress_episode !== null
-            ? { season: r.progress_season, episode: r.progress_episode }
+        r.progress_season !== null && r.progress_episode !== null && r.watched_episodes !== null
+            ? { season: r.progress_season, episode: r.progress_episode, watched: r.watched_episodes }
             : null,
     createdAt: new Date(r.created_at).toISOString(),
 })
@@ -147,20 +147,22 @@ async function listAccess(db: Queryable, userId: number, listId: string, lock = 
 
 // ── Titles on a list ──
 
-const stateValues = (s: WatchState) => [s.status, s.watchedOn, s.progress?.season ?? null, s.progress?.episode ?? null]
+const stateValues = ({ status, watchedOn, progress: p }: WatchState) => [
+    status, watchedOn, p?.season ?? null, p?.episode ?? null, p && JSON.stringify(p.watched),
+]
 
 /** A title is watched once, with one date: put it on the other lists this
  *  person can edit too. */
 const spreadWatched = (client: Queryable, userId: number, titleId: string, state: WatchState) =>
     client.query(
         `UPDATE watchlist_items i
-         SET status = $3, watched_on = $4, progress_season = $5, progress_episode = $6
+         SET status = $3, watched_on = $4, progress_season = $5, progress_episode = $6, watched_episodes = $7
          FROM watch_list_participants p, watch_lists l
          WHERE i.title_id = $2 AND i.deleted_at IS NULL
            AND l.id = i.list_id AND l.deleted_at IS NULL
            AND p.list_id = i.list_id AND p.user_id = $1 AND p.left_at IS NULL AND p.role IN ${EDIT_ROLES}
-           AND (i.status, i.watched_on, i.progress_season, i.progress_episode)
-               IS DISTINCT FROM ($3::text, $4::date, $5::int, $6::int)`,
+           AND (i.status, i.watched_on, i.progress_season, i.progress_episode, i.watched_episodes)
+               IS DISTINCT FROM ($3::text, $4::date, $5::int, $6::int, $7::jsonb)`,
         [userId, titleId, ...stateValues(state)]
     )
 
@@ -172,13 +174,14 @@ export async function addTitle(
     if (!access || !canEditTitles(access.role)) return null
     const res = await client.query(
         `INSERT INTO watchlist_items
-            (list_id, title_id, added_by, status, watched_on, progress_season, progress_episode)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+            (list_id, title_id, added_by, status, watched_on, progress_season, progress_episode, watched_episodes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (list_id, title_id) WHERE deleted_at IS NULL DO UPDATE SET
             status = EXCLUDED.status,
             watched_on = EXCLUDED.watched_on,
             progress_season = EXCLUDED.progress_season,
-            progress_episode = EXCLUDED.progress_episode
+            progress_episode = EXCLUDED.progress_episode,
+            watched_episodes = EXCLUDED.watched_episodes
          RETURNING id`,
         [listId, titleId, userId, ...stateValues(state)]
     )
@@ -208,7 +211,7 @@ export async function setTitleState(
 ): Promise<boolean> {
     const res = await client.query(
         `UPDATE watchlist_items i
-         SET status = $3, watched_on = $4, progress_season = $5, progress_episode = $6
+         SET status = $3, watched_on = $4, progress_season = $5, progress_episode = $6, watched_episodes = $7
          WHERE ${MAY_EDIT_ITEM} RETURNING i.title_id`,
         [itemId, userId, ...stateValues(state)]
     )

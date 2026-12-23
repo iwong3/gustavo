@@ -15,8 +15,23 @@ export const canDeleteList = (list: Pick<WatchList, 'isBuiltin' | 'role'>) => li
 
 // ── Lists ──
 
-/** "Watchlist" for your own, "Jenny's watchlist" for anyone else's. */
-export function listName(list: WatchList): string {
+/** Who runs a shared Watchlist: its owner and everyone who can edit it. Empty
+ *  for any other list, and for a Watchlist only its owner can change. */
+export function sharedWith(list: Pick<WatchList, 'isBuiltin' | 'participants'>): WatchList['participants'] {
+    const editors = list.isBuiltin ? list.participants.filter((p) => canEditTitles(p.role)) : []
+    return editors.length > 1 ? editors : []
+}
+
+function namesText(names: string[]): string {
+    const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names
+    return `${shown.slice(0, -1).join(', ')} & ${shown[shown.length - 1]}`
+}
+
+/** A Watchlist is named by whose it is: "Watchlist (Ivan & Jenny)" when run
+ *  together, else "Watchlist" for yours and "Jenny's watchlist" for hers. */
+export function listName(list: Pick<WatchList, 'name' | 'isBuiltin' | 'role' | 'participants'>): string {
+    const together = sharedWith(list)
+    if (together.length) return `${list.name} (${namesText(together.map((p) => p.firstName))})`
     if (!list.isBuiltin || list.role === 'owner') return list.name
     const owner = list.participants.find((p) => p.role === 'owner')
     return owner ? `${owner.firstName}'s watchlist` : list.name
@@ -103,7 +118,9 @@ const stateOf = ({ status, watchedOn, progress }: WatchState): WatchState => ({ 
 
 export const sameState = (a: WatchState, b: WatchState) =>
     a.status === b.status && a.watchedOn === b.watchedOn &&
-    a.progress?.season === b.progress?.season && a.progress?.episode === b.progress?.episode
+    a.progress?.season === b.progress?.season && a.progress?.episode === b.progress?.episode &&
+    // Season keys always come out in number order, and episodes are kept sorted
+    JSON.stringify(a.progress?.watched) === JSON.stringify(b.progress?.watched)
 
 /** Set a title's state on one list. Watched is a fact about the title, with one
  *  date, so it also lands on every other list you can edit; anything else

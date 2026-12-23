@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { watchColors } from '@/lib/colors'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
-import { canEditTitles, draftId, listName, sameState, titlesOnYourLists } from '@/lib/watch/data'
+import { canEditTitles, draftId, listName, sameState, sharedWith, titlesOnYourLists } from '@/lib/watch/data'
 import { withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
 import type { WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
@@ -26,7 +26,7 @@ import { RatePrompt } from './rate-prompt'
 import type { OnAddTitle } from './search-results'
 import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
-import { listTintSx } from './watch-bits'
+import { Faces, listTintSx } from './watch-bits'
 import { useWatchViewStore, type WatchSide } from './watch-view-store'
 import { WatchedSide } from './watched-side'
 
@@ -181,9 +181,12 @@ export function WatchListView({ listId }: {
         [list]
     )
 
+    // A Watchlist you run together: no room for names here, so "Watch" + faces
+    const together = list ? sharedWith(list) : []
     const header = (
         <HeaderTitle
-            title={list ? listName(list) : 'Watch'}
+            title={!list || together.length ? 'Watch' : listName(list)}
+            after={together.length > 0 && <Faces people={together} size={22} />}
             color={list?.color ?? watchColors.tint}
             onTitleClick={list ? () => (listId ? exitTo(LISTS_URL) : router.push(LISTS_URL)) : undefined}
         />

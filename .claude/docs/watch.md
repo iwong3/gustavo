@@ -38,16 +38,25 @@ Games, so pages and data don't depend on it.
   can see that has the title and them on it.
 - **Marking watched** spreads to your other lists with that title (the ones you
   can edit). Any other change, and Undo (`onlyHere`), stays on one list.
-- Someone else's Watchlist shows as "Jenny's watchlist", hidden while empty.
+- **A Watchlist's name is by whose it is** (`listName`): run by several people
+  (owner + anyone who can edit) it's "Watchlist (Ivan & Jenny)" to everyone,
+  shown in the header as "Watch" + their faces (`sharedWith`). Otherwise yours is
+  "Watchlist" and someone else's "Jenny's watchlist", hidden while empty.
 
 ## Rules (`lib/watch/`, tested in `tests/watch.test.ts`)
 
-- **Progress is a position** ("watched up to S2 E3"), not a row per episode.
-  Tapping episode N marks everything through N; tapping the latest one takes
-  it back. Specials (season 0) are ignored.
-- Finishing the last episode of an **ended** show marks it watched. Catching
-  up on a running one leaves it in Watching ("All caught up"); new episodes
-  then show up as next.
+- **Progress is the exact episodes seen** (`watched_episodes`), as shows aren't
+  always watched in order, plus **where you are**: the one last marked.
+  Tapping an episode turns only that one on or off; a season's box does all of
+  it. "Mark 1–6 watched too" shows while the ones right before where you are
+  are unwatched. Specials (season 0) are ignored.
+- **Up next** is the first unwatched episode after where you are; skipped ones
+  before it never come up. Going back to an earlier episode moves you there;
+  marking a whole earlier season doesn't (that's catching the list up).
+- Seeing all of an **ended** show marks it watched. Catching up on a running
+  one, or with some skipped, leaves it in Watching ("All caught up"); new
+  episodes then show up as next. Marking that one finished keeps what was
+  skipped; marking a show watched before that fills in every episode.
 - Ratings are Netflix-style: `down` / `up` / `two_up`, always optional.
 - A minimum-IMDb filter hides titles with no score.
 - Every update sends the item's whole state; client mutations run one at a

@@ -83,7 +83,7 @@ function Detail({ start, saved = true, shared = false, canEdit = true, lists = f
                 people={shared ? [jenny] : []}
                 canEdit={canEdit}
                 isMember={canEdit}
-                addTo={lists ? watchLists.slice(0, 2) : []}
+                addTo={lists ? [watchLists[0], watchLists[4]] : []}
                 entries={entries}
                 onRate={(rating) => setItem((i) => ({ ...i, rating }))}
                 onAddTo={(l) => setEntries((e) => [...e, { ...start, listId: l.id }])}
@@ -97,12 +97,12 @@ function Detail({ start, saved = true, shared = false, canEdit = true, lists = f
 }
 
 export default function WatchGallery() {
-    // Everything on the Watchlist; Dune: Part Two on Horror too
+    // Everything on the Watchlist; two more on the one shared with Jenny
     const yours = useMemo(
         () =>
             yourEntries({
                 userId: '1', pinnedId: null, titles: {}, ratings: [], lists: watchLists,
-                entries: [...watchItems, { ...watchItems[2], id: '99', listId: '2', slug: 'movie-693134' }],
+                entries: [...watchItems, { ...watchItems[2], id: '99', listId: '5', slug: 'movie-693134' }, { ...parasite, id: '98', listId: '5', slug: 'movie-666277' }],
             }),
         []
     )
@@ -114,7 +114,7 @@ export default function WatchGallery() {
                     <Lists />
                 </SpecimenGroup>
                 <SpecimenGroup title="Lists page">
-                    <Specimen label="Pinned, shared, long name + 4 people, looking only">
+                    <Specimen label="Pinned, shared, long name + 4 people, looking only, shared Watchlist">
                         <Page>
                             {watchLists.map((l, i) => (
                                 <ListCard key={l.id} list={l} items={i === 1 ? [] : watchItems.slice(i)} href="#" pinned={i === 0} onPin={() => {}} />

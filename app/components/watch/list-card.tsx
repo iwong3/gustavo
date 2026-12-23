@@ -10,11 +10,10 @@ import { cardSx, colors, pressIconSx, pressRowSx } from '@/lib/colors'
 import { canEditTitles, canManageList, listName } from '@/lib/watch/data'
 import type { WatchItem, WatchList } from '@/lib/watch/types'
 
-import { HAIRLINE, LIST_TINT, listTintSx, PersonIcon, plainButtonSx, Poster } from './watch-bits'
+import { Faces, HAIRLINE, LIST_TINT, listTintSx, plainButtonSx, Poster } from './watch-bits'
 
 const COVERS = 8
 const COVER_WIDTH = 50
-const FACES = 3
 
 const iconButtonSx = {
     ...plainButtonSx,
@@ -26,20 +25,6 @@ const iconButtonSx = {
     alignItems: 'center',
     justifyContent: 'center',
 } as const
-
-function People({ people }: { people: WatchList['participants'] }) {
-    const more = people.length - FACES
-    return (
-        <Box sx={{ 'display': 'flex', 'flexShrink': 0, '& > * + *': { marginLeft: '-7px' } }}>
-            {people.slice(0, more > 0 ? FACES - 1 : FACES).map((p) => (
-                <PersonIcon key={p.id} person={p} size={26} />
-            ))}
-            {more > 0 && (
-                <PersonIcon person={{ firstName: '', initials: `+${more + 1}`, iconColor: colors.primaryWhite }} size={26} />
-            )}
-        </Box>
-    )
-}
 
 export function ListCard({ list, items, href, pinned, onPin }: {
     list: WatchList
@@ -96,7 +81,7 @@ export function ListCard({ list, items, href, pinned, onPin }: {
                     <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{name}</Box>
                     <Box sx={{ marginTop: 0.5, fontSize: 12, color: colors.primaryBrown }}>{counts.filter(Boolean).join(' · ')}</Box>
                 </Box>
-                <People people={list.participants} />
+                <Faces people={list.participants} size={26} />
                 <Box sx={{ width: 6, flexShrink: 0 }} />
                 {canManageList(list.role) && (
                     <Box component={Link} href={`/gustavo/watch/lists/${list.id}/edit`} aria-label={`Edit ${name}`} sx={{ ...iconButtonSx, color: 'inherit' }}>

@@ -7,7 +7,7 @@ import { memo, useCallback, useState } from 'react'
 
 import { colors } from '@/lib/colors'
 import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText } from '@/lib/watch/list'
-import { nextEpisode, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
+import { nextEpisode, tapEpisode, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
@@ -58,7 +58,7 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
                         expanded={next ? undefined : picking}
                         onClick={() =>
                             next
-                                ? onUpdate(item, withProgress(item, next, localDateString()))
+                                ? onUpdate(item, withProgress(item, tapEpisode(item.progress, next.season, next.episode), localDateString()))
                                 : onPick(picking ? null : item.slug)
                         }>
                         <IconCheck size={20} stroke={2.2} />
@@ -227,7 +227,7 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
                 <WatchingNow items={watching} onUpdate={onUpdate} picking={picking} onPick={setPicking} onWatched={onWatched} />
             )}
             {saved.length === 0 ? (
-                <EmptyNote>{watching.length ? 'Nothing else saved yet' : 'Nothing saved yet'}</EmptyNote>
+                watching.length === 0 && <EmptyNote>Nothing saved yet</EmptyNote>
             ) : (
                 <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                     <SectionHead title="Up next" right={`${shown.length} title${shown.length === 1 ? '' : 's'}`} />

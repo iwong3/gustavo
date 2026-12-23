@@ -1,63 +1,114 @@
-// Episode progress math. Progress is a position — "watched up to S2 E3" — so
-// everything before it counts as watched. Pure; tests/watch.test.ts.
+// Episode progress math. Shows aren't always watched in order, so progress is
+// the exact episodes seen, plus where you are: the one last marked, which
+// what's up next follows on from. Pure; tests/watch.test.ts.
 
-import type { Progress, Season, WatchItem, WatchState } from './types'
+import type { Episode, Progress, Season, WatchItem, WatchState } from './types'
 
 export const totalEpisodes = (seasons: Season[]) => seasons.reduce((n, s) => n + s.episodes, 0)
 
+export const isEpisodeSeen = (progress: Progress, season: number, episode: number) =>
+    !!progress?.watched[season]?.includes(episode)
+
 /** Episodes watched in one season. */
-export function watchedInSeason(season: Season, progress: Progress): number {
-    if (!progress || season.number > progress.season) return 0
-    if (season.number < progress.season) return season.episodes
-    return Math.min(progress.episode, season.episodes)
-}
+export const watchedInSeason = (season: Season, progress: Progress) =>
+    (progress?.watched[season.number] ?? []).filter((e) => e <= season.episodes).length
 
 export const watchedCount = (seasons: Season[], progress: Progress) =>
     seasons.reduce((n, s) => n + watchedInSeason(s, progress), 0)
 
-/** The next episode to watch, or null when caught up. */
-export function nextEpisode(seasons: Season[], progress: Progress): Progress {
-    for (const s of seasons) {
-        const seen = watchedInSeason(s, progress)
-        if (seen < s.episodes) return { season: s.number, episode: seen + 1 }
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
+const isAfter = (a: Episode, b: Episode) => a.season > b.season || (a.season === b.season && a.episode > b.episode)
+
+/** Every episode of these seasons, in order. */
+const allOf = (seasons: Season[]): Episode[] =>
+    seasons.flatMap((s) => upTo(s.episodes).map((episode) => ({ season: s.number, episode })))
+
+/** The next unwatched episode after where you are, or null when there's none.
+ *  Ones skipped before that never come up by themselves. */
+export function nextEpisode(seasons: Season[], progress: Progress): Episode | null {
+    return allOf(seasons).find(
+        (e) => !progress || (isAfter(e, progress) && !isEpisodeSeen(progress, e.season, e.episode))
+    ) ?? null
+}
+
+/** All of it seen. */
+export function everyEpisode(seasons: Season[]): Progress {
+    const last = allOf(seasons).pop()
+    if (!last) return null
+    return {
+        ...last,
+        watched: Object.fromEntries(seasons.filter((s) => s.episodes > 0).map((s) => [s.number, upTo(s.episodes)])),
     }
-    return null
 }
 
-/** The last episode there is. */
-export function lastEpisode(seasons: Season[]): Progress {
-    const aired = seasons.filter((s) => s.episodes > 0)
-    const s = aired[aired.length - 1]
-    return s ? { season: s.number, episode: s.episodes } : null
+/** These episodes of a season seen or not, with where you are at `at`. */
+function withEpisodes(progress: Progress, season: number, episodes: number[], seen: boolean, at: Episode): Progress {
+    const old = progress?.watched[season] ?? []
+    const now = seen
+        ? Array.from(new Set([...old, ...episodes])).sort((a, b) => a - b)
+        : old.filter((e) => !episodes.includes(e))
+    const watched = { ...progress?.watched }
+    if (now.length) watched[season] = now
+    else delete watched[season]
+
+    const left = Object.entries(watched).flatMap(([s, list]) => list.map((episode) => ({ season: Number(s), episode })))
+    if (!left.length) return null
+    // Where you were isn't seen any more: step back to the one before it, or
+    // failing that the first there is
+    const position = left.find((e) => e.season === at.season && e.episode === at.episode)
+        ?? left.filter((e) => isAfter(at, e)).pop() ?? left[0]
+    return { ...position, watched }
 }
 
-/** One step back — into the previous season from episode 1. */
-function before(seasons: Season[], p: NonNullable<Progress>): Progress {
-    if (p.episode > 1) return { season: p.season, episode: p.episode - 1 }
-    return lastEpisode(seasons.filter((s) => s.number < p.season))
+/** Tapping an episode: only that one, on or off. Marking it is where you are now. */
+export function tapEpisode(progress: Progress, season: number, episode: number): Progress {
+    const seen = !isEpisodeSeen(progress, season, episode)
+    const here = { season, episode }
+    return withEpisodes(progress, season, [episode], seen, seen || !progress ? here : progress)
 }
 
-/** Tapping an episode: watched up to it; tapping the latest one takes it back. */
-export function tapEpisode(seasons: Season[], progress: Progress, season: number, episode: number): Progress {
-    const isLatest = progress?.season === season && progress.episode === episode
-    return isLatest ? before(seasons, { season, episode }) : { season, episode }
+/** Tapping a season's box: all of it, or none if it was all seen. Marking an
+ *  earlier season is catching the list up, so it doesn't move where you are. */
+export function tapSeason(progress: Progress, season: Season): Progress {
+    const end = { season: season.number, episode: season.episodes }
+    const seen = watchedInSeason(season, progress) < season.episodes
+    return withEpisodes(progress, season.number, upTo(season.episodes), seen, !progress || (seen && isAfter(end, progress)) ? end : progress)
 }
+
+/** The unwatched run right before where you are, in the same season: offered as
+ *  one tap after marking, say, episode 7 first. Null = none. */
+export function skippedBefore(progress: Progress): { season: number; from: number; to: number } | null {
+    if (!progress) return null
+    const { season, episode } = progress
+    let from = episode
+    while (from > 1 && !isEpisodeSeen(progress, season, from - 1)) from--
+    return from < episode ? { season, from, to: episode - 1 } : null
+}
+
+export function fillSkipped(progress: Progress): Progress {
+    const gap = skippedBefore(progress)
+    if (!progress || !gap) return progress
+    return withEpisodes(progress, gap.season, upTo(gap.to).slice(gap.from - 1), true, progress)
+}
+
+/** Nothing left after where you are, though earlier ones may be skipped. */
+export const isCaughtUp = (item: Pick<WatchItem, 'title' | 'progress'>) =>
+    !!item.progress && !nextEpisode(item.title.seasons, item.progress)
 
 /**
- * The item's new state after its progress moves. Finishing an ended show
+ * The item's new state after its progress moves. Seeing all of an ended show
  * marks it watched; catching up on one still running leaves it in Watching.
+ * One already watched stays so until there's something next again.
  */
 export function withProgress(item: WatchItem, progress: Progress, today: string): WatchState {
     const { seasons, endYear } = item.title
-    const finished = !!progress && !nextEpisode(seasons, progress) && endYear != null
-    if (finished) {
-        return {
-            status: 'watched',
-            watchedOn: item.status === 'watched' ? item.watchedOn : today,
-            progress,
-        }
+    if (!progress) return { status: 'to_watch', watchedOn: null, progress }
+    const wasWatched = item.status === 'watched'
+    const allSeen = endYear != null && watchedCount(seasons, progress) === totalEpisodes(seasons)
+    if (allSeen || (wasWatched && isCaughtUp({ title: item.title, progress }))) {
+        return { status: 'watched', watchedOn: wasWatched ? item.watchedOn : today, progress }
     }
-    return { status: progress ? 'watching' : 'to_watch', watchedOn: null, progress }
+    return { status: 'watching', watchedOn: null, progress }
 }
 
 /** The item's new state after its status is set by hand. `watchedOn` is for
@@ -67,7 +118,8 @@ export function withStatus(item: WatchState & Pick<WatchItem, 'title'>, status: 
         return { status, watchedOn: item.watchedOn, progress: item.progress }
     }
     if (status === 'watched') {
-        return { status, watchedOn, progress: lastEpisode(item.title.seasons) }
+        // Done with it, seasons skipped on the way stay skipped
+        return { status, watchedOn, progress: isCaughtUp(item) ? item.progress : everyEpisode(item.title.seasons) }
     }
     // Leaving Watched: its "everything seen" progress no longer means anything
     const progress = status === 'to_watch' || item.status === 'watched' ? null : item.progress
