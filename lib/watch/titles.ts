@@ -9,6 +9,7 @@
 import pool from '@/lib/db'
 
 import { fetchScores, type Scores } from './omdb'
+import { oneOfEach } from './services'
 import { titleSlug, type TitleRef } from './state'
 import { fetchTmdbDetails, tmdbConfigured } from './tmdb'
 import type { MediaTitle } from './types'
@@ -42,7 +43,8 @@ export function mapTitle(r: any): MediaTitle {
         creators: r.creators,
         cast: r.top_cast,
         trailerKey: r.trailer_key,
-        providers: r.providers,
+        // Older rows were saved with every version of a service
+        providers: oneOfEach(r.providers),
         imdbRating: r.imdb_rating === null ? null : parseFloat(r.imdb_rating),
         rtScore: r.rt_score,
     }

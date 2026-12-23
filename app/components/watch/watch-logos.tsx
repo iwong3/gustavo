@@ -66,7 +66,7 @@ export function ProviderLogo({ name, size = 20, onCover = false }: {
             loading="lazy"
             decoding="async"
             onError={() => setFailed(true)}
-            style={{ display: 'block', flexShrink: 0, boxSizing: 'border-box', border: `1px solid ${colors.primaryBlack}`, borderRadius: 4 }}
+            style={{ display: 'block', flexShrink: 0, borderRadius: size > 24 ? 6 : 4 }}
         />
     )
 }

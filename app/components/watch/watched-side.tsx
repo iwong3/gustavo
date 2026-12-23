@@ -1,11 +1,11 @@
 'use client'
 
-/** The Watched side: a reel of film for each month. */
+/** The Watched side: by month, each title beside its frame of film. */
 import { Box } from '@mui/material'
 import Link from 'next/link'
 import { memo } from 'react'
 
-import { cardSx, colors, pressRowSx, watchColors } from '@/lib/colors'
+import { cardSx, colors, pressShadowSx, watchColors } from '@/lib/colors'
 import { filterWatched, groupByMonth, kindText, partSeenText, seasonsText, yearsText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
@@ -30,15 +30,16 @@ function monthTitle(key: string): string {
 function Rated({ item, people }: { item: WatchItem; people: WatchPerson[] | null }) {
     if (people) return <PeopleStickers people={people} ratings={item.ratings} />
     if (!item.rating) return null
-    return <Box role="img" aria-label={RATING_LABELS[item.rating]}><RatingIcon rating={item.rating} size={17} /></Box>
+    return <Box role="img" aria-label={RATING_LABELS[item.rating]} sx={{ display: 'flex' }}><RatingIcon rating={item.rating} size={17} /></Box>
 }
 
 const HOLES = `url("data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='7' height='15'><rect y='4' width='7' height='7' rx='2' fill='${colors.secondaryYellow}'/></svg>`
 )}")`
-const holesSx = { width: 7, alignSelf: 'stretch', backgroundImage: HOLES, backgroundRepeat: 'repeat-y' } as const
+/** `round` fits whole holes to any row's height. */
+const holesSx = { width: 7, alignSelf: 'stretch', backgroundImage: HOLES, backgroundRepeat: 'no-repeat round' } as const
 
-/** One frame of the film, and what it was. */
+/** A frame of film, and what it was. */
 const WatchedRow = memo(function WatchedRow({ item, people }: {
     item: WatchItem
     /** Whose ratings to show, by icon; null = the list is only yours. */
@@ -55,7 +56,7 @@ const WatchedRow = memo(function WatchedRow({ item, people }: {
             href={href}
             prefetch={false}
             data-href={href}
-            sx={{ ...pressRowSx, display: 'flex', color: 'inherit', textDecoration: 'none' }}>
+            sx={{ ...cardSx, ...pressShadowSx, overflow: 'hidden', display: 'flex', color: 'inherit', textDecoration: 'none' }}>
             <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', paddingX: '4px', borderRight: HAIRLINE, backgroundColor: watchColors.film }}>
                 <Box sx={holesSx} />
                 <Box sx={{ paddingY: '4px' }}><Poster title={title} width={46} /></Box>
@@ -118,9 +119,7 @@ export function WatchedSide({ items, people }: { items: WatchItem[]; people: Wat
                 return (
                     <Box key={g.key} component="section" onPointerDown={onPointerDown} sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                         <SectionHead title={monthTitle(g.key)} right={`${g.items.length} watched`} />
-                        <Box sx={{ ...cardSx, overflow: 'hidden' }}>
-                            {rows.map((item) => <WatchedRow key={item.slug} item={item} people={people} />)}
-                        </Box>
+                        {rows.map((item) => <WatchedRow key={item.slug} item={item} people={people} />)}
                     </Box>
                 )
             })}
