@@ -11,8 +11,11 @@ export type WatchRating = (typeof WATCH_RATINGS)[number]
 
 export type Season = { number: number; year: number | null; episodes: number }
 
-/** Watched up to and including this episode. Null = nothing yet. */
-export type Progress = { season: number; episode: number } | null
+export type Episode = { season: number; episode: number }
+
+/** What's been watched of a show: which episodes, by season number and in
+ *  order, and the one last marked (always among them). Null = nothing yet. */
+export type Progress = (Episode & { watched: Record<number, number[]> }) | null
 
 /** One search result: not in our DB until it's saved. */
 export type TitleSearchResult = {

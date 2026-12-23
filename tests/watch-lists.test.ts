@@ -170,6 +170,18 @@ describe('list rules (SQL)', () => {
         expect(await entry(user.editor, b)).toMatchObject(WATCHED)
     })
 
+    it('keeps exactly which episodes were watched, on every list', async () => {
+        const [a, b] = [await shared(), await createList(db, user.owner, input())]
+        const item = (await addTitle(db, user.owner, a, titleId, TO_WATCH))!
+        const progress = { season: 3, episode: 1, watched: { 1: [1, 2], 3: [1] } }
+        await setTitleState(db, user.owner, item, { status: 'watching', watchedOn: null, progress }, false)
+        expect((await entry(user.owner, a))?.progress).toEqual(progress)
+        await addTitle(db, user.owner, b, titleId, { ...WATCHED, progress })
+        expect(await entry(user.owner, a)).toMatchObject({ ...WATCHED, progress })
+        await setTitleState(db, user.owner, item, TO_WATCH, false)
+        expect((await entry(user.owner, a))?.progress).toBeNull()
+    })
+
     it("shows a rating only through a list you can see", async () => {
         const hidden = await createList(db, user.owner, input())
         await addTitle(db, user.owner, hidden, titleId, TO_WATCH)

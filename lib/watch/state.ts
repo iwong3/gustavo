@@ -3,7 +3,7 @@
 import { LIST_COLORS } from '../colors'
 import {
     LIST_ROLES, LIST_VISIBILITIES, MEDIA_TYPES, WATCH_RATINGS, WATCH_STATUSES,
-    type ListInput, type ListVisibility, type MediaType, type WatchRating, type WatchState, type WatchStatus,
+    type ListInput, type ListVisibility, type MediaType, type Progress, type WatchRating, type WatchState, type WatchStatus,
 } from './types'
 
 const isEpisodeNumber = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) < 10_000
@@ -14,6 +14,23 @@ function isDate(v: unknown): v is string {
     return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v)
 }
 
+/** Progress as we store it (sorted, no doubles), or null when it isn't valid. */
+function parseProgress(v: unknown): Progress {
+    if (!v || typeof v !== 'object') return null
+    const { season, episode, watched } = v as Record<string, unknown>
+    if (!isEpisodeNumber(season) || !isEpisodeNumber(episode)) return null
+    if (!watched || typeof watched !== 'object' || Array.isArray(watched)) return null
+    const seasons = Object.entries(watched)
+    if (seasons.length > 200) return null
+    const clean: Record<number, number[]> = {}
+    for (const [key, list] of seasons) {
+        if (!/^[1-9]\d{0,3}$/.test(key)) return null
+        if (!Array.isArray(list) || !list.length || list.length > 5000 || !list.every(isEpisodeNumber)) return null
+        clean[Number(key)] = Array.from(new Set(list)).sort((a, b) => a - b)
+    }
+    return clean[season]?.includes(episode) ? { season, episode, watched: clean } : null
+}
+
 /** The whole state, or null when any part of it isn't valid. */
 export function parseWatchState(body: unknown): WatchState | null {
     if (!body || typeof body !== 'object') return null
@@ -22,10 +39,8 @@ export function parseWatchState(body: unknown): WatchState | null {
     if (watchedOn !== null && !isDate(watchedOn)) return null
     const state = { status: status as WatchStatus, watchedOn }
     if (progress === null) return { ...state, progress: null }
-    if (typeof progress !== 'object') return null
-    const p = progress as Record<string, unknown>
-    if (!isEpisodeNumber(p.season) || !isEpisodeNumber(p.episode)) return null
-    return { ...state, progress: { season: p.season, episode: p.episode } }
+    const parsed = parseProgress(progress)
+    return parsed && { ...state, progress: parsed }
 }
 
 /** A rating, null (= clear it), or undefined when it isn't valid. */

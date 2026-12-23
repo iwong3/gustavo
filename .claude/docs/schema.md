@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00055**. When you add a migration, update this doc in the same change.
+> Current through migration **00056**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -389,7 +389,8 @@ watchlist_items (00053; per list since 00054) -- status, date, progress shared b
   title_id BIGINT FK -> media_titles
   status TEXT ('to_watch' | 'watching' | 'watched')
   watched_on DATE
-  progress_season, progress_episode INTEGER -- watched up to here; both NULL = nothing yet
+  watched_episodes JSONB (00056) -- {"season": [episode, ...]}, sorted; NULL = nothing yet
+  progress_season, progress_episode INTEGER -- the episode last marked (up next follows it); NULL with it
   created_at, updated_at, deleted_at
   UNIQUE(list_id, title_id) WHERE deleted_at IS NULL
 ```

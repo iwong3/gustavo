@@ -118,7 +118,9 @@ const stateOf = ({ status, watchedOn, progress }: WatchState): WatchState => ({ 
 
 export const sameState = (a: WatchState, b: WatchState) =>
     a.status === b.status && a.watchedOn === b.watchedOn &&
-    a.progress?.season === b.progress?.season && a.progress?.episode === b.progress?.episode
+    a.progress?.season === b.progress?.season && a.progress?.episode === b.progress?.episode &&
+    // Season keys always come out in number order, and episodes are kept sorted
+    JSON.stringify(a.progress?.watched) === JSON.stringify(b.progress?.watched)
 
 /** Set a title's state on one list. Watched is a fact about the title, with one
  *  date, so it also lands on every other list you can edit; anything else

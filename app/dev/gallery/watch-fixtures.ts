@@ -41,7 +41,7 @@ export const andor = item(
         cast: ['Diego Luna', 'Genevieve O’Reilly', 'Stellan Skarsgård'],
         overview: 'A thief with nothing to lose is pulled into the early rebellion against the Empire, five years before Rogue One.',
     }),
-    { status: 'watching', progress: { season: 1, episode: 6 } }
+    { status: 'watching', progress: { season: 1, episode: 6, watched: { 1: [1, 2, 3, 4, 5, 6] } } }
 )
 
 export const parasite = item(
@@ -62,7 +62,7 @@ export const watchItems: WatchItem[] = [
             mediaType: 'tv', tmdbId: 95396, title: 'Severance', year: 2022, genres: ['Drama'], providers: ['Apple TV'],
             seasons: [{ number: 1, year: 2022, episodes: 9 }, { number: 2, year: 2025, episodes: 10 }],
         }),
-        { status: 'watching', progress: { season: 2, episode: 10 } }
+        { status: 'watching', progress: { season: 2, episode: 10, watched: { 2: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } } }
     ),
     item(title({ mediaType: 'movie', tmdbId: 666277, title: 'Past Lives', year: 2023, runtimeMinutes: 106, genres: ['Drama', 'Romance'], providers: ['Netflix'], imdbRating: 7.8, rtScore: 95 })),
     item(title({ mediaType: 'tv', tmdbId: 87108, title: 'Chernobyl', year: 2019, endYear: 2019, seasons: [{ number: 1, year: 2019, episodes: 5 }], genres: ['Drama'], providers: ['HBO Max'], imdbRating: 9.3, rtScore: 95 })),

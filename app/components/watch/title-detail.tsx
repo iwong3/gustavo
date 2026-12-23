@@ -2,15 +2,18 @@
 
 /** A movie or show's page body, saved or not. */
 import { Box } from '@mui/material'
-import { IconCheck, IconChecks, IconChevronRight, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
+import { IconCheck, IconChecks, IconChevronRight, IconMinus, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
 import { type ReactNode, useState } from 'react'
 
-import { colors, hardShadow, pressRowSx, pressShadowSx, pressTextSx } from '@/lib/colors'
+import { colors, hardShadow, pressIconSx, pressRowSx, pressShadowSx, pressTextSx } from '@/lib/colors'
 import { listName } from '@/lib/watch/data'
 import { runtimeText, lengthText } from '@/lib/watch/list'
-import { nextEpisode, tapEpisode, totalEpisodes, watchedCount, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
+import {
+    fillSkipped, isCaughtUp, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes,
+    watchedCount, watchedInSeason, withProgress, withStatus,
+} from '@/lib/watch/progress'
 import type {
-    MediaTitle, Season, WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState,
+    MediaTitle, Progress, Season, WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState,
 } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
 import { FormDateField } from 'components/form-date-field'
@@ -212,7 +215,7 @@ function Status({ item, saved, canEdit, onChange }: {
         body = (
             <Box sx={{ paddingX: 2 }}>
                 <Box component="button" type="button" onClick={() => setOpen(true)} sx={linkButtonSx}>
-                    Mark the whole show watched
+                    {isCaughtUp(item) ? 'Mark finished' : 'Mark the whole show watched'}
                 </Box>
             </Box>
         )
@@ -225,48 +228,86 @@ function Status({ item, saved, canEdit, onChange }: {
     )
 }
 
-function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
+/** A season's box: tap to mark all of it, or none. */
+function SeasonBox({ season, seen, onClick }: { season: Season; seen: number; onClick: () => void }) {
+    const all = seen === season.episodes
+    return (
+        <Box
+            component="button"
+            type="button"
+            role="checkbox"
+            aria-checked={all ? true : seen > 0 ? 'mixed' : false}
+            aria-label={`All of season ${season.number} watched`}
+            onClick={onClick}
+            sx={{ ...plainButtonSx, ...pressIconSx, flexShrink: 0, width: 56, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Box
+                sx={{
+                    width: 26,
+                    height: 26,
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: HAIRLINE,
+                    borderRadius: '4px',
+                    backgroundColor: seen > 0 ? colors.primaryYellow : colors.primaryWhite,
+                }}>
+                {all ? <IconCheck size={17} stroke={2.6} /> : seen > 0 && <IconMinus size={15} stroke={2.6} />}
+            </Box>
+        </Box>
+    )
+}
+
+function SeasonRow({ season, progress, upNext, open, onToggle, onSeason, onEpisode, onFill }: {
     season: Season
-    seen: number
+    progress: Progress
     /** The next episode's number, when it's in this season. */
     upNext: number | null
     open: boolean
     onToggle: () => void
-    /** Missing = just looking. */
+    /** These three missing = just looking. */
+    onSeason?: () => void
     onEpisode?: (episode: number) => void
+    onFill?: () => void
 }) {
+    const seen = watchedInSeason(season, progress)
+    const gap = skippedBefore(progress)
     return (
         <Box>
-            <Box
-                component="button"
-                type="button"
-                aria-expanded={open}
-                onClick={onToggle}
-                sx={{
-                    ...plainButtonSx,
-                    ...pressRowSx,
-                    width: '100%',
-                    minHeight: 52,
-                    padding: '8px 16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    textAlign: 'left',
-                }}>
-                <Box component="span" sx={{ fontSize: 14 }}>
-                    <b>Season {season.number}</b>
-                    {season.year && (
-                        <Box component="span" sx={{ marginLeft: 1, fontSize: 12, color: colors.primaryBrown }}>
-                            {season.year}
-                        </Box>
-                    )}
-                </Box>
-                <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 13, fontWeight: 500 }}>
-                    {seen} of {season.episodes}
-                    <IconChevronRight
-                        size={18}
-                        style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}
-                    />
+            <Box sx={{ display: 'flex' }}>
+                {onSeason && <SeasonBox season={season} seen={seen} onClick={onSeason} />}
+                <Box
+                    component="button"
+                    type="button"
+                    aria-expanded={open}
+                    onClick={onToggle}
+                    sx={{
+                        ...plainButtonSx,
+                        ...pressRowSx,
+                        flex: 1,
+                        minWidth: 0,
+                        minHeight: 52,
+                        padding: onSeason ? '8px 16px 8px 0' : '8px 16px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        textAlign: 'left',
+                    }}>
+                    <Box component="span" sx={{ fontSize: 14 }}>
+                        <b>Season {season.number}</b>
+                        {season.year && (
+                            <Box component="span" sx={{ marginLeft: 1, fontSize: 12, color: colors.primaryBrown }}>
+                                {season.year}
+                            </Box>
+                        )}
+                    </Box>
+                    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 13, fontWeight: 500 }}>
+                        {seen} of {season.episodes}
+                        <IconChevronRight
+                            size={18}
+                            style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}
+                        />
+                    </Box>
                 </Box>
             </Box>
             <AnimatedHeight>
@@ -279,14 +320,15 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
                             padding: '2px 16px 16px',
                         }}>
                         {Array.from({ length: season.episodes }, (_, i) => i + 1).map((n) => {
-                            const done = n <= seen
+                            const done = isEpisodeSeen(progress, season.number, n)
                             const current = n === upNext
                             return (
                                 <Box
                                     key={n}
                                     component="button"
                                     type="button"
-                                    aria-label={`Episode ${n}${done ? ', watched' : current ? ', up next' : ''}`}
+                                    aria-label={`Episode ${n}${current ? ', up next' : ''}`}
+                                    aria-pressed={done}
                                     disabled={!onEpisode}
                                     onClick={() => onEpisode?.(n)}
                                     sx={{
@@ -306,6 +348,11 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
                                 </Box>
                             )
                         })}
+                        {onFill && gap?.season === season.number && (
+                            <Box component="button" type="button" onClick={onFill} sx={{ ...linkButtonSx, gridColumn: '1 / -1', justifySelf: 'start', marginBottom: -1.5 }}>
+                                {gap.from === gap.to ? `Mark ${gap.to} watched too` : `Mark ${gap.from}–${gap.to} watched too`}
+                            </Box>
+                        )}
                     </Box>
                 )}
             </AnimatedHeight>
@@ -322,6 +369,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
     const isOpen = (n: number) => toggled[n] ?? n === next?.season
     const setOpen = (n: number, open: boolean) => setToggled((t) => ({ ...t, [n]: open }))
     const total = totalEpisodes(seasons)
+    const set = onChange && ((progress: Progress) => onChange(withProgress(item, progress, today)))
 
     return (
         <>
@@ -344,11 +392,11 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                         {next ? `Season ${next.season}, episode ${next.episode}` : 'All caught up'}
                     </Box>
                 </Box>
-                {next && onChange && (
+                {next && set && (
                     <Box
                         component="button"
                         type="button"
-                        onClick={() => onChange(withProgress(item, next, today))}
+                        onClick={() => set(tapEpisode(item.progress, next.season, next.episode))}
                         sx={{
                             ...plainButtonSx,
                             flexShrink: 0,
@@ -376,17 +424,19 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                         <SeasonRow
                             key={s.number}
                             season={s}
-                            seen={watchedInSeason(s, item.progress)}
+                            progress={item.progress}
                             upNext={next?.season === s.number ? next.episode : null}
                             open={isOpen(s.number)}
                             onToggle={() => setOpen(s.number, !isOpen(s.number))}
+                            onSeason={set && (() => set(tapSeason(item.progress, s)))}
                             onEpisode={
-                                onChange &&
+                                set &&
                                 ((n) => {
                                     setOpen(s.number, true)
-                                    onChange(withProgress(item, tapEpisode(seasons, item.progress, s.number, n), today))
+                                    set(tapEpisode(item.progress, s.number, n))
                                 })
                             }
+                            onFill={set && (() => set(fillSkipped(item.progress)))}
                         />
                     ))}
                 </Box>
