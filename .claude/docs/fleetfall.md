@@ -13,7 +13,7 @@ the original rules as closely as possible (fidelity beats graphics).
   neo-brutalist theme. `fleetfall-app.tsx` portals a full-screen `.ff-root`
   layer to `<body>` over the shell. All CSS in `fleetfall.css` is scoped under
   `.ff-root` (keyframes prefixed `ff-`) so it can't leak into Gustavo; fonts
-  come from `next/font` as `--ff-exo` / `--ff-orbitron`.
+  come from `app/fonts/fleetfall.ts` as `--ff-exo` / `--ff-orbitron`.
 - Save: one slot in localStorage (`lib/games/fleetfall/save.ts`, key
   `fleetfall:save`), debounced after each state change + flushed on
   hide/pagehide/unmount; cleared at game over. Bump `SAVE_VERSION` when

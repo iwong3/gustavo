@@ -2,22 +2,17 @@
 
 import './fleetfall.css'
 
-import { Exo_2, Orbitron } from 'next/font/google'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { createGame } from '@/lib/games/fleetfall/engine/engine'
 import type { GameState } from '@/lib/games/fleetfall/engine/types'
 import { loadSave, writeSave } from '@/lib/games/fleetfall/save'
+import { exo, orbitron } from '@/fonts/fleetfall'
 import { useExitTo } from 'hooks/use-exit-to'
 
 import { Game } from './Game'
 import { useFleetfallSettings } from './settings-store'
-
-// Self-hosted at build time (no runtime Google request), exposed as CSS
-// variables that fleetfall.css reads.
-const exo = Exo_2({ subsets: ['latin'], weight: ['400', '600', '700'], variable: '--ff-exo', display: 'swap' })
-const orbitron = Orbitron({ subsets: ['latin'], weight: ['600', '800'], variable: '--ff-orbitron', display: 'swap' })
 
 const BOT_NAMES = ['Cmdr. Valor', 'Z-4045', 'Cmdr. Chen', 'Adm. Okafor']
 const GAMES_HREF = '/gustavo/games'
