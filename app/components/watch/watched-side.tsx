@@ -6,14 +6,14 @@ import Link from 'next/link'
 import { memo } from 'react'
 
 import { cardSx, colors, pressShadowSx } from '@/lib/colors'
-import { filterWatched, groupByMonth, kindText, lengthText } from '@/lib/watch/list'
+import { filterWatched, groupByMonth, kindText, seasonsText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, EmptyNote, LIST_TINT, PeopleRatings, Poster, RATING_LABELS, RatingIcon, Scores, SectionHead, stubSx } from './watch-bits'
+import { Chip, DetailsWithScores, EmptyNote, LIST_TINT, PeopleRatings, Poster, RATING_LABELS, RatingIcon, SectionHead, stubSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -34,9 +34,9 @@ export const TicketStub = memo(function TicketStub({ item, people }: {
     const { title, rating, watchedOn } = item
     const href = useTitleHref()(item.slug)
     const [, month, day] = watchedOn?.split('-').map(Number) ?? []
-    const meta = [kindText(title.mediaType), title.mediaType === 'movie' ? title.year : lengthText(title)]
-        .filter(Boolean)
-        .join(' · ')
+    // A lone year is a movie's: the scores need the room
+    const meta =
+        title.mediaType === 'movie' && title.year ? title.year : [kindText(title.mediaType), seasonsText(title)].filter(Boolean).join(' · ')
     return (
         <Box
             component={Link}
@@ -46,10 +46,9 @@ export const TicketStub = memo(function TicketStub({ item, people }: {
             sx={{ ...cardSx, ...pressShadowSx, display: 'flex', color: 'inherit', textDecoration: 'none' }}>
             <Box sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 1.5, padding: 1.25 }}>
                 <Poster title={title} width={46} />
-                <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
+                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
                     <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
-                    <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
-                    <Scores title={title} />
+                    <DetailsWithScores title={title}>{meta}</DetailsWithScores>
                     {people && item.ratings.length > 0 && (
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', minHeight: 22 }}>
                             <PeopleRatings people={people} ratings={item.ratings} size={22} />
