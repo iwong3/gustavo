@@ -86,6 +86,13 @@ export function runtimeText(minutes: number | null): string | null {
 /** "2 seasons, 24 episodes" or "1h 46m". */
 export const seasonsText = (t: MediaTitle) => (t.seasons.length ? count(t.seasons.length, 'season') : null)
 
+/** "2012", or a show's run: "2012–2016", "2012–" while it's still going. */
+export function yearsText(t: MediaTitle): string | null {
+    if (!t.year) return null
+    if (t.mediaType === 'movie' || t.endYear === t.year) return String(t.year)
+    return `${t.year}–${t.endYear ?? ''}`
+}
+
 export function lengthText(t: MediaTitle): string | null {
     if (t.mediaType === 'movie') return runtimeText(t.runtimeMinutes)
     const seasons = seasonsText(t)

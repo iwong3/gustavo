@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, runtimeText, searchItems } from '../lib/watch/list'
+import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, runtimeText, searchItems, yearsText } from '../lib/watch/list'
 import { fetchScores, mapScores } from '../lib/watch/omdb'
 import {
     everyEpisode, fillSkipped, nextEpisode, skippedBefore, tapEpisode, tapSeason, watchedCount, withProgress, withStatus,
@@ -167,6 +167,12 @@ describe('lists', () => {
         expect(runtimeText(106)).toBe('1h 46m')
         expect(runtimeText(120)).toBe('2h')
         expect(lengthText(title())).toBe('2 seasons, 5 episodes')
+    })
+
+    it("writes a show's run, open while it's still going", () => {
+        const years = (year: number | null, endYear: number | null) => yearsText(title({ year, endYear }))
+        expect([years(2012, 2016), years(2012, null), years(2019, 2019), years(null, null)]).toEqual(['2012–2016', '2012–', '2019', null])
+        expect(yearsText(title({ mediaType: 'movie', year: 2019 }))).toBe('2019')
     })
 })
 

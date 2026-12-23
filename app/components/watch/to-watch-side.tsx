@@ -6,7 +6,7 @@ import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'
 import { memo, useCallback, useState } from 'react'
 
 import { colors } from '@/lib/colors'
-import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText, seasonsText } from '@/lib/watch/list'
+import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText, seasonsText, yearsText } from '@/lib/watch/list'
 import { nextEpisode, tapEpisode, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
@@ -16,7 +16,7 @@ import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
 import {
-    Chip, DetailsWithScores, EmptyNote, HAIRLINE, LIST_TINT, Scores, SectionHead, StubButton, Ticket, ticketListSx, ticketPanelSx,
+    Chip, EmptyNote, HAIRLINE, LIST_TINT, RatingsLine, SectionHead, StubButton, Ticket, ticketListSx, ticketPanelSx,
 } from './watch-bits'
 import { ProviderLogo } from './watch-logos'
 import { useWatchViewStore } from './watch-view-store'
@@ -68,15 +68,18 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
                 )
             }
             below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
-            <DetailsWithScores title={title} provider={title.providers[0]}>{where}</DetailsWithScores>
-            {season && (
-                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
-                    <Box
-                        style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
-                        sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
-                    />
-                </Box>
-            )}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: colors.primaryBrown }}>
+                {where}
+                {season && (
+                    <Box sx={{ flex: 1, height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
+                        <Box
+                            style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
+                            sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
+                        />
+                    </Box>
+                )}
+            </Box>
+            <RatingsLine title={title}>{title.providers[0] && <ProviderLogo name={title.providers[0]} />}</RatingsLine>
         </Ticket>
     )
 }
@@ -127,7 +130,7 @@ export const ToWatchRow = memo(function ToWatchRow({ item, canEdit, picking, fre
     fresh: boolean
 }) {
     const { title } = item
-    const meta = [title.year, title.genres[0], title.mediaType === 'tv' ? seasonsText(title) : lengthText(title)].filter(Boolean).join(' · ')
+    const meta = [yearsText(title), title.genres[0], title.mediaType === 'tv' ? seasonsText(title) : lengthText(title)].filter(Boolean).join(' · ')
     const provider = title.providers[0]
     const href = useTitleHref()(item.slug)
     return (
@@ -148,10 +151,7 @@ export const ToWatchRow = memo(function ToWatchRow({ item, canEdit, picking, fre
             }
             below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
             <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta || kindText(title.mediaType)}</Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                <Scores title={title} />
-                {provider && <ProviderLogo name={provider} />}
-            </Box>
+            <RatingsLine title={title}>{provider && <ProviderLogo name={provider} />}</RatingsLine>
         </Ticket>
     )
 })

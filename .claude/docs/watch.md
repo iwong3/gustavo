@@ -94,9 +94,10 @@ Games, so pages and data don't depend on it.
   sit beside it.
 - **Titles are tickets** (`Ticket` in `watch-bits.tsx`) on both sides and in
   search: the stub past the dashed line acts (mark watched, next episode, Add),
-  and is the date once watched. Scores show on every row; on Watching now and
-  Watched they sit beside the details (`DetailsWithScores`), never on a line of
-  their own, so rows don't get taller. No "Movie"/"TV" on rows: the length says it. On a title's page, seasons and strips sit
+  and is the date once watched. Three lines: title, details, `RatingsLine` (scores,
+  then people's ratings or the streaming service). Rows stay as tall as the
+  cover. No "Movie"/"TV" once anything else is known; shows give their run
+  ("2012–2016", "2012–" while running). On a title's page, seasons and strips sit
   straight on the page, edge to edge (`flatListSx` / `bandSx`): no cards inside
   cards.
 - **Logos, not names** (`watch-logos.tsx`): IMDb, a tomato (splat under 60%) and

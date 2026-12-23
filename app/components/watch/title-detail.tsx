@@ -7,7 +7,7 @@ import { type ReactNode, useState } from 'react'
 
 import { colors, hardShadow, pressIconSx, pressRowSx, pressShadowSx, pressTextSx } from '@/lib/colors'
 import { listName } from '@/lib/watch/data'
-import { runtimeText, lengthText } from '@/lib/watch/list'
+import { runtimeText, lengthText, yearsText } from '@/lib/watch/list'
 import {
     fillSkipped, isCaughtUp, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes,
     watchedCount, watchedInSeason, withProgress, withStatus,
@@ -45,12 +45,6 @@ const dateText = (date: string, today: string) =>
 
 /** Whose rating it is, for the icon beside it. */
 export type Person = Omit<WatchPerson, 'id'>
-
-function yearsText(t: MediaTitle): string | null {
-    if (t.mediaType === 'movie' || !t.year) return t.year ? String(t.year) : null
-    if (t.endYear === null) return `${t.year}–`
-    return t.endYear === t.year ? `${t.year}, ended` : `${t.year}–${t.endYear}, ended`
-}
 
 /** Yours, which opens into the choices, then everyone else's on this list. */
 function Ratings({ me, value, people, ratings, onRate }: {
@@ -93,6 +87,7 @@ function Ratings({ me, value, people, ratings, onRate }: {
 
 function Hero({ title, children }: { title: MediaTitle; children?: ReactNode }) {
     const length = title.mediaType === 'movie' ? runtimeText(title.runtimeMinutes) : lengthText(title)
+    const years = [yearsText(title), title.endYear && 'ended'].filter(Boolean).join(', ')
     return (
         <Box component="section" sx={{ display: 'flex', gap: 2 }}>
             <Poster title={title} width={124} shadow />
@@ -110,7 +105,7 @@ function Hero({ title, children }: { title: MediaTitle; children?: ReactNode }) 
                     {title.title}
                 </Box>
                 <Box sx={{ fontSize: 14, lineHeight: 1.4 }}>
-                    {[yearsText(title), length].filter(Boolean).map((line) => (
+                    {[years, length].filter(Boolean).map((line) => (
                         <Box key={line}>{line}</Box>
                     ))}
                 </Box>

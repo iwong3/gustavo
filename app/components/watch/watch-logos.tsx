@@ -45,16 +45,10 @@ function useProviderLogos() {
 }
 
 /** A streaming service's logo; its name until there's one to show. */
-export function ProviderLogo({ name, size = 20, logoOnly = false }: {
-    name: string
-    size?: number
-    /** No room for the name: nothing without a logo. */
-    logoOnly?: boolean
-}) {
+export function ProviderLogo({ name, size = 20 }: { name: string; size?: number }) {
     const path = useProviderLogos()?.[name]
     const [failed, setFailed] = useState(false)
     if (!path || failed) {
-        if (logoOnly) return null
         return <Box component="span" sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap' }}>{name}</Box>
     }
     return (

@@ -212,16 +212,16 @@ export function Scores({ title }: { title: MediaTitle }) {
     )
 }
 
-/** A row's one line of details, scores (and where it's streaming) at its right
- *  end. They never make it taller; the text gives way when it doesn't all fit. */
-export function DetailsWithScores({ title, provider, children }: { title: MediaTitle; provider?: string; children: ReactNode }) {
+/** A row's third line: the critics' scores, then a hairline and what
+ *  follows (your ratings, or where it's streaming). */
+export function RatingsLine({ title, children }: { title: MediaTitle; children?: ReactNode }) {
+    const scored = title.imdbRating !== null || title.rtScore !== null
+    if (!scored && !children) return null
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, color: colors.primaryBrown }}>
-            <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</Box>
-            <Box sx={{ flexShrink: 0, marginY: '-3px', display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Scores title={title} />
-                {provider && <ProviderLogo name={provider} logoOnly />}
-            </Box>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 7px', minHeight: 22 }}>
+            <Scores title={title} />
+            {scored && children && <Box aria-hidden sx={{ width: '1px', height: 16, backgroundColor: colors.primaryBrown, opacity: 0.4 }} />}
+            {children}
         </Box>
     )
 }
@@ -298,6 +298,20 @@ export function PeopleRatings({ people, ratings, size }: {
             <Box key={p.id} role="img" aria-label={`${p.firstName}: ${RATING_LABELS[rating]}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
                 <PersonIcon person={p} size={size} />
                 <RatingIcon rating={rating} size={Math.round(size * 0.55) + 2} />
+            </Box>
+        )
+    })
+}
+
+/** PeopleRatings for a row: the thumb is a sticker on the person's icon. */
+export function PeopleStickers({ people, ratings }: Pick<Parameters<typeof PeopleRatings>[0], 'people' | 'ratings'>) {
+    return people.map((p) => {
+        const rating = ratings.find((r) => r.userId === p.id)?.rating
+        if (!rating) return null
+        return (
+            <Box key={p.id} role="img" aria-label={`${p.firstName}: ${RATING_LABELS[rating]}`} sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                <PersonIcon person={p} size={22} />
+                <Box sx={{ position: 'relative', marginLeft: '-6px' }}><RatingIcon rating={rating} size={13} /></Box>
             </Box>
         )
     })

@@ -6,14 +6,14 @@ import Link from 'next/link'
 import { memo } from 'react'
 
 import { cardSx, colors, pressShadowSx } from '@/lib/colors'
-import { filterWatched, groupByMonth, kindText, seasonsText } from '@/lib/watch/list'
+import { filterWatched, groupByMonth, kindText, seasonsText, yearsText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, DetailsWithScores, EmptyNote, LIST_TINT, PeopleRatings, Poster, RATING_LABELS, RatingIcon, SectionHead, stubSx } from './watch-bits'
+import { Chip, EmptyNote, LIST_TINT, PeopleStickers, Poster, RATING_LABELS, RatingIcon, RatingsLine, SectionHead, stubSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -26,6 +26,13 @@ function monthTitle(key: string): string {
     return year === localDateString().slice(0, 4) ? name : `${name} ${year}`
 }
 
+/** Everyone's ratings; on a list that's only yours, just the thumb. */
+function Rated({ item, people }: { item: WatchItem; people: WatchPerson[] | null }) {
+    if (people) return <PeopleStickers people={people} ratings={item.ratings} />
+    if (!item.rating) return null
+    return <Box role="img" aria-label={RATING_LABELS[item.rating]}><RatingIcon rating={item.rating} size={17} /></Box>
+}
+
 export const TicketStub = memo(function TicketStub({ item, people }: {
     item: WatchItem
     /** Whose ratings to show, by icon; null = the list is only yours. */
@@ -34,7 +41,8 @@ export const TicketStub = memo(function TicketStub({ item, people }: {
     const { title, rating, watchedOn } = item
     const href = useTitleHref()(item.slug)
     const [, month, day] = watchedOn?.split('-').map(Number) ?? []
-    const meta = [title.year, seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
+    const meta = [yearsText(title), seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
+    const rated = people ? item.ratings.length > 0 : rating
     return (
         <Box
             component={Link}
@@ -46,18 +54,8 @@ export const TicketStub = memo(function TicketStub({ item, people }: {
                 <Poster title={title} width={46} />
                 <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
                     <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
-                    <DetailsWithScores title={title}>{meta}</DetailsWithScores>
-                    {people && item.ratings.length > 0 && (
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', minHeight: 22 }}>
-                            <PeopleRatings people={people} ratings={item.ratings} size={22} />
-                        </Box>
-                    )}
-                    {!people && rating && (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: 22, fontSize: 12, fontWeight: 500 }}>
-                            <RatingIcon rating={rating} size={17} />
-                            {RATING_LABELS[rating]}
-                        </Box>
-                    )}
+                    <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
+                    <RatingsLine title={title}>{rated && <Rated item={item} people={people} />}</RatingsLine>
                 </Box>
             </Box>
             {watchedOn && (
