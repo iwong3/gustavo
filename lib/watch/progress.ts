@@ -96,14 +96,32 @@ export const isCaughtUp = (item: Pick<WatchItem, 'title' | 'progress'>) =>
     !!item.progress && !nextEpisode(item.title.seasons, item.progress)
 
 type Seen = { title: MediaTitle; progress: Progress }
+type SeasonsSeen = { title: Pick<MediaTitle, 'seasons'>; progress: Progress }
 
 /** The season you've started and not finished: the one up next is in, once
  *  something in it is seen. Null between seasons, however many are left. */
-export function seasonUnderway({ title, progress }: Seen): Season | null {
+export function seasonUnderway({ title, progress }: SeasonsSeen): Season | null {
     const next = progress && nextEpisode(title.seasons, progress)
     const season = next && title.seasons.find((s) => s.number === next.season)
     return season && watchedInSeason(season, progress) > 0 ? season : null
 }
+
+/** The season underway, when its episode names should be asked for: never have
+ *  been, or the next one had none yet and the show is still running. */
+export function seasonToName({ title, progress }: { title: Pick<MediaTitle, 'seasons' | 'endYear'>; progress: Progress }): number | null {
+    const season = seasonUnderway({ title, progress })
+    const next = nextEpisode(title.seasons, progress)
+    if (!season || !next) return null
+    const known = season.names && (title.endYear !== null || season.names[next.episode - 1])
+    return known ? null : season.number
+}
+
+/** Newer seasons, with the episode names we already had. */
+export const keepNames = (fresh: Season[], old: Season[]): Season[] =>
+    fresh.map((s) => {
+        const names = s.names ?? old.find((o) => o.number === s.number)?.names
+        return names ? { ...s, names } : s
+    })
 
 /** Nothing skipped, stopped or still to come. A movie, or a show whose
  *  episodes we don't know, always is. */

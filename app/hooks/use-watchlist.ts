@@ -8,6 +8,7 @@ import { queryKeys } from '@/lib/query-keys'
 import {
     draftId, homeList, itemsByList, withEntries, withFreshTitles, withoutTitle, withRating, withState, withTitle, yourEntries,
 } from '@/lib/watch/data'
+import { seasonUnderway } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
 import type {
     MediaTitle, TitleSearchResult, WatchData, WatchEntry, WatchItem, WatchList, WatchRating, WatchState,
@@ -106,7 +107,7 @@ export function useFreshTitle(slug: string) {
     })
 }
 
-/** Opening Watch: missing scores and new episodes, shown as they come in.
+/** Opening Watch: missing scores, new episodes and their names, shown as they come in.
  *  Everything else waits until its title is opened. */
 export function useRefreshLists(ready: boolean) {
     const queryClient = useQueryClient()
@@ -164,6 +165,17 @@ export function useWatchActions() {
             before && edit((d) => withEntries(d, slug, before.entries.filter((e) => e.slug === slug))),
         [edit]
     )
+    /** Starting a season: its episode names come with the lists' refresh (now, or
+     *  on the way back to a list). */
+    const getNames = useCallback(
+        (listId: string, slug: string) => {
+            const data = queryClient.getQueryData<WatchData>(DATA)
+            const item = data && derive(data).bySlug.get(listId)?.get(slug)
+            const season = item?.status === 'watching' && seasonUnderway(item)
+            if (season && !season.names) queryClient.invalidateQueries({ queryKey: queryKeys.watch.refresh })
+        },
+        [queryClient]
+    )
     // Refetch once the last pending change lands; earlier would briefly undo
     // the taps still waiting
     const onSettled = useCallback(() => {
@@ -189,7 +201,7 @@ export function useWatchActions() {
                 ...d,
                 titles: { ...d.titles, [slug]: saved.title },
                 entries: d.entries.map((e) => (e.id === draft ? { ...e, id, createdAt } : e)),
-            }))
+            })).then(() => getNames(listId, slug))
         },
         onError: (_e, { title }, before) => revert(titleSlug(title), before),
         onSettled,
@@ -201,6 +213,7 @@ export function useWatchActions() {
         mutationFn: async ({ entry, state, onlyHere }: { entry: EntryRef; state: WatchState; onlyHere?: boolean }) =>
             updateWatchItem(realId(entry), state, onlyHere),
         onMutate: ({ entry, state, onlyHere }) => edit((d) => withState(d, entry.listId, entry.slug, state, onlyHere)),
+        onSuccess: (_r, { entry }) => getNames(entry.listId, entry.slug),
         onError: (_e, { entry }, before) => revert(entry.slug, before),
         onSettled,
         meta: { errorToast: "Couldn't save that change. Try again." },
