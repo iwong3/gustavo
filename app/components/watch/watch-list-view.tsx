@@ -18,7 +18,7 @@ import SidePager from 'components/side-pager/side-pager'
 import { WatchListSkeleton } from 'components/skeleton/watch-skeletons'
 import { showToast } from 'components/toast-store'
 import { useExitTo } from 'hooks/use-exit-to'
-import { asTitle, NEW_STATE, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
+import { asTitle, NEW_STATE, useRefreshLists, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
 import { useRegisterFab } from 'providers/fab-provider'
 import { fetchTitle } from 'utils/api'
 
@@ -55,6 +55,7 @@ export function WatchListView({ listId }: {
     const exitTo = useExitTo()
     const queryClient = useQueryClient()
     const { data, list, lists, items, yours, isPending, isError, refetch } = useWatchlist(listId)
+    useRefreshLists(!!data)
     const { save, update, remove, rate } = useWatchActions()
     const canEdit = canEditTitles(list?.role ?? null)
     const id = list?.id
@@ -151,7 +152,11 @@ export function WatchListView({ listId }: {
     )
     const closeAsking = useCallback(() => setAsking(null), [setAsking])
     const onRefresh = useCallback(
-        () => queryClient.invalidateQueries({ queryKey: queryKeys.watch.data }),
+        () => {
+            // Goes on after the spinner; its titles show as they come in
+            void queryClient.invalidateQueries({ queryKey: queryKeys.watch.refresh })
+            return queryClient.invalidateQueries({ queryKey: queryKeys.watch.data })
+        },
         [queryClient]
     )
 

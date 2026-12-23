@@ -1,18 +1,20 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePathname } from 'next/navigation'
 import { useCallback } from 'react'
 
 import { queryKeys } from '@/lib/query-keys'
 import {
-    draftId, homeList, itemsByList, withEntries, withoutTitle, withRating, withState, withTitle, yourEntries,
+    draftId, homeList, itemsByList, withEntries, withFreshTitles, withoutTitle, withRating, withState, withTitle, yourEntries,
 } from '@/lib/watch/data'
 import { titleSlug } from '@/lib/watch/state'
 import type {
     MediaTitle, TitleSearchResult, WatchData, WatchEntry, WatchItem, WatchList, WatchRating, WatchState,
 } from '@/lib/watch/types'
-import { deleteWatchItem, fetchWatchData, pinWatchList, rateTitle, saveTitle, updateWatchItem } from 'utils/api'
+import {
+    deleteWatchItem, fetchTitle, fetchWatchData, pinWatchList, rateTitle, refreshWatchTitles, saveTitle, updateWatchItem,
+} from 'utils/api'
 
 const DATA = queryKeys.watch.data
 // One at a time, in tap order: each update sends the whole state, so two
@@ -80,6 +82,43 @@ export function useWatchlist(listId?: string | null) {
         isError,
         refetch,
     }
+}
+
+/** Put newer titles on the lists. They're still as old as they were otherwise,
+ *  so this doesn't put off their next refetch. */
+function showFresh(queryClient: QueryClient, fresh: WatchData['titles']) {
+    queryClient.setQueryData<WatchData>(DATA, (d) => d && withFreshTitles(d, fresh), {
+        updatedAt: queryClient.getQueryState(DATA)?.dataUpdatedAt,
+    })
+}
+
+/** A title's page: always fetched again when opened. Its rows follow. */
+export function useFreshTitle(slug: string) {
+    const queryClient = useQueryClient()
+    return useQuery({
+        queryKey: queryKeys.watch.title(slug),
+        queryFn: async () => {
+            const title = await fetchTitle(slug)
+            showFresh(queryClient, { [slug]: title })
+            return title
+        },
+        staleTime: 0,
+    })
+}
+
+/** Opening Watch: missing scores and new episodes, shown as they come in.
+ *  Everything else waits until its title is opened. */
+export function useRefreshLists(ready: boolean) {
+    const queryClient = useQueryClient()
+    useQuery({
+        queryKey: queryKeys.watch.refresh,
+        queryFn: async () => {
+            showFresh(queryClient, await refreshWatchTitles())
+            return null
+        },
+        enabled: ready,
+        retry: false,
+    })
 }
 
 const NO_LIST_ITEMS = new Map<string, WatchItem[]>()

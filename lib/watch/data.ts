@@ -140,6 +140,12 @@ export function withState(data: WatchData, listId: string, slug: string, state: 
 
 export const draftId = (listId: string, slug: string) => `new:${listId}:${slug}`
 
+/** Newer data for titles already on a list. */
+export function withFreshTitles(data: WatchData, fresh: WatchData['titles']): WatchData {
+    const known = Object.entries(fresh).filter(([slug]) => data.titles[slug])
+    return known.length ? { ...data, titles: { ...data.titles, ...Object.fromEntries(known) } } : data
+}
+
 /** Put a title on a list, on top (or set its state, if it's there already). */
 export function withTitle(data: WatchData, listId: string, title: MediaTitle, state: WatchState): WatchData {
     const slug = titleSlug(title)

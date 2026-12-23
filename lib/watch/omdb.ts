@@ -1,5 +1,5 @@
 // OMDb: IMDb rating and Rotten Tomatoes score, by IMDb id. Server-only.
-// Scores are a bonus — every failure (no key, daily limit, unknown title)
+// Scores are a bonus — every failure (no key, daily limit)
 // is a null, never an error, so it can't block saving a title. Refusals are
 // logged: a key that isn't activated otherwise looks like titles with no scores.
 
@@ -31,6 +31,8 @@ export async function fetchScores(imdbId: string): Promise<Scores | null> {
         // Refusals carry their reason in the body too ("Invalid API key!")
         const raw = (await res.json().catch(() => ({}))) as RawOmdb
         if (res.ok && raw.Response === 'True') return mapScores(raw)
+        // It has no such title: that's an answer too, so lists stop asking
+        if (/not found|incorrect imdb/i.test(raw.Error ?? '')) return { imdbRating: null, rtScore: null }
         console.error(`OMDb gave no scores for ${imdbId}: ${res.status} ${raw.Error ?? ''}`)
         return null
     } catch (err) {

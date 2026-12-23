@@ -480,6 +480,13 @@ export const fetchTitle = async (slug: string): Promise<MediaTitle> => {
     return res.json()
 }
 
+/** Missing scores and new episodes for the lists; the titles that changed. */
+export const refreshWatchTitles = async (): Promise<WatchData['titles']> => {
+    const res = await fetch('/api/watch/refresh', { method: 'POST' })
+    if (!res.ok) throw new Error(`Failed to refresh titles: ${res.status}`)
+    return res.json()
+}
+
 export const saveTitle = async (
     listId: string,
     title: Pick<TitleSearchResult, 'mediaType' | 'tmdbId'>,

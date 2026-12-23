@@ -63,6 +63,7 @@ export const queryKeys = {
         // Lookups: not persisted to disk (query-provider.tsx)
         search: (query: string) => ['watch-lookup', 'search', query] as const,
         title: (slug: string) => ['watch-lookup', 'title', slug] as const,
+        refresh: ['watch-lookup', 'refresh'] as const,
     },
     health: {
         all: ['health'] as const,
