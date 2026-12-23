@@ -42,6 +42,19 @@ describe('list rules (client)', () => {
         expect(homeList({ ...base, pinnedId: '99' })?.id).toBe('1')
     })
 
+    it('names a Watchlist after the people who run it together', () => {
+        const shared = (...people: [string, WatchList['participants'][number]['role']][]) =>
+            listName(list('1', 'owner', {
+                name: 'Watchlist', isBuiltin: true,
+                participants: people.map(([firstName, role]) => ({ id: firstName, firstName, initials: null, iconColor: null, role })),
+            }))
+        expect(shared(['Ivan', 'owner'], ['Jenny', 'editor'])).toBe('Watchlist (Ivan & Jenny)')
+        expect(shared(['Ivan', 'owner'], ['Jenny', 'admin'], ['Sam', 'editor'])).toBe('Watchlist (Ivan, Jenny & Sam)')
+        expect(shared(['Ivan', 'owner'], ['Jenny', 'editor'], ['Sam', 'editor'], ['Lee', 'editor'])).toBe('Watchlist (Ivan, Jenny & 2 more)')
+        // Someone who only looks doesn't make it theirs too
+        expect(shared(['Ivan', 'owner'], ['Jenny', 'viewer'])).toBe('Watchlist')
+    })
+
     it("names someone else's Watchlist after them, and hides it while it's empty", () => {
         expect(base.lists.map(listName)).toEqual(['Watchlist', 'List 2', 'List 3', "Jenny's watchlist"])
         expect(groupLists({ ...base, pinnedId: '3' }).yours.map((l) => l.id)).toEqual(['3', '1', '2'])

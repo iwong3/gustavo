@@ -9,6 +9,7 @@ import { colors, LIST_COLORS, watchColors } from '@/lib/colors'
 import { errorFieldSx, errorLabelSx, fieldSx, labelSx } from '@/lib/form-styles'
 import { queryKeys } from '@/lib/query-keys'
 import type { TripRole, UserSummary } from '@/lib/types'
+import { listName } from '@/lib/watch/data'
 import { MAX_LIST_NAME } from '@/lib/watch/state'
 import type { ListInput, ListVisibility, WatchList } from '@/lib/watch/types'
 import { ColorSwatches } from 'components/color-swatches'
@@ -53,6 +54,21 @@ export function ListForm({ list, footer, onCancel, onSaved }: {
 
     const ownerId = list ? list.participants.find((p) => p.role === 'owner')?.id : me && String(me.id)
     const selected = [...(ownerId ? [ownerId] : []), ...Array.from(people.keys())]
+    // The Watchlist's name follows the people picked below
+    const shownName = list?.isBuiltin
+        ? listName({
+              ...list,
+              participants: list.participants
+                  .filter((p) => p.role === 'owner')
+                  .concat(
+                      Array.from(people, ([id, role]) => {
+                          const known = list.participants.find((p) => p.id === id)
+                          const firstName = known?.firstName ?? users.find((u) => String(u.id) === id)?.firstName ?? ''
+                          return { id, firstName, initials: null, iconColor: null, role }
+                      })
+                  ),
+          })
+        : name
     const nameError = attempted && !name.trim()
 
     const onSubmit = async () => {
@@ -107,7 +123,7 @@ export function ListForm({ list, footer, onCancel, onSaved }: {
             <Box>
                 <Typography sx={nameError ? errorLabelSx : labelSx}>{list?.isBuiltin ? 'Name' : 'Name *'}</Typography>
                 <TextField
-                    value={name}
+                    value={shownName}
                     onChange={(e) => setName(e.target.value)}
                     fullWidth
                     size="small"

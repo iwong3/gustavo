@@ -15,8 +15,23 @@ export const canDeleteList = (list: Pick<WatchList, 'isBuiltin' | 'role'>) => li
 
 // ── Lists ──
 
-/** "Watchlist" for your own, "Jenny's watchlist" for anyone else's. */
-export function listName(list: WatchList): string {
+/** Who runs a shared Watchlist: its owner and everyone who can edit it. Empty
+ *  for any other list, and for a Watchlist only its owner can change. */
+export function sharedWith(list: Pick<WatchList, 'isBuiltin' | 'participants'>): WatchList['participants'] {
+    const editors = list.isBuiltin ? list.participants.filter((p) => canEditTitles(p.role)) : []
+    return editors.length > 1 ? editors : []
+}
+
+function namesText(names: string[]): string {
+    const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names
+    return `${shown.slice(0, -1).join(', ')} & ${shown[shown.length - 1]}`
+}
+
+/** A Watchlist is named by whose it is: "Watchlist (Ivan & Jenny)" when run
+ *  together, else "Watchlist" for yours and "Jenny's watchlist" for hers. */
+export function listName(list: Pick<WatchList, 'name' | 'isBuiltin' | 'role' | 'participants'>): string {
+    const together = sharedWith(list)
+    if (together.length) return `${list.name} (${namesText(together.map((p) => p.firstName))})`
     if (!list.isBuiltin || list.role === 'owner') return list.name
     const owner = list.participants.find((p) => p.role === 'owner')
     return owner ? `${owner.firstName}'s watchlist` : list.name

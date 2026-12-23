@@ -38,7 +38,10 @@ Games, so pages and data don't depend on it.
   can see that has the title and them on it.
 - **Marking watched** spreads to your other lists with that title (the ones you
   can edit). Any other change, and Undo (`onlyHere`), stays on one list.
-- Someone else's Watchlist shows as "Jenny's watchlist", hidden while empty.
+- **A Watchlist's name is by whose it is** (`listName`): run by several people
+  (owner + anyone who can edit) it's "Watchlist (Ivan & Jenny)" to everyone,
+  shown in the header as "Watch" + their faces (`sharedWith`). Otherwise yours is
+  "Watchlist" and someone else's "Jenny's watchlist", hidden while empty.
 
 ## Rules (`lib/watch/`, tested in `tests/watch.test.ts`)
 

@@ -30,6 +30,7 @@ export const watchLists: WatchList[] = [
     list('2', { name: 'Horror', color: '#d3bfe8', participants: [{ ...ivan, role: 'owner' }, { ...jenny, role: 'editor' }] }),
     list('3', { name: 'Everything we said we would watch on the Japan trip', role: 'viewer', participants: [{ ...sam, role: 'owner' }, { ...ivan, role: 'viewer' }, { ...jenny, role: 'editor' }, { ...lee, role: 'viewer' }] }),
     list('4', { isBuiltin: true, role: null, color: '#a9d8f2', participants: [{ ...jenny, role: 'owner' }] }),
+    list('5', { isBuiltin: true, role: 'editor', participants: [{ ...jenny, role: 'owner' }, { ...ivan, role: 'editor' }] }),
 ]
 
 export const andor = item(
