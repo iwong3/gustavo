@@ -13,6 +13,7 @@ import {
     aggregateTripMapCities,
     aggregateTripMapPlaces,
     summarizeTripMap,
+    tripMapBounds,
     type TripMapPlace,
 } from '../lib/trip-map'
 import type { AddressComponent } from '../lib/types'
@@ -232,5 +233,25 @@ describe('summarizeTripMap', () => {
             countryCount: 2,
             tripCount: 2,
         })
+    })
+})
+
+describe('tripMapBounds', () => {
+    const tokyo = { lat: 35.7, lng: 139.7 }
+    const paris = { lat: 48.9, lng: 2.4 }
+    const sf = { lat: 37.8, lng: -122.4 }
+
+    it('has nothing to frame without dots', () => {
+        expect(tripMapBounds([])).toBeNull()
+    })
+
+    it('is a plain box when the dots sit on one side of the world', () => {
+        expect(tripMapBounds([tokyo, paris])).toEqual([2.4, 35.7, 139.7, 48.9])
+    })
+
+    it('wraps across the Pacific when that is the shorter way round', () => {
+        const [west, south, east, north] = tripMapBounds([sf, tokyo])!
+        expect([west, south, north]).toEqual([139.7, 35.7, 37.8])
+        expect(east).toBeCloseTo(237.6)
     })
 })

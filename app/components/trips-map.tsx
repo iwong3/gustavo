@@ -4,123 +4,88 @@
  * TripsMap — the "Your Trip Map" world map.
  *
  * Presentational and gallery-importable: trip data (cities + summary) comes in
- * via props. The one thing it loads itself is the static country-outline file
- * (public domain, /geo/countries.geojson) — a rendering resource, not domain
- * data — cached at module scope so it's fetched once per session and shared by
- * the page and any gallery specimen.
+ * via props. The street map itself is MapLibre drawing OpenFreeMap tiles in our
+ * colours (lib/map-style) — world down to individual streets, free, no key.
  *
  * One dot per city (deduped across trips, from lib/trip-map). No route lines: we
  * don't store flights (order-of-visit arcs are a later, timeline-driven add).
- * Neo-brutalist / passport look: parchment sea, sage land with hard outlines,
- * signature yellow dots.
  *
  * Layout: the map fills its container (the page hands it the full height), so on
- * a phone it's a tall canvas, not a thin strip. It opens framed to the bounding
- * box of your cities (fit-to-cities) — falling back to the whole world when
- * there are none — and you can pinch/wheel to zoom, drag to pan, double-tap to
- * zoom in, or use the reset control to recenter (gestures: hooks/use-pan-zoom,
- * which matches native map apps). The base projection is the whole world, so
- * you can always zoom back out to the globe. Sized in real pixels so a drag
- * tracks the finger 1:1; dots are divided by the zoom scale and land strokes are
- * non-scaling, to keep a constant on-screen weight.
+ * a phone it's a tall canvas, not a thin strip. It opens framed to your cities —
+ * the whole world when there are none — and the reset control returns there.
  */
-import { Box, Typography } from '@mui/material'
-import { NaturalEarth, Graticule } from '@visx/geo'
-import type { GeoPermissibleObjects } from '@visx/geo'
-import { IconChevronRight, IconPlaneDeparture, IconWorld, IconX, IconZoomReset } from '@tabler/icons-react'
-import Link from 'next/link'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { colors, hardShadow } from '@/lib/colors'
+import { Box, Typography } from '@mui/material'
+import { IconChevronRight, IconPlaneDeparture, IconWorld, IconX, IconZoomReset } from '@tabler/icons-react'
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import Link from 'next/link'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+import { colors, hardShadow, pressTextSx } from '@/lib/colors'
 import { getCountry } from '@/lib/countries'
-import { zoomToSeparate, type PanZoomView } from '@/lib/pan-zoom'
+import {
+    BASE_SOURCE,
+    buildTripMapStyle,
+    CITY_LABEL_LAYER,
+    DOT_LAYER,
+    DOT_RING_LAYER,
+    DOTS_SOURCE,
+    type FeatureCollection,
+    PLACE_NAME,
+} from '@/lib/map-style'
+import { tripMapBounds } from '@/lib/trip-map'
 import type { LocalSpend, TripMapCity, TripMapSummary } from '@/lib/trip-map'
 import { SlidingToggle } from 'components/sliding-toggle'
-import { usePanZoom } from 'hooks/use-pan-zoom'
 import { FormattedMoney } from 'utils/currency'
 
-// naturalEarth1's world is ~1.94:1; scale ≈ width / 6.4 fits it to the box width.
-// A taller box just shows more sea (the card background) above and below.
-const projectionScaleFor = (w: number) => w / 6.4
-// Pinch/wheel ceiling: deep enough to pull the two closest dots (cities AND
-// places, so toggling never shrinks it) MIN_DOT_SEP_PX apart — a cluster of
-// places in one neighbourhood can always be separated. Never below MIN_MAX_ZOOM
-// so a sparse map still zooms; capped where SVG float precision stays sharp
-// (~16 m per px at phone width — places a few hundred metres apart separate).
-const MIN_MAX_ZOOM = 8
-const MAX_MAX_ZOOM = 8192
-const MIN_DOT_SEP_PX = 40
-const INITIAL_MAX_ZOOM = 5 // don't over-zoom the opening fit on a tight cluster
-const FIT_PAD = 0.72 // cities fill ~72% of the frame, leaving breathing room
-const LAND = '#e8edca' // sage — same family as the boarding-pass "complete" strip
-const SEA = colors.secondaryYellow
+const MAX_ZOOM = 18 // individual buildings
+const INITIAL_MAX_ZOOM = 9 // don't over-zoom the opening fit on a tight cluster
+const CREDIT_MS = 5000 // map credit stays open this long, then folds to its ⓘ
+const TAP_RADIUS = 14 // px around a tap that still counts as hitting a dot
 const GLOBE_ICON = colors.primaryBlue // bare globe glyph, echoes the header button
 
 // Measure before paint on the client (avoids a first-open height jump); plain
 // effect on the server so SSR doesn't warn.
 const useIsoLayout = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
-const WORLD_VIEW: PanZoomView = { k: 1, x: 0, y: 0 }
+// MapLibre is big, so it loads with the first map shown, not with the page.
+// Its worker is a separate file that bundlers need pointed out explicitly.
+const loadMapLibre = () =>
+    import('maplibre-gl').then((maplibre) => {
+        maplibre.setWorkerUrl(
+            new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString()
+        )
+        return maplibre
+    })
 
-type WorldGeo = { type: 'FeatureCollection'; features: GeoPermissibleObjects[] }
-type Projection = (coords: [number, number]) => [number, number] | null
+const toGeoJson = (dots: TripMapCity[]): FeatureCollection => ({
+    type: 'FeatureCollection',
+    features: dots.map((d, order) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [d.lng, d.lat] },
+        properties: { key: d.key, name: d.city, order },
+    })),
+})
 
-// Fetched once per session, shared across mounts (page + gallery). Avoids a
-// react-query dependency so the component renders anywhere, incl. the gallery.
-let geoPromise: Promise<WorldGeo> | null = null
-function loadWorldGeo(): Promise<WorldGeo> {
-    if (!geoPromise) {
-        geoPromise = fetch('/geo/countries.geojson').then((r) => {
-            if (!r.ok) throw new Error(`Failed to load map data: ${r.status}`)
-            return r.json()
-        })
+/** Tags camera moves we make, so any other zoom counts as the user's. */
+const OUR_MOVE = { ours: true }
+
+/** Frame all the dots — or the whole world when there are none. */
+function fitToDots(map: MapLibreMap, dots: TripMapCity[], animate: boolean) {
+    const bounds = tripMapBounds(dots)
+    if (!bounds) {
+        map.jumpTo({ center: [0, 20], zoom: 0 }, OUR_MOVE)
+        return
     }
-    return geoPromise
+    const { clientWidth: w, clientHeight: h } = map.getContainer()
+    const options = {
+        padding: { top: h * 0.14, bottom: h * 0.14, left: w * 0.14, right: w * 0.14 },
+        maxZoom: INITIAL_MAX_ZOOM,
+        animate,
+    }
+    map.fitBounds(bounds, options, OUR_MOVE)
 }
-
-/** Opening view that frames the cities' bounding box within the box — the whole
- *  world when there are no plottable cities. */
-function computeInitialFit(
-    cities: TripMapCity[],
-    projection: Projection,
-    W: number,
-    H: number
-): PanZoomView {
-    const pts: [number, number][] = []
-    for (const c of cities) {
-        const p = projection([c.lng, c.lat])
-        if (p) pts.push(p)
-    }
-    if (pts.length === 0) return WORLD_VIEW
-
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-    for (const [x, y] of pts) {
-        if (x < minX) minX = x
-        if (y < minY) minY = y
-        if (x > maxX) maxX = x
-        if (y > maxY) maxY = y
-    }
-    const cx = (minX + maxX) / 2
-    const cy = (minY + maxY) / 2
-    const bboxW = Math.max(maxX - minX, 1)
-    const bboxH = Math.max(maxY - minY, 1)
-
-    // Fit the bbox (single point → tiny bbox → capped) into the padded frame.
-    let scale = Math.min((W * FIT_PAD) / bboxW, (H * FIT_PAD) / bboxH)
-    scale = Math.max(1, Math.min(scale, INITIAL_MAX_ZOOM))
-
-    // Center the bbox, then clamp so the frame still covers the viewport (the
-    // pan/zoom invariant: no land dragged off past an edge).
-    let tx = W / 2 - cx * scale
-    let ty = H / 2 - cy * scale
-    tx = Math.min(0, Math.max(W - W * scale, tx))
-    ty = Math.min(0, Math.max(H - H * scale, ty))
-
-    return { k: scale, x: tx, y: ty }
-}
-
-const cityTitle = (c: TripMapCity) =>
-    c.countryCode ? `${c.city} · ${c.countryCode}` : c.city
 
 /** Spend at a place: USD, with the local currency it was paid in alongside —
  *  "¥6,200 (~$42)". When the trip has no exchange rate for that currency,
@@ -172,178 +137,148 @@ function StatTile({ value, label }: { value: number; label: string }) {
     )
 }
 
-/** The zoomable/pannable SVG map, sized to the measured card (real pixels). */
+/** The street map with its dots. Reports ready once it can draw, or failed if
+ *  the map library or tile service can't be reached. */
 function MapCanvas({
-    geo,
     cities,
-    zoomDots,
-    width,
     height,
     selectedCity,
     onSelectCity,
+    onReady,
+    onFail,
 }: {
-    geo: WorldGeo
     cities: TripMapCity[]
-    /** Every dot in either view — sets the zoom ceiling. */
-    zoomDots: TripMapCity[]
-    width: number
     height: number
     selectedCity: TripMapCity | null
     onSelectCity: (city: TripMapCity | null) => void
+    onReady: () => void
+    onFail: () => void
 }) {
-    const scale = projectionScaleFor(width)
+    const containerRef = useRef<HTMLDivElement>(null)
+    const [map, setMap] = useState<MapLibreMap | null>(null)
+    const [moved, setMoved] = useState(false)
+    const selectedKey = selectedCity?.key ?? ''
 
-    // Remount (→ re-fit) only when the frame resizes or dots first appear —
-    // NOT when the dot set merely changes (e.g. toggling Cities↔Places), so the
-    // current zoom/pan is preserved across a toggle.
-    const fitKey = `${Math.round(width / 10)}x${Math.round(height / 10)}x${cities.length > 0 ? 1 : 0}`
+    // The map outlives renders, so its handlers read the current props from here.
+    const latest = useRef({ cities, onSelectCity, onReady, onFail })
+    useIsoLayout(() => {
+        latest.current = { cities, onSelectCity, onReady, onFail }
+    })
 
-    return (
-        <NaturalEarth data={geo.features} scale={scale} translate={[width / 2, height / 2]}>
-            {({ path, features, projection }) => (
-                <ZoomableMap
-                    key={fitKey}
-                    path={path}
-                    features={features}
-                    projection={projection as Projection}
-                    cities={cities}
-                    zoomDots={zoomDots}
-                    width={width}
-                    height={height}
-                    selectedCity={selectedCity}
-                    onSelectCity={onSelectCity}
-                />
-            )}
-        </NaturalEarth>
-    )
-}
+    useEffect(() => {
+        let alive = true
+        let instance: MapLibreMap | null = null
 
-type GeoPath = (object: GeoPermissibleObjects) => string | null
+        loadMapLibre()
+            .then(({ Map, AttributionControl }) => {
+                if (!alive || !containerRef.current) return
+                const m = new Map({
+                    container: containerRef.current,
+                    style: buildTripMapStyle(toGeoJson(latest.current.cities)),
+                    center: [0, 20],
+                    zoom: 0,
+                    maxZoom: MAX_ZOOM,
+                    attributionControl: false,
+                    dragRotate: false,
+                    pitchWithRotate: false,
+                    touchPitch: false,
+                })
+                instance = m
+                m.touchZoomRotate.disableRotation()
+                m.keyboard.disableRotation()
+                m.addControl(new AttributionControl({ compact: true }), 'bottom-left')
 
-/** The map's pan/zoom layer. Re-renders every gesture frame, so the land (the
- *  bulk of the SVG) is memoized and uses non-scaling strokes — it never changes
- *  with the zoom, leaving only the group transform and the few dots to update. */
-function ZoomableMap({
-    path,
-    features,
-    projection,
-    cities,
-    zoomDots,
-    width,
-    height,
-    selectedCity,
-    onSelectCity,
-}: {
-    path: GeoPath
-    features: { path: string | null }[]
-    projection: Projection
-    cities: TripMapCity[]
-    zoomDots: TripMapCity[]
-    width: number
-    height: number
-    selectedCity: TripMapCity | null
-    onSelectCity: (city: TripMapCity | null) => void
-}) {
-    const selectedKey = selectedCity?.key ?? null
-    // Opening fit (used at mount; MapCanvas re-keys on resize) and the reset
-    // target — which follows the current dot set, e.g. after Cities↔Places.
-    const initial = computeInitialFit(cities, projection, width, height)
-    const maxK = useMemo(() => {
-        const pts: [number, number][] = []
-        for (const c of zoomDots) {
-            const p = projection([c.lng, c.lat])
-            if (p) pts.push(p)
+                setTimeout(() => {
+                    const credit = m.getContainer().querySelector('.maplibregl-ctrl-attrib')
+                    credit?.classList.remove('maplibregl-compact-show')
+                    credit?.removeAttribute('open')
+                }, CREDIT_MS)
+
+                m.on('style.load', () => {
+                    setMap(m)
+                    latest.current.onReady()
+                })
+
+                // A missing tile heals itself on the next move. Failing before the
+                // tile index has loaded means there's no map to show at all.
+                let baseLoaded = false
+                m.on('sourcedata', (e) => {
+                    if (e.sourceId === BASE_SOURCE && e.sourceDataType === 'metadata') baseLoaded = true
+                })
+                m.on('error', (e) => {
+                    const { sourceId } = e as { sourceId?: string }
+                    if (sourceId === BASE_SOURCE && !baseLoaded) latest.current.onFail()
+                })
+
+                // Not `movestart`: that also fires when the card is merely resized.
+                m.on('dragstart', () => setMoved(true))
+                m.on('zoomstart', (e) => {
+                    if (!(e as { ours?: boolean }).ours) setMoved(true)
+                })
+                m.on('click', (e) => {
+                    const { x, y } = e.point
+                    const hits = m.queryRenderedFeatures(
+                        [[x - TAP_RADIUS, y - TAP_RADIUS], [x + TAP_RADIUS, y + TAP_RADIUS]],
+                        { layers: [DOT_LAYER] }
+                    )
+                    let nearest: TripMapCity | undefined
+                    let best = Infinity
+                    for (const hit of hits) {
+                        const [lng, lat] = (hit.geometry as { coordinates: [number, number] }).coordinates
+                        const p = m.project([lng, lat])
+                        const distance = Math.hypot(p.x - x, p.y - y)
+                        if (distance < best) {
+                            best = distance
+                            nearest = latest.current.cities.find((c) => c.key === hit.properties.key)
+                        }
+                    }
+                    if (nearest) latest.current.onSelectCity(nearest)
+                })
+                m.on('mouseenter', DOT_LAYER, () => (m.getCanvas().style.cursor = 'pointer'))
+                m.on('mouseleave', DOT_LAYER, () => (m.getCanvas().style.cursor = ''))
+            })
+            .catch(() => alive && latest.current.onFail())
+
+        return () => {
+            alive = false
+            instance?.remove()
         }
-        return zoomToSeparate(pts, MIN_DOT_SEP_PX, MIN_MAX_ZOOM, MAX_MAX_ZOOM)
-    }, [zoomDots, projection])
-    const { ref, view, dragging, reset } = usePanZoom<SVGSVGElement>({ width, height, minK: 1, maxK, initial })
-    const { k: s, x: tx, y: ty } = view
+    }, [])
 
-    const land = useMemo(
-        () => (
-            <>
-                <Graticule
-                    graticule={(lines) => path(lines) || ''}
-                    stroke={colors.primaryBlack}
-                    strokeWidth={0.4}
-                    strokeOpacity={0.08}
-                    vectorEffect="non-scaling-stroke"
-                    fill="none"
-                />
-                {features.map((f, i) => (
-                    <path
-                        key={i}
-                        d={f.path || ''}
-                        fill={LAND}
-                        stroke={colors.primaryBlack}
-                        strokeWidth={0.5}
-                        strokeOpacity={0.85}
-                        vectorEffect="non-scaling-stroke"
-                    />
-                ))}
-            </>
-        ),
-        [path, features]
-    )
+    // Swap the dots in place, so toggling Cities↔Places keeps the current view.
+    useEffect(() => {
+        if (!map) return
+        map.getSource<GeoJSONSource>(DOTS_SOURCE)?.setData(toGeoJson(cities))
+        // A city with its own dot doesn't need the base map's label as well.
+        map.setFilter(CITY_LABEL_LAYER, [
+            'all',
+            ['==', ['get', 'class'], 'city'],
+            ['!', ['in', PLACE_NAME, ['literal', cities.map((c) => c.city)]]],
+        ])
+    }, [map, cities])
+
+    useEffect(() => {
+        map?.setFilter(DOT_RING_LAYER, ['==', ['get', 'key'], selectedKey])
+    }, [map, selectedKey])
+
+    // Frame the dots when they first appear — never again on a mere change.
+    const hasDots = cities.length > 0
+    useEffect(() => {
+        if (map && hasDots) fitToDots(map, latest.current.cities, false)
+    }, [map, hasDots])
 
     return (
         <>
-            <svg
-                ref={ref}
-                width={width}
-                height={height}
-                style={{
-                    display: 'block',
-                    touchAction: 'none', // own all gestures inside the map; page scrolls elsewhere
-                    cursor: dragging ? 'grabbing' : 'grab',
-                }}>
-                <g transform={`matrix(${s}, 0, 0, ${s}, ${tx}, ${ty})`}>
-                    {land}
-                    {cities.map((c) => {
-                        const xy = projection([c.lng, c.lat])
-                        if (!xy) return null
-                        const [x, y] = xy
-                        const r = 4.4 / s
-                        const isSel = c.key === selectedKey
-                        return (
-                            <g key={c.key} onClick={() => onSelectCity(c)} style={{ cursor: 'pointer' }}>
-                                {/* generous invisible hit target for easy tapping */}
-                                <circle cx={x} cy={y} r={13 / s} fill="transparent" />
-                                {isSel && (
-                                    <circle cx={x} cy={y} r={(4.4 + 3.5) / s} fill="none" stroke={colors.primaryBlack} strokeWidth={1.6 / s} />
-                                )}
-                                {/* hard shadow, then the dot — constant size on screen */}
-                                <circle cx={x + 1.3 / s} cy={y + 1.3 / s} r={r} fill={colors.primaryBlack} opacity={0.9} />
-                                <circle cx={x} cy={y} r={r} fill={colors.primaryYellow} stroke={colors.primaryBlack} strokeWidth={1.3 / s}>
-                                    <title>{cityTitle(c)}</title>
-                                </circle>
-                                {/* label — white halo (paint-order) keeps it legible over land */}
-                                <text
-                                    x={x + r + 4 / s}
-                                    y={y}
-                                    dominantBaseline="central"
-                                    fontSize={11 / s}
-                                    fontWeight={700}
-                                    paintOrder="stroke"
-                                    stroke={colors.primaryWhite}
-                                    strokeWidth={3 / s}
-                                    strokeLinejoin="round"
-                                    fill={colors.primaryBlack}
-                                    style={{ pointerEvents: 'none', userSelect: 'none' }}>
-                                    {c.city}
-                                </text>
-                            </g>
-                        )
-                    })}
-                </g>
-            </svg>
-
+            <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
             <MorphControl
                 expanded={!!selectedCity}
                 city={selectedCity}
-                zoomedIn={s > 1.05}
+                moved={moved}
                 maxCardH={height * 0.6}
-                onReset={reset}
+                onReset={() => {
+                    if (map) fitToDots(map, cities, true)
+                    setMoved(false)
+                }}
                 onClose={() => onSelectCity(null)}
             />
         </>
@@ -435,14 +370,14 @@ function CityCardBody({ city, onClose }: { city: TripMapCity; onClose: () => voi
 function MorphControl({
     expanded,
     city,
-    zoomedIn,
+    moved,
     maxCardH,
     onReset,
     onClose,
 }: {
     expanded: boolean
     city: TripMapCity | null
-    zoomedIn: boolean
+    moved: boolean
     maxCardH: number
     onReset: () => void
     onClose: () => void
@@ -461,7 +396,7 @@ function MorphControl({
     }, [shownCity])
 
     const targetH = Math.min(Math.max(contentH, 64), maxCardH || 320)
-    const visible = expanded || zoomedIn
+    const visible = expanded || moved
 
     return (
         <Box
@@ -534,56 +469,36 @@ export function TripsMap({
     isLoading?: boolean
     isError?: boolean
 }) {
-    const [geo, setGeo] = useState<WorldGeo | null>(null)
-    const [geoError, setGeoError] = useState(false)
+    const [mapState, setMapState] = useState<'loading' | 'ready' | 'failed'>('loading')
 
     const cardRef = useRef<HTMLDivElement>(null)
-    const [size, setSize] = useState({ width: 0, height: 0 })
+    const [height, setHeight] = useState(0)
     const [selectedCity, setSelectedCity] = useState<TripMapCity | null>(null)
     const [mode, setMode] = useState<'cities' | 'places'>('cities')
 
     // The active dot set. Switching views clears the selection — the tapped dot
     // won't exist in the other view.
     const dots = mode === 'cities' ? cities : places
-    const zoomDots = useMemo(() => [...cities, ...places], [cities, places])
     const changeMode = (m: string) => {
         setSelectedCity(null)
         setMode(m === 'places' ? 'places' : 'cities')
     }
 
-    useEffect(() => {
-        let alive = true
-        loadWorldGeo()
-            .then((g) => alive && setGeo(g))
-            .catch(() => alive && setGeoError(true))
-        return () => {
-            alive = false
-        }
-    }, [])
-
-    // Measure the card so the SVG renders at real pixels (drag tracks 1:1).
-    // Measure synchronously on mount — clientWidth/Height force layout and work
-    // even when a ResizeObserver hasn't fired (e.g. a backgrounded tab) — then
-    // keep it in sync on resize.
+    // The card's height caps the info card. Measured synchronously on mount —
+    // that works even when a ResizeObserver hasn't fired (a backgrounded tab).
     useEffect(() => {
         const el = cardRef.current
         if (!el) return
-        const measure = () => {
-            const width = el.clientWidth
-            const height = el.clientHeight
-            if (width > 0 && height > 0) {
-                setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }))
-            }
-        }
+        const measure = () => setHeight(el.clientHeight)
         measure()
         const ro = new ResizeObserver(measure)
         ro.observe(el)
         return () => ro.disconnect()
     }, [])
 
-    const { width, height } = size
-    const error = isError || geoError
-    const mapFrameLoading = !error && (!geo || width === 0 || height === 0)
+    const mapFailed = mapState === 'failed'
+    const error = isError || mapFailed
+    const mapFrameLoading = !error && mapState === 'loading'
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%', height: '100%', minHeight: 0 }}>
@@ -616,19 +531,18 @@ export function TripsMap({
                     minHeight: 180,
                     borderRadius: '8px',
                     overflow: 'hidden',
-                    backgroundColor: SEA,
+                    backgroundColor: colors.primaryWhite,
                     ...hardShadow,
                     lineHeight: 0,
                 }}>
-                {geo && width > 0 && height > 0 && !error && (
+                {!error && (
                     <MapCanvas
-                        geo={geo}
                         cities={dots}
-                        zoomDots={zoomDots}
-                        width={width}
                         height={height}
                         selectedCity={selectedCity}
                         onSelectCity={setSelectedCity}
+                        onReady={() => setMapState('ready')}
+                        onFail={() => setMapState('failed')}
                     />
                 )}
 
@@ -667,9 +581,28 @@ export function TripsMap({
                     </Box>
                 )}
 
-                {error && (
-                    <Box sx={{ padding: 4, textAlign: 'center', fontSize: 13, color: 'text.secondary' }}>
-                        Couldn&apos;t load the map. Pull down to refresh.
+                {isError && (
+                    <Box sx={{ padding: 4, textAlign: 'center', fontSize: 13, lineHeight: 1.4, color: 'text.secondary' }}>
+                        Couldn&apos;t load your trips. Pull down to refresh.
+                    </Box>
+                )}
+                {mapFailed && !isError && (
+                    <Box
+                        component="button"
+                        onClick={() => setMapState('loading')}
+                        sx={{
+                            width: '100%',
+                            height: '100%',
+                            border: 'none',
+                            background: 'none',
+                            font: 'inherit',
+                            fontSize: 13,
+                            lineHeight: 1.4,
+                            color: 'text.secondary',
+                            cursor: 'pointer',
+                            ...pressTextSx,
+                        }}>
+                        Couldn&apos;t load the map. Tap to try again.
                     </Box>
                 )}
             </Box>

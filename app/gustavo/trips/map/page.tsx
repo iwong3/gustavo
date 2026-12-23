@@ -1,9 +1,8 @@
 'use client'
 
 // "Where We've Been" — thin data wrapper around the presentational <TripsMap>.
-// Fetches the city aggregation; the map component owns rendering + the static
-// country-outline load. Deferred (noted, not built): tap a city dot to list the
-// trips that hit it — TripMapCity already carries `trips` for exactly this.
+// Fetches the city aggregation; the map component owns rendering + loading
+// the street map.
 
 import { Box } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'

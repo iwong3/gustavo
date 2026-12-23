@@ -301,3 +301,30 @@ export function summarizeTripMap(
         tripCount: trips.size,
     }
 }
+
+/**
+ * [west, south, east, north] around the dots, or null with none. Longitudes
+ * wrap: the box starts after the widest empty gap, so Tokyo + San Francisco
+ * frames the Pacific (east > 180) instead of the whole rest of the world.
+ */
+export function tripMapBounds(
+    dots: { lat: number; lng: number }[]
+): [number, number, number, number] | null {
+    if (dots.length === 0) return null
+    const lngs = dots.map((d) => d.lng).sort((a, b) => a - b)
+    const lats = dots.map((d) => d.lat)
+
+    // Default gap: the one across the antimeridian (last → first).
+    let west = lngs[0]
+    let east = lngs[lngs.length - 1]
+    let widest = west + 360 - east
+    for (let i = 1; i < lngs.length; i++) {
+        const gap = lngs[i] - lngs[i - 1]
+        if (gap > widest) {
+            widest = gap
+            west = lngs[i]
+            east = lngs[i - 1] + 360
+        }
+    }
+    return [west, Math.min(...lats), east, Math.max(...lats)]
+}
