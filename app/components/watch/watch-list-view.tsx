@@ -1,0 +1,250 @@
+'use client'
+
+import { Box } from '@mui/material'
+import { useQueryClient } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+
+import { watchColors } from '@/lib/colors'
+import { queryKeys, staleTimes } from '@/lib/query-keys'
+import { canEditTitles, draftId, listName, sameState, titlesOnYourLists } from '@/lib/watch/data'
+import { withStatus } from '@/lib/watch/progress'
+import { titleSlug } from '@/lib/watch/state'
+import type { TitleSearchResult, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
+import { GoneState } from 'components/gone-state'
+import { HeaderTitle } from 'components/header-title'
+import { PullToRefresh } from 'components/pull-to-refresh'
+import SidePager from 'components/side-pager/side-pager'
+import { WatchListSkeleton } from 'components/skeleton/watch-skeletons'
+import { showToast } from 'components/toast-store'
+import { useExitTo } from 'hooks/use-exit-to'
+import { asTitle, NEW_STATE, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
+import { useRegisterFab } from 'providers/fab-provider'
+import { fetchTitle } from 'utils/api'
+
+import { RatePrompt } from './rate-prompt'
+import { ToWatchSide } from './to-watch-side'
+import { WatchSearchField, WatchSearchResults } from './watch-search'
+import { useWatchViewStore, type WatchSide } from './watch-view-store'
+import { WatchedSide } from './watched-side'
+
+export const LISTS_URL = '/gustavo/watch/lists'
+
+const SIDES = ['to_watch', 'watched'] as const satisfies readonly [WatchSide, WatchSide]
+const PAD_X = 2
+const PAD_TOP = 16
+const FRESH_MS = 2000
+
+const toTop = () => document.getElementById('main-scroll')?.scrollTo({ top: 0 })
+
+/**
+ * One list. Two sides, as on Home — To watch and Watched — that you swipe
+ * between or switch with the header's rail (WatchSideRail). One field on top
+ * searches your lists and everything else; adding a title brings the list
+ * back with it on top. The + goes to that field. The list's name opens all
+ * lists. On a list you can't edit there's nothing to add or tick. See
+ * .claude/docs/watch.md.
+ */
+export function WatchListView({ listId }: {
+    /** Null = the one Watch opens on. */
+    listId: string | null
+}) {
+    const router = useRouter()
+    const exitTo = useExitTo()
+    const queryClient = useQueryClient()
+    const { data, list, lists, items, yours, isPending, isError, refetch } = useWatchlist(listId)
+    const { save, update, remove, rate } = useWatchActions()
+    const canEdit = canEditTitles(list?.role ?? null)
+    const id = list?.id
+    const openList = useWatchViewStore((s) => s.openList)
+    useEffect(() => {
+        if (id) openList(id)
+    }, [id, openList])
+    const side = useWatchViewStore((s) => s.side) ?? 'to_watch'
+    const searching = useWatchViewStore((s) => s.search.trim() !== '')
+    const setSearch = useWatchViewStore((s) => s.setSearch)
+    const fresh = useWatchViewStore((s) => s.fresh)
+    const setFresh = useWatchViewStore((s) => s.setFresh)
+    const fieldRef = useRef<HTMLInputElement>(null)
+    const asking = useWatchViewStore((s) => s.asking)
+    const setAsking = useWatchViewStore((s) => s.setAsking)
+
+    const openSearch = useCallback(() => {
+        toTop()
+        // In the tap itself, or iOS won't bring up the keyboard
+        fieldRef.current?.focus({ preventScroll: true })
+    }, [])
+    // The rating bar takes the FAB's corner while it's up
+    useRegisterFab(asking || searching || !canEdit ? null : openSearch)
+    useEffect(
+        () => () => {
+            // Leaving the page is an answer too
+            setAsking(null)
+            // Opening a title keeps the search for coming back; leaving Watch
+            // ends it. The URL has changed only after this commit.
+            setTimeout(() => {
+                if (!window.location.pathname.startsWith('/gustavo/watch')) setSearch('')
+            }, 0)
+        },
+        [setAsking, setSearch]
+    )
+    // Switching sides mid-search means you want to see that side
+    const lastSide = useRef(side)
+    useEffect(() => {
+        if (lastSide.current !== side) setSearch('')
+        lastSide.current = side
+    }, [side, setSearch])
+    useEffect(() => {
+        if (!fresh) return
+        const t = setTimeout(() => setFresh(null), FRESH_MS)
+        return () => clearTimeout(t)
+    }, [fresh, setFresh])
+
+    /** A title's entries on the lists you can edit, which watched reaches. */
+    const editable = useCallback(
+        (slug: string) =>
+            (yours.get(slug) ?? []).filter((e) => canEditTitles(lists.find((l) => l.id === e.listId)?.role ?? null)),
+        [yours, lists]
+    )
+    const onAdd = useCallback(
+        async (found: TitleSearchResult, watchedOn: string | null) => {
+            if (!id) return
+            const slug = titleSlug(found)
+            const view = useWatchViewStore.getState()
+            // Back to the list, with nothing hiding the new title
+            fieldRef.current?.blur()
+            view.setSearch('')
+            view.setToWatch({ kind: null, minImdb: 0, genre: null })
+            view.setWatched({ kind: null, rating: null })
+            toTop()
+            if (!watchedOn) {
+                setFresh(slug)
+                save({ listId: id, title: found, state: NEW_STATE })
+                const added = { id: draftId(id, slug), listId: id, slug }
+                showToast(`Added ${found.title}`, 'success', { label: 'Undo', onClick: () => remove(added) })
+                return
+            }
+            // A watched show has every episode seen, and search results don't
+            // know the seasons
+            const title =
+                found.mediaType === 'tv'
+                    ? await queryClient
+                          .fetchQuery({ queryKey: queryKeys.watch.title(slug), queryFn: () => fetchTitle(slug), staleTime: staleTimes.long })
+                          .catch(() => asTitle(found))
+                    : asTitle(found)
+            setAsking({ slug, title, listId: id, before: editable(slug) })
+            save({ listId: id, title, state: withStatus({ status: 'to_watch', watchedOn: null, progress: null, title }, 'watched', watchedOn) })
+        },
+        [editable, id, queryClient, remove, save, setAsking, setFresh]
+    )
+
+    const onUpdate = useCallback(
+        (item: WatchItem, state: WatchState) => {
+            if (state.status === 'watched') {
+                setAsking({ slug: item.slug, title: item.title, listId: item.listId, before: editable(item.slug) })
+            }
+            update({ entry: item, state })
+        },
+        [editable, update, setAsking]
+    )
+    const closeAsking = useCallback(() => setAsking(null), [setAsking])
+    const onRefresh = useCallback(
+        () => queryClient.invalidateQueries({ queryKey: queryKeys.watch.data }),
+        [queryClient]
+    )
+
+    const onRate = (rating: WatchRating) => {
+        if (asking) rate({ title: asking.title, rating })
+        setAsking(null)
+    }
+    // Back to how each list had it; gone from the one it was just added to
+    const onUndo = () => {
+        for (const now of asking ? editable(asking.slug) : []) {
+            const before = asking?.before.find((e) => e.listId === now.listId)
+            if (before && !sameState(before, now)) {
+                const { status, watchedOn, progress } = before
+                update({ entry: now, state: { status, watchedOn, progress }, onlyHere: true })
+            } else if (!before && now.listId === asking?.listId) remove(now)
+        }
+        setAsking(null)
+    }
+
+    // For search's "On your lists": this list's own copy of a title first
+    const yourItems = useMemo(
+        () => (data && searching ? titlesOnYourLists(data, id) : []),
+        [data, id, searching]
+    )
+    const people = useMemo(
+        () => (list && (list.participants.length > 1 || !list.role) ? list.participants : null),
+        [list]
+    )
+
+    const header = (
+        <HeaderTitle
+            title={list ? listName(list) : 'Watch'}
+            color={watchColors.tint}
+            onTitleClick={list ? () => (listId ? exitTo(LISTS_URL) : router.push(LISTS_URL)) : undefined}
+        />
+    )
+    useEffect(() => router.prefetch(LISTS_URL), [router])
+
+    if (isPending) return <>{header}<WatchListSkeleton /></>
+    if (!list) {
+        const failed = isError && !data
+        return (
+            <>
+                {header}
+                <GoneState
+                    title={failed ? "Couldn't load your lists" : "This list isn't here any more"}
+                    action={
+                        failed
+                            ? { label: 'Try again', onClick: () => refetch() }
+                            : { label: 'Back to lists', onClick: () => exitTo(LISTS_URL) }
+                    }
+                />
+            </>
+        )
+    }
+
+    return (
+        <>
+            {header}
+            <PullToRefresh onRefresh={onRefresh} sx={{ minHeight: '100%', width: '100%' }}>
+                <Box sx={{ width: '100%', boxSizing: 'border-box', paddingX: PAD_X, paddingTop: `${PAD_TOP}px`, paddingBottom: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <WatchSearchField inputRef={fieldRef} canAdd={canEdit} />
+                    {searching ? (
+                        <WatchSearchResults
+                            items={items}
+                            yourItems={yourItems}
+                            listId={list.id}
+                            yours={yours}
+                            lists={lists}
+                            askWhen={side === 'watched'}
+                            onAdd={canEdit ? onAdd : undefined}
+                        />
+                    ) : (
+                        <SidePager
+                            store={useWatchViewStore}
+                            sides={SIDES}
+                            pages={[
+                                <ToWatchSide key="to_watch" items={items} onUpdate={canEdit ? onUpdate : undefined} />,
+                                <WatchedSide key="watched" items={items} people={people} />,
+                            ]}
+                            padX={PAD_X}
+                            topGap={PAD_TOP}
+                        />
+                    )}
+                </Box>
+            </PullToRefresh>
+            {asking && (
+                <RatePrompt
+                    askKey={asking.slug}
+                    title={asking.title.title}
+                    onClose={closeAsking}
+                    onRate={onRate}
+                    onUndo={onUndo}
+                />
+            )}
+        </>
+    )
+}

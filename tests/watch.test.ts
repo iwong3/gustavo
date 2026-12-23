@@ -17,7 +17,7 @@ const title = (over: Partial<MediaTitle> = {}): MediaTitle => ({
     cast: [], trailerKey: null, providers: [], imdbRating: 8, rtScore: null, ...over,
 })
 const item = (over: Partial<WatchItem> = {}): WatchItem => ({
-    id: '1', status: 'watching', rating: null, watchedOn: null, progress: null,
+    id: '1', listId: '1', slug: 'tv-1', status: 'watching', rating: null, ratings: [], watchedOn: null, progress: null,
     createdAt: '2026-12-01T00:00:00Z', title: title(), ...over,
 })
 const TODAY = '2026-12-22'
@@ -163,10 +163,9 @@ describe('TMDB and OMDb mapping', () => {
 describe('request parsing', () => {
     it('accepts valid states and rejects bad ones', () => {
         expect(parseWatchState({ status: 'to_watch' })).toEqual({
-            status: 'to_watch', rating: null, watchedOn: null, progress: null,
+            status: 'to_watch', watchedOn: null, progress: null,
         })
         expect(parseWatchState({ status: 'later' })).toBeNull()
-        expect(parseWatchState({ status: 'watched', rating: 5 })).toBeNull()
         expect(parseWatchState({ status: 'watched', watchedOn: '2026-02-31' })).toBeNull()
         expect(parseWatchState({ status: 'watching', progress: { season: 1, episode: 0 } })).toBeNull()
         expect(parseWatchState(null)).toBeNull()

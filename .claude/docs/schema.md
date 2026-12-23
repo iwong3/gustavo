@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00053**. When you add a migration, update this doc in the same change.
+> Current through migration **00054**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -358,16 +358,39 @@ media_titles (00053) -- shared cache of TMDB/OMDb data, like place_details: no a
   imdb_rating NUMERIC(3,1), rt_score INTEGER
   fetched_at, scores_fetched_at -- refreshed after 30 days (watch.md)
 
-watchlist_items (00053) -- private per user
+watch_lists (00054)
   id BIGINT PK
-  user_id BIGINT FK -> users
+  name TEXT, is_builtin BOOLEAN -- everyone's own "Watchlist": can't be renamed or deleted
+  visibility TEXT ('participants' | 'all_users', default 'all_users')
+  created_by BIGINT FK -> users
+  created_at, updated_at (concurrency token), deleted_at
+  UNIQUE(created_by) WHERE is_builtin AND deleted_at IS NULL
+
+watch_list_participants (00054)
+  id BIGINT PK
+  list_id BIGINT FK -> watch_lists, user_id BIGINT FK -> users
+  role TEXT ('owner' | 'admin' | 'editor' | 'viewer')
+  created_at, updated_at, left_at
+  UNIQUE(list_id, user_id) WHERE left_at IS NULL
+
+title_ratings (00054) -- one per person per title, whatever lists it's on
+  id BIGINT PK
+  user_id BIGINT FK -> users, title_id BIGINT FK -> media_titles -- UNIQUE(user_id, title_id)
+  rating TEXT (nullable: 'down' | 'up' | 'two_up') -- NULL = cleared
+  created_at, updated_at
+
+users.pinned_watch_list_id (00054) FK -> watch_lists -- list Watch opens on; NULL = own Watchlist
+
+watchlist_items (00053; per list since 00054) -- status, date, progress shared by the list
+  id BIGINT PK
+  list_id BIGINT FK -> watch_lists
+  added_by BIGINT FK -> users
   title_id BIGINT FK -> media_titles
   status TEXT ('to_watch' | 'watching' | 'watched')
-  rating TEXT (nullable: 'down' | 'up' | 'two_up')
   watched_on DATE
   progress_season, progress_episode INTEGER -- watched up to here; both NULL = nothing yet
   created_at, updated_at, deleted_at
-  UNIQUE(user_id, title_id) WHERE deleted_at IS NULL
+  UNIQUE(list_id, title_id) WHERE deleted_at IS NULL
 ```
 
 ## Relationships
@@ -385,7 +408,9 @@ users 1──* expense_categories (created_by)
 locations 1──* expenses
 place_details 1──* expenses (google_place_id)
 media_titles 1──* watchlist_items
-users 1──* watchlist_items
+watch_lists 1──* watchlist_items
+watch_lists 1──* watch_list_participants *──1 users
+users 1──* title_ratings *──1 media_titles
 expenses 1──* expense_participants
 users 1──* expense_participants (user_id, covered_by)
 trips 1──* settlements
@@ -430,7 +455,7 @@ users 1──* settlements (from_user_id, to_user_id, created_by)
 
 - **BIGINT PKs** — simpler and more efficient than UUID for a single-DB personal app
 - **TEXT for role/visibility/currency** — no Postgres ENUMs (can't remove values). Validated in app code.
-- **Soft deletes** — `deleted_at TIMESTAMPTZ` on long-lived entities (users, trips, locations, expenses, expense_categories, exercises, supplements, presets, foods, food_groups, symptoms, weight_logs, workouts, watchlist_items). All queries filter `WHERE deleted_at IS NULL`.
+- **Soft deletes** — `deleted_at TIMESTAMPTZ` on long-lived entities (users, trips, locations, expenses, expense_categories, exercises, supplements, presets, foods, food_groups, symptoms, weight_logs, workouts, watch_lists, watchlist_items). All queries filter `WHERE deleted_at IS NULL`.
 - **Expense categories** — global (not trip-scoped), with `created_by` for ownership. System categories have a `slug` (e.g. `currency_exchange`) and `created_by = NULL`; they cannot be renamed or deleted. Soft-deleted categories still display on existing expenses and remain filterable.
 - **"Everyone" split detection** — compare expense_participants count to trip_participants count for that trip. No separate flag column.
 - **Local-currency spend + exchange fees** — a currency exchange row is a cash pot (USD paid → local charged; `exchange_fee_local` is the refunded ATM fee inside it, 00048). Spend summaries count the cash once: local expenses draw down their payer's pot into their own category, the leftover stays on the exchange rows, overspend is scaled to the cash exchanged (with a warning), and refunded fees are excluded. Applies only to currencies the trip has an exchange in, so older trips keep today's valuation. Math: `computeSpendAttribution()` in `lib/spend.ts`; debts keep `getExpenseUsdValue`. Design: `.claude/docs/plans/plan-local-currency-spend.md`.

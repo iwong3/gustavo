@@ -3,13 +3,10 @@
 import {
     Autocomplete,
     Box,
-    MenuItem,
-    Select,
-    Skeleton,
     TextField,
     Typography,
 } from '@mui/material'
-import { IconCirclePlus, IconCheck, IconSearch, IconTicket, IconX } from '@tabler/icons-react'
+import { IconCirclePlus, IconCheck, IconTicket } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -22,7 +19,6 @@ import {
     errorLabelSx,
     fieldSx,
     labelSx,
-    selectMenuProps,
 } from '@/lib/form-styles'
 import type { TripRole, TripSummary, UserSummary } from '@/lib/types'
 import dayjs from 'dayjs'
@@ -35,6 +31,16 @@ import {
     PageInfoNote,
     PageInfoSection,
 } from 'components/page-info'
+import { ParticipantsField } from 'components/participants-field'
+import {
+    fieldCountSx,
+    RowRemove,
+    searchAdornment,
+    selectedCardSx,
+    selectedRowSx,
+    topRowDivider,
+    topRowInputSx,
+} from 'components/selected-card'
 import { SlidingToggle } from 'components/sliding-toggle'
 import { useCurrentUser } from 'hooks/useCurrentUser'
 import {
@@ -49,7 +55,6 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { queryKeys } from '@/lib/query-keys'
 import { COUNTRIES, deriveCurrenciesFromCountries } from '@/lib/countries'
-import { InitialsIcon } from 'utils/icons'
 import { canManageRoles } from 'utils/permissions'
 import { fetchCachedUserPreferences } from 'hooks/useUserPreferences'
 
@@ -65,128 +70,6 @@ type LocalLocation = {
 }
 
 let nextLocalId = -1
-
-// Role → accent color for the participant role labels.
-const ROLE_COLOR: Record<TripRole, string> = {
-    owner: colors.primaryGreen,
-    admin: colors.primaryRed,
-    editor: colors.primaryBlue,
-    viewer: colors.primaryBrown,
-}
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-// ── Shared "selected items" card (Countries / Locations / Participants) ──────
-// One bordered card whose FIRST row is the search / add control (like the
-// "Everyone" row on the expense Split-between card), followed by one row per
-// selected item.
-
-const selectedCardSx = {
-    backgroundColor: colors.primaryWhite,
-    border: `1px solid ${colors.primaryBlack}`,
-    borderRadius: '4px',
-    boxShadow: `2px 2px 0px ${colors.primaryBlack}`,
-} as const
-
-// Flush styling for the input that acts as the card's top row — no border or
-// shadow of its own (the card provides them), row-height padding, a gap for
-// the leading icon.
-const topRowInputSx = {
-    '& .MuiOutlinedInput-root': {
-        minHeight: 44,
-        // A touch more left inset than the item rows' content so the leading
-        // search icon doesn't read as cramped against the card edge.
-        padding: '0 14px',
-        gap: '10px',
-        boxShadow: 'none',
-        backgroundColor: 'transparent',
-    },
-    '& .MuiOutlinedInput-root.Mui-focused': { boxShadow: 'none' },
-    '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
-    '& .MuiOutlinedInput-input': { padding: '0 !important' },
-    '& .MuiAutocomplete-input': { padding: '0 !important' },
-} as const
-
-// Divider between the top (search) row and the item rows — only when there
-// are items below it.
-const topRowDivider = (hasItems: boolean) =>
-    ({
-        borderBottom: hasItems
-            ? `1px solid ${colors.primaryBlack}`
-            : 'none',
-    }) as const
-
-// One selected-item row (country / location / participant).
-const selectedRowSx = (isLast: boolean) =>
-    ({
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1,
-        minHeight: 44,
-        // Content lines up under the search icon (14px); the right pad is
-        // smaller because the ✕ tap box carries its own inner whitespace.
-        paddingLeft: '14px',
-        paddingRight: '8px',
-        paddingY: 0.5,
-        borderBottom: isLast
-            ? 'none'
-            : `1px solid ${colors.primaryBlack}15`,
-    }) as const
-
-// Count shown on the right of a field's label row.
-const fieldCountSx = {
-    fontSize: 12,
-    fontWeight: 600,
-    color: colors.primaryBlack,
-    lineHeight: 1,
-} as const
-
-// Leading search icon for the search rows.
-const searchAdornment = (
-    <Box
-        component="span"
-        sx={{
-            display: 'flex',
-            alignItems: 'center',
-            flexShrink: 0,
-            color: colors.primaryBlack,
-            opacity: 0.45,
-        }}>
-        <IconSearch size={16} />
-    </Box>
-)
-
-// Small ✕ that removes a row — used across all three cards.
-function RowRemove({
-    onClick,
-    label,
-}: {
-    onClick: () => void
-    label: string
-}) {
-    return (
-        <Box
-            onClick={onClick}
-            role="button"
-            aria-label={label}
-            sx={{
-                'display': 'flex',
-                'alignItems': 'center',
-                'justifyContent': 'center',
-                'flexShrink': 0,
-                'width': 26,
-                'height': 26,
-                'borderRadius': '6px',
-                'cursor': 'pointer',
-                'color': colors.primaryBlack,
-                'opacity': 0.4,
-                '&:hover': { opacity: 1, color: colors.primaryRed },
-                '&:active': { transform: 'scale(0.9)' },
-                'transition': 'transform 0.1s',
-            }}>
-            <IconX size={15} />
-        </Box>
-    )
-}
 
 /** What removing a participant affects. The edit page supplies it (it has
  *  the trip's expenses and debts); the form warns before saving. */
@@ -251,7 +134,6 @@ export default function TripForm({
     const [visibility, setVisibility] = useState<'participants' | 'all_users'>(
         'participants'
     )
-    const [participantQuery, setParticipantQuery] = useState('')
     const [participantRoles, setParticipantRoles] = useState<
         Map<number, TripRole>
     >(new Map())
@@ -579,15 +461,6 @@ export default function TripForm({
         [countryOptions, countryCodes]
     )
 
-    // Users not yet on the trip, offered by the add-participant search.
-    const addableUsers = useMemo(
-        () =>
-            allUsers
-                .filter((u) => !selectedUserIds.includes(u.id))
-                .sort((a, b) => a.firstName.localeCompare(b.firstName)),
-        [allUsers, selectedUserIds]
-    )
-
     const isEdit = mode === 'edit'
     const showRoleManagement =
         isEdit && trip && canManageRoles(trip.userRole, trip.isAdmin)
@@ -597,105 +470,10 @@ export default function TripForm({
     const startDateError = attempted && !startDate
     const endDateError = attempted && !ongoing && !endDate
 
-    // Compute sorted selected participants for the role list
     const ownerId =
         isEdit && trip
             ? trip.participants.find((p) => p.role === 'owner')?.id
             : currentUser?.id
-    const selectedParticipants = allUsers
-        .filter((u) => selectedUserIds.includes(u.id))
-        .sort((a, b) => {
-            if (a.id === ownerId) return -1
-            if (b.id === ownerId) return 1
-            return a.firstName.localeCompare(b.firstName)
-        })
-    // Edit mode knows the roster ids before the user names have loaded.
-    const rosterLoading =
-        allUsers.length === 0 && selectedUserIds.length > 0
-    const hasRoster = rosterLoading || selectedParticipants.length > 0
-    const rosterCount = rosterLoading
-        ? selectedUserIds.length
-        : selectedParticipants.length
-
-    // Right-side role control for a participant row: a colored, tappable label
-    // (editable roles open the role menu) with a fixed width so the ✕ column
-    // stays aligned across rows.
-    const roleControl = (
-        userId: number,
-        role: TripRole,
-        editable: boolean
-    ): ReactNode => {
-        const color = ROLE_COLOR[role]
-        const opacity = role === 'viewer' ? 0.75 : 1
-        if (!editable) {
-            return (
-                <Box
-                    sx={{
-                        minWidth: 62,
-                        boxSizing: 'border-box',
-                        // Reserve the same right gutter the editable Select
-                        // gives its dropdown arrow, so read-only roles (Owner)
-                        // end at the same x as the tappable ones.
-                        paddingRight: '18px',
-                        textAlign: 'right',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color,
-                        opacity,
-                    }}>
-                    {capitalize(role)}
-                </Box>
-            )
-        }
-        return (
-            <Select
-                value={role}
-                onChange={(e) => {
-                    const newRole = e.target.value as TripRole
-                    setParticipantRoles((prev) => {
-                        const next = new Map(prev)
-                        next.set(userId, newRole)
-                        return next
-                    })
-                }}
-                variant="standard"
-                MenuProps={selectMenuProps}
-                renderValue={(val) => (
-                    <Box
-                        component="span"
-                        sx={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: ROLE_COLOR[val as TripRole],
-                            opacity: val === 'viewer' ? 0.75 : 1,
-                        }}>
-                        {capitalize(val)}
-                    </Box>
-                )}
-                sx={{
-                    'minWidth': 62,
-                    '&::before': { display: 'none' },
-                    '&::after': { display: 'none' },
-                    '& .MuiSelect-select': {
-                        paddingRight: '18px !important',
-                        paddingY: 0,
-                        minWidth: 0,
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        backgroundColor: 'transparent !important',
-                    },
-                    '& .MuiSelect-icon': {
-                        right: 0,
-                        fontSize: 18,
-                        color,
-                    },
-                }}>
-                <MenuItem value="admin">Admin</MenuItem>
-                <MenuItem value="editor">Editor</MenuItem>
-                <MenuItem value="viewer">Viewer</MenuItem>
-            </Select>
-        )
-    }
 
     return (
         <FormPage
@@ -846,204 +624,17 @@ export default function TripForm({
                 </Box>
             </Box>
 
-            {/* 3. Participants — search is the card's top row; roster
-                rows below with per-person role (colored, tappable) + remove */}
-            <Box>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        justifyContent: 'space-between',
-                        marginBottom: 0.5,
-                    }}>
-                    <Typography sx={{ ...labelSx, marginBottom: 0 }}>
-                        Participants
-                    </Typography>
-                    {rosterCount > 0 && (
-                        <Typography sx={fieldCountSx}>
-                            {rosterCount}{' '}
-                            {rosterCount === 1 ? 'person' : 'people'}
-                        </Typography>
-                    )}
-                </Box>
-                <Box sx={selectedCardSx}>
-                    <Box sx={topRowDivider(hasRoster)}>
-                        <Autocomplete
-                            fullWidth
-                            size="small"
-                            options={addableUsers}
-                            value={null}
-                            inputValue={participantQuery}
-                            onInputChange={(_e, val, reason) => {
-                                if (reason !== 'reset')
-                                    setParticipantQuery(val)
-                            }}
-                            onChange={(_e, val) => {
-                                if (val) {
-                                    setSelectedUserIds((prev) =>
-                                        prev.includes(val.id)
-                                            ? prev
-                                            : [...prev, val.id]
-                                    )
-                                }
-                                setParticipantQuery('')
-                            }}
-                            getOptionLabel={(u) => u.name}
-                            isOptionEqualToValue={(a, b) => a.id === b.id}
-                            blurOnSelect
-                            autoHighlight
-                            noOptionsText={
-                                allUsers.length === 0
-                                    ? 'Loading people…'
-                                    : 'No one left to add'
-                            }
-                            disablePortal
-                            slotProps={{
-                                popper: dropdownPopperProps,
-                                listbox: {
-                                    sx: {
-                                        'maxHeight': 240,
-                                        'padding': 0,
-                                        '& .MuiAutocomplete-option':
-                                            dropdownMenuItemSx,
-                                    },
-                                },
-                                paper: { sx: dropdownPaperSx },
-                            }}
-                            renderOption={(props, u) => {
-                                const { key: _key, ...rest } = props
-                                return (
-                                    <li key={u.id} {...rest}>
-                                        <Box
-                                            sx={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 1,
-                                            }}>
-                                            <InitialsIcon
-                                                name={u.firstName}
-                                                initials={u.initials}
-                                                iconColor={u.iconColor}
-                                                sx={{
-                                                    width: 24,
-                                                    height: 24,
-                                                    fontSize: 10,
-                                                }}
-                                            />
-                                            <Typography
-                                                sx={{ fontSize: 14 }}>
-                                                {u.name}
-                                            </Typography>
-                                        </Box>
-                                    </li>
-                                )
-                            }}
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    size="small"
-                                    placeholder="Search people to add"
-                                    InputProps={{
-                                        ...params.InputProps,
-                                        startAdornment: searchAdornment,
-                                    }}
-                                    sx={topRowInputSx}
-                                />
-                            )}
-                        />
-                    </Box>
-
-                    {rosterLoading
-                        ? Array.from(
-                              {
-                                  length: Math.min(
-                                      selectedUserIds.length,
-                                      5
-                                  ),
-                              },
-                              (_, i) => (
-                                  <Box
-                                      key={i}
-                                      sx={selectedRowSx(
-                                          i ===
-                                              Math.min(
-                                                  selectedUserIds.length,
-                                                  5
-                                              ) -
-                                                  1
-                                      )}>
-                                      <Skeleton
-                                          variant="circular"
-                                          width={26}
-                                          height={26}
-                                      />
-                                      <Skeleton
-                                          variant="text"
-                                          width={90}
-                                      />
-                                  </Box>
-                              )
-                          )
-                        : selectedParticipants.map((u, i) => {
-                              const isOwner = u.id === ownerId
-                              const currentRole =
-                                  participantRoles.get(u.id) ??
-                                  (isOwner ? 'owner' : 'viewer')
-                              const canEditRole =
-                                  !isOwner &&
-                                  (showRoleManagement || !isEdit)
-                              // Removing an admin is role management (owner/
-                              // admin only); the owner is never removable
-                              const canRemove =
-                                  !isOwner &&
-                                  (canEditRole || currentRole !== 'admin')
-                              const isLast =
-                                  i === selectedParticipants.length - 1
-                              return (
-                                  <Box
-                                      key={u.id}
-                                      sx={selectedRowSx(isLast)}>
-                                      <InitialsIcon
-                                          name={u.firstName}
-                                          initials={u.initials}
-                                          iconColor={u.iconColor}
-                                          sx={{
-                                              width: 26,
-                                              height: 26,
-                                              fontSize: 10,
-                                          }}
-                                      />
-                                      <Typography sx={{ fontSize: 14 }}>
-                                          {u.firstName}
-                                      </Typography>
-                                      <Box
-                                          sx={{
-                                              marginLeft: 'auto',
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              gap: 0.75,
-                                          }}>
-                                          {roleControl(
-                                              u.id,
-                                              currentRole,
-                                              canEditRole
-                                          )}
-                                          {!canRemove ? (
-                                              <Box sx={{ width: 26 }} />
-                                          ) : (
-                                              <RowRemove
-                                                  onClick={() =>
-                                                      toggleUser(u.id)
-                                                  }
-                                                  label={`Remove ${u.firstName}`}
-                                              />
-                                          )}
-                                      </Box>
-                                  </Box>
-                              )
-                          })}
-                </Box>
-            </Box>
+            {/* 3. Participants, with their roles */}
+            <ParticipantsField
+                users={allUsers}
+                selectedIds={selectedUserIds}
+                ownerId={ownerId}
+                roleOf={(id) => participantRoles.get(id)}
+                rolesEditable={!!showRoleManagement || !isEdit}
+                onAdd={(id) => setSelectedUserIds((prev) => (prev.includes(id) ? prev : [...prev, id]))}
+                onRemove={toggleUser}
+                onRole={(id, role) => setParticipantRoles((prev) => new Map(prev).set(id, role))}
+            />
 
             {/* 4. Trip visibility */}
             <Box>

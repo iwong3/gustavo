@@ -7,13 +7,13 @@ import { memo } from 'react'
 
 import { cardSx, colors, pressShadowSx, watchColors } from '@/lib/colors'
 import { filterWatched, groupByMonth, kindText, lengthText } from '@/lib/watch/list'
-import { titleSlug } from '@/lib/watch/state'
-import type { WatchItem, WatchRating } from '@/lib/watch/types'
+import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
+import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, EmptyNote, Poster, RATING_LABELS, RatingIcon, SectionHead } from './watch-bits'
+import { Chip, EmptyNote, PeopleRatings, Poster, RATING_LABELS, RatingIcon, SectionHead } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -26,9 +26,13 @@ function monthTitle(key: string): string {
     return year === localDateString().slice(0, 4) ? name : `${name} ${year}`
 }
 
-export const TicketStub = memo(function TicketStub({ item }: { item: WatchItem }) {
+export const TicketStub = memo(function TicketStub({ item, people }: {
+    item: WatchItem
+    /** Whose ratings to show, by icon; null = the list is only yours. */
+    people: WatchPerson[] | null
+}) {
     const { title, rating, watchedOn } = item
-    const href = `/gustavo/watch/${titleSlug(title)}`
+    const href = useTitleHref()(item.slug)
     const [, month, day] = watchedOn?.split('-').map(Number) ?? []
     const meta = [kindText(title.mediaType), title.mediaType === 'movie' ? title.year : lengthText(title)]
         .filter(Boolean)
@@ -45,7 +49,12 @@ export const TicketStub = memo(function TicketStub({ item }: { item: WatchItem }
                 <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
                     <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
                     <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
-                    {rating && (
+                    {people && item.ratings.length > 0 && (
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', minHeight: 22 }}>
+                            <PeopleRatings people={people} ratings={item.ratings} size={22} />
+                        </Box>
+                    )}
+                    {!people && rating && (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: 22, fontSize: 12, fontWeight: 500 }}>
                             <RatingIcon rating={rating} size={17} />
                             {RATING_LABELS[rating]}
@@ -77,7 +86,8 @@ export const TicketStub = memo(function TicketStub({ item }: { item: WatchItem }
 // Best first, as you'd look for them
 const RATING_CHIPS: WatchRating[] = ['two_up', 'up', 'down']
 
-export function WatchedSide({ items }: { items: WatchItem[] }) {
+export function WatchedSide({ items, people }: { items: WatchItem[]; people: WatchPerson[] | null }) {
+    const titleHref = useTitleHref()
     const filters = useWatchViewStore((s) => s.watched)
     const setFilters = useWatchViewStore((s) => s.setWatched)
     const watched = items.filter((i) => i.status === 'watched')
@@ -85,7 +95,7 @@ export function WatchedSide({ items }: { items: WatchItem[] }) {
     const groups = groupByMonth(shown)
     const limit = useProgressiveCount(shown.length)
     const first = groups[0]?.items[0]
-    const onPointerDown = usePressPrefetch(first && `/gustavo/watch/${titleSlug(first.title)}`)
+    const onPointerDown = usePressPrefetch(first && titleHref(first.slug))
 
     if (watched.length === 0) return <EmptyNote>Nothing watched yet</EmptyNote>
 
@@ -115,7 +125,7 @@ export function WatchedSide({ items }: { items: WatchItem[] }) {
                     <Box key={g.key} component="section" onPointerDown={onPointerDown} sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                         <SectionHead title={monthTitle(g.key)} right={`${g.items.length} watched`} />
                         {rows.map((item) => (
-                            <TicketStub key={titleSlug(item.title)} item={item} />
+                            <TicketStub key={item.slug} item={item} people={people} />
                         ))}
                     </Box>
                 )

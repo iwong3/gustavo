@@ -102,10 +102,17 @@ export function getBackHref(
     } else if (pathname === '/gustavo/games') {
         backHref = '/gustavo'
     }
-    // /gustavo/watch/<title> → Watch (which keeps a search you had open);
-    // /gustavo/watch → home
+    // /gustavo/watch → home; /watch/lists → Watch; one list, or a new one →
+    // the lists, where its form is opened from too
     else if (pathname === '/gustavo/watch') {
         backHref = '/gustavo'
+    } else if (/^\/gustavo\/watch\/lists\/.+$/.test(pathname)) {
+        backHref = '/gustavo/watch/lists'
+    }
+    // /gustavo/watch/<title>?list=<id> → that list; without it, Watch. Both
+    // keep a search you had open
+    else if (/^\/gustavo\/watch\/(?:movie|tv)-/.test(pathname) && /^\d+$/.test(searchParams.get('list') ?? '')) {
+        backHref = `/gustavo/watch/lists/${searchParams.get('list')}`
     } else if (/^\/gustavo\/watch\/.+$/.test(pathname)) {
         backHref = '/gustavo/watch'
     }

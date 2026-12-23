@@ -39,17 +39,79 @@ export type MediaTitle = TitleSearchResult & {
     rtScore: number | null
 }
 
-/** A saved title: the person's own state plus the shared title data. */
-export type WatchItem = {
-    id: string
+/** What everyone on a list shares about one of its titles. */
+export type WatchState = {
     status: WatchStatus
-    rating: WatchRating | null
     /** YYYY-MM-DD */
     watchedOn: string | null
     progress: Progress
-    createdAt: string
-    title: MediaTitle
 }
 
-/** The parts of an item a person can change. */
-export type WatchState = Pick<WatchItem, 'status' | 'rating' | 'watchedOn' | 'progress'>
+export const LIST_ROLES = ['owner', 'admin', 'editor', 'viewer'] as const
+export type ListRole = (typeof LIST_ROLES)[number]
+
+export const LIST_VISIBILITIES = ['participants', 'all_users'] as const
+export type ListVisibility = (typeof LIST_VISIBILITIES)[number]
+
+export type WatchPerson = {
+    id: string
+    firstName: string
+    initials: string | null
+    iconColor: string | null
+}
+
+export type WatchList = {
+    id: string
+    /** Raw name; show listName() (someone else's Watchlist needs theirs). */
+    name: string
+    /** The Watchlist everyone has: can't be renamed or deleted. */
+    isBuiltin: boolean
+    visibility: ListVisibility
+    createdAt: string
+    /** Concurrency token for edits. */
+    updatedAt: string
+    /** Yours on it; null = you're only looking. */
+    role: ListRole | null
+    /** Owner first. */
+    participants: (WatchPerson & { role: ListRole })[]
+}
+
+/** One title on one list. */
+export type WatchEntry = WatchState & {
+    id: string
+    listId: string
+    slug: string
+    createdAt: string
+}
+
+export type TitleRating = { userId: string; slug: string; rating: WatchRating }
+
+/** Everything Watch shows, in one payload: switching lists, the Lists page
+ *  and "where do I have this" never wait. */
+export type WatchData = {
+    userId: string
+    /** The list Watch opens on, when it isn't your Watchlist. */
+    pinnedId: string | null
+    lists: WatchList[]
+    /** Newest first. */
+    entries: WatchEntry[]
+    /** By slug ("tv-83867"). */
+    titles: Record<string, MediaTitle>
+    ratings: TitleRating[]
+}
+
+/** An entry with its title and ratings, ready to show. */
+export type WatchItem = WatchEntry & {
+    title: MediaTitle
+    /** Yours. */
+    rating: WatchRating | null
+    /** The list's participants', in their order. */
+    ratings: { userId: string; rating: WatchRating }[]
+}
+
+export type ListInput = {
+    name: string
+    visibility: ListVisibility
+    /** Everyone but the owner. */
+    participants: { userId: string; role: Exclude<ListRole, 'owner'> }[]
+}

@@ -4,6 +4,7 @@ import { Box } from '@mui/material'
 import { usePathname } from 'next/navigation'
 
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
+import { FormSkeleton } from 'components/skeleton/form-skeleton'
 import { flatListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
@@ -105,8 +106,33 @@ export function SearchSkeleton() {
     )
 }
 
+export function WatchListsSkeleton() {
+    return (
+        <Box sx={{ ...columnSx, gap: 1.5 }}>
+            <TextBone fontSize={16} lineHeight={1.2} width={80} />
+            {[0, 1].map((i) => (
+                <ChromeBox key={i}>
+                    <Box sx={{ height: 91, boxSizing: 'border-box', display: 'flex', gap: 0.75, padding: 1, overflow: 'hidden' }}>
+                        {[0, 1, 2, 3, 4, 5].map((n) => (
+                            <Bone key={n} width={50} height={75} />
+                        ))}
+                    </Box>
+                    <Box sx={{ padding: '10px 12px' }}>
+                        <TextBone fontSize={15} lineHeight={1.2} width={110} />
+                        <TextBone fontSize={12} width={150} sx={{ marginTop: 0.5 }} />
+                    </Box>
+                </ChromeBox>
+            ))}
+        </Box>
+    )
+}
+
 export function WatchRouteSkeleton() {
     const pathname = usePathname()
-    if (pathname === '/gustavo/watch') return <WatchListSkeleton />
+    if (pathname === '/gustavo/watch/lists') return <WatchListsSkeleton />
+    if (/^\/gustavo\/watch\/lists\/(?:new|\d+\/edit)$/.test(pathname)) {
+        return <FormSkeleton fields={['field', { block: 88 }, 'field']} />
+    }
+    if (pathname === '/gustavo/watch' || pathname.startsWith('/gustavo/watch/lists/')) return <WatchListSkeleton />
     return <TitleDetailSkeleton />
 }

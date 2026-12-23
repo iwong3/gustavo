@@ -1,4 +1,5 @@
-import type { MediaTitle, TitleSearchResult, WatchItem } from '@/lib/watch/types'
+import { titleSlug } from '@/lib/watch/state'
+import type { MediaTitle, TitleSearchResult, WatchItem, WatchList } from '@/lib/watch/types'
 import { localDateString } from 'utils/time'
 
 // No posterPath: the gallery stays offline, and shows the no-cover fallback
@@ -10,9 +11,26 @@ const title = (t: Partial<MediaTitle> & Pick<MediaTitle, 'mediaType' | 'tmdbId' 
 
 let nextId = 1
 const item = (t: MediaTitle, over: Partial<WatchItem> = {}): WatchItem => ({
-    id: String(nextId++), status: 'to_watch', rating: null, watchedOn: null, progress: null,
-    createdAt: '2026-12-01T12:00:00.000Z', title: t, ...over,
+    id: String(nextId++), listId: '1', slug: titleSlug(t), status: 'to_watch', rating: null, watchedOn: null, progress: null,
+    createdAt: '2026-12-01T12:00:00.000Z', title: t,
+    ratings: over.rating ? [{ userId: '1', rating: over.rating }] : [], ...over,
 })
+
+export const ivan = { id: '1', firstName: 'Ivan', initials: 'I', iconColor: '#f7cd83' }
+export const jenny = { id: '2', firstName: 'Jenny', initials: 'J', iconColor: '#b3e5fc' }
+const sam = { id: '3', firstName: 'Sam', initials: 'SK', iconColor: '#c8553d' }
+const lee = { id: '4', firstName: 'Lee', initials: 'L', iconColor: '#90a955' }
+
+const list = (id: string, over: Partial<WatchList>): WatchList => ({
+    id, name: 'Watchlist', isBuiltin: false, visibility: 'all_users', createdAt: `2026-12-0${id}T12:00:00.000Z`,
+    updatedAt: '2026-12-01T12:00:00.000Z', role: 'owner', participants: [{ ...ivan, role: 'owner' }], ...over,
+})
+export const watchLists: WatchList[] = [
+    list('1', { isBuiltin: true }),
+    list('2', { name: 'Horror', participants: [{ ...ivan, role: 'owner' }, { ...jenny, role: 'editor' }] }),
+    list('3', { name: 'Everything we said we would watch on the Japan trip', role: 'viewer', participants: [{ ...sam, role: 'owner' }, { ...ivan, role: 'viewer' }, { ...jenny, role: 'editor' }, { ...lee, role: 'viewer' }] }),
+    list('4', { isBuiltin: true, role: null, participants: [{ ...jenny, role: 'owner' }] }),
+]
 
 export const andor = item(
     title({

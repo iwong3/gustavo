@@ -9,18 +9,16 @@ import { memo, useCallback, useState } from 'react'
 import { colors, hardShadow, pressIconSx, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
 import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText } from '@/lib/watch/list'
 import { nextEpisode, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
-import { titleSlug } from '@/lib/watch/state'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
+import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
 import { Chip, EmptyNote, flatListSx, HAIRLINE, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 import { WhenWatched } from './when-watched'
-
-const titleHref = (item: WatchItem) => `/gustavo/watch/${titleSlug(item.title)}`
 
 type OnUpdate = (item: WatchItem, state: WatchState) => void
 
@@ -33,10 +31,12 @@ type RowActions = {
 /** One you're watching: where you are, and a one-tap "seen the next one". */
 function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions & {
     item: WatchItem
-    onUpdate: OnUpdate
+    /** Missing = just looking at this list. */
+    onUpdate?: OnUpdate
     picking: boolean
 }) {
     const { title, progress } = item
+    const titleHref = useTitleHref()
     const next = nextEpisode(title.seasons, progress)
     // The season you're in — or, caught up, the last one
     const at = next ?? progress
@@ -50,7 +50,7 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
             <Box sx={{ display: 'flex', alignItems: 'center', paddingRight: 2 }}>
                 <Box
                     component={Link}
-                    href={titleHref(item)}
+                    href={titleHref(item.slug)}
                     sx={{
                         ...pressRowSx,
                         flex: 1,
@@ -78,36 +78,38 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
                         )}
                     </Box>
                 </Box>
-                <Box
-                    component="button"
-                    type="button"
-                    onClick={() =>
-                        next
-                            ? onUpdate(item, withProgress(item, next, localDateString()))
-                            : onPick(picking ? null : titleSlug(title))
-                    }
-                    aria-expanded={next ? undefined : picking}
-                    aria-label={next ? `Watched season ${next.season}, episode ${next.episode} of ${title.title}` : `Mark ${title.title} watched`}
-                    sx={{
-                        ...plainButtonSx,
-                        ...hardShadow,
-                        ...pressShadowSx,
-                        flexShrink: 0,
-                        height: 40,
-                        minWidth: 64,
-                        paddingX: 1.25,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 0.5,
-                        fontSize: 13,
-                        fontWeight: 700,
-                        borderRadius: '4px',
-                        backgroundColor: colors.primaryYellow,
-                    }}>
-                    <IconCheck size={15} stroke={2.4} />
-                    {next ? `E${next.episode}` : 'Finished'}
-                </Box>
+                {onUpdate && (
+                    <Box
+                        component="button"
+                        type="button"
+                        onClick={() =>
+                            next
+                                ? onUpdate(item, withProgress(item, next, localDateString()))
+                                : onPick(picking ? null : item.slug)
+                        }
+                        aria-expanded={next ? undefined : picking}
+                        aria-label={next ? `Watched season ${next.season}, episode ${next.episode} of ${title.title}` : `Mark ${title.title} watched`}
+                        sx={{
+                            ...plainButtonSx,
+                            ...hardShadow,
+                            ...pressShadowSx,
+                            flexShrink: 0,
+                            height: 40,
+                            minWidth: 64,
+                            paddingX: 1.25,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 0.5,
+                            fontSize: 13,
+                            fontWeight: 700,
+                            borderRadius: '4px',
+                            backgroundColor: colors.primaryYellow,
+                        }}>
+                        <IconCheck size={15} stroke={2.4} />
+                        {next ? `E${next.episode}` : 'Finished'}
+                    </Box>
+                )}
             </Box>
             <WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />
         </Box>
@@ -116,7 +118,7 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
 
 function WatchingNow({ items, onUpdate, picking, onPick, onWatched }: RowActions & {
     items: WatchItem[]
-    onUpdate: OnUpdate
+    onUpdate?: OnUpdate
     picking: string | null
 }) {
     return (
@@ -125,10 +127,10 @@ function WatchingNow({ items, onUpdate, picking, onPick, onWatched }: RowActions
             <Box sx={flatListSx}>
                 {items.map((item) => (
                     <WatchingRow
-                        key={titleSlug(item.title)}
+                        key={item.slug}
                         item={item}
                         onUpdate={onUpdate}
-                        picking={picking === titleSlug(item.title)}
+                        picking={picking === item.slug}
                         onPick={onPick}
                         onWatched={onWatched}
                     />
@@ -151,8 +153,9 @@ function WhenPanel({ item, open, onPick, onWatched }: RowActions & { item: Watch
     )
 }
 
-export const ToWatchRow = memo(function ToWatchRow({ item, picking, fresh, onPick, onWatched }: RowActions & {
+export const ToWatchRow = memo(function ToWatchRow({ item, canEdit, picking, fresh, onPick, onWatched }: RowActions & {
     item: WatchItem
+    canEdit: boolean
     /** Its date panel is open. */
     picking: boolean
     /** Just added. */
@@ -161,7 +164,7 @@ export const ToWatchRow = memo(function ToWatchRow({ item, picking, fresh, onPic
     const { title } = item
     const meta = [kindText(title.mediaType), title.year, lengthText(title)].filter(Boolean).join(' · ')
     const where = [title.genres[0], title.providers[0]].filter(Boolean).join(' · ')
-    const href = titleHref(item)
+    const href = useTitleHref()(item.slug)
     return (
         <Box
             sx={{
@@ -193,40 +196,42 @@ export const ToWatchRow = memo(function ToWatchRow({ item, picking, fresh, onPic
                         <Scores title={title} />
                     </Box>
                 </Box>
-                <Box
-                    component="button"
-                    type="button"
-                    aria-label={`Mark ${title.title} watched`}
-                    aria-expanded={picking}
-                    onClick={() => onPick(picking ? null : titleSlug(title))}
-                    sx={{
-                        ...plainButtonSx,
-                        ...pressIconSx,
-                        width: 44,
-                        height: 44,
-                        marginRight: 1.25,
-                        flexShrink: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                    }}>
+                {canEdit && (
                     <Box
-                        component="span"
+                        component="button"
+                        type="button"
+                        aria-label={`Mark ${title.title} watched`}
+                        aria-expanded={picking}
+                        onClick={() => onPick(picking ? null : item.slug)}
                         sx={{
-                            width: 30,
-                            height: 30,
-                            boxSizing: 'border-box',
+                            ...plainButtonSx,
+                            ...pressIconSx,
+                            width: 44,
+                            height: 44,
+                            marginRight: 1.25,
+                            flexShrink: 0,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: HAIRLINE,
-                            borderRadius: '50%',
-                            backgroundColor: picking ? colors.primaryYellow : colors.secondaryYellow,
-                            transition: 'background-color 0.15s',
                         }}>
-                        <IconCheck size={17} />
+                        <Box
+                            component="span"
+                            sx={{
+                                width: 30,
+                                height: 30,
+                                boxSizing: 'border-box',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                border: HAIRLINE,
+                                borderRadius: '50%',
+                                backgroundColor: picking ? colors.primaryYellow : colors.secondaryYellow,
+                                transition: 'background-color 0.15s',
+                            }}>
+                            <IconCheck size={17} />
+                        </Box>
                     </Box>
-                </Box>
+                )}
             </Box>
             <WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />
         </Box>
@@ -271,7 +276,8 @@ function FilterPanel({ genres }: { genres: string[] }) {
 
 export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
     items: WatchItem[]
-    onUpdate: OnUpdate
+    /** Missing = just looking at this list. */
+    onUpdate?: OnUpdate
     /** Gallery only. */
     defaultFiltersOpen?: boolean
 }) {
@@ -280,6 +286,7 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
     const setFilters = useWatchViewStore((s) => s.setToWatch)
     const fresh = useWatchViewStore((s) => s.fresh)
     const [picking, setPicking] = useState<string | null>(null)
+    const titleHref = useTitleHref()
 
     const watching = items.filter(isWatching)
     const saved = items.filter(isToWatch)
@@ -290,11 +297,11 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
     const genres = genresOf(saved)
     if (filters.genre && !genres.includes(filters.genre)) genres.push(filters.genre)
 
-    const onPointerDown = usePressPrefetch(shown[0] && titleHref(shown[0]))
+    const onPointerDown = usePressPrefetch(shown[0] && titleHref(shown[0].slug))
     const onWatched = useCallback(
         (item: WatchItem, date: string) => {
             setPicking(null)
-            onUpdate(item, withStatus(item, 'watched', date))
+            onUpdate?.(item, withStatus(item, 'watched', date))
         },
         [onUpdate]
     )
@@ -328,10 +335,11 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
                         <Box onPointerDown={onPointerDown} sx={flatListSx}>
                             {visible.map((item) => (
                                 <ToWatchRow
-                                    key={titleSlug(item.title)}
+                                    key={item.slug}
                                     item={item}
-                                    picking={picking === titleSlug(item.title)}
-                                    fresh={fresh === titleSlug(item.title)}
+                                    canEdit={!!onUpdate}
+                                    picking={picking === item.slug}
+                                    fresh={fresh === item.slug}
                                     onPick={setPicking}
                                     onWatched={onWatched}
                                 />

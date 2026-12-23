@@ -21,7 +21,7 @@ export function HeaderTitle({
     right,
     onTitleClick,
 }: {
-    icon: ReactNode
+    icon?: ReactNode
     title: string
     color?: string
     right?: ReactNode
@@ -36,6 +36,8 @@ export function HeaderTitle({
                         : {})}
                     sx={{
                         display: 'inline-flex',
+                        // A long name gives way to the controls beside it
+                        minWidth: 0,
                         alignItems: 'center',
                         gap: 1,
                         px: 1.5,
@@ -49,6 +51,7 @@ export function HeaderTitle({
                     }}>
                     {icon}
                     <Typography
+                        noWrap
                         sx={{
                             fontSize: 15,
                             fontWeight: 700,
@@ -59,7 +62,7 @@ export function HeaderTitle({
                         {title}
                     </Typography>
                     {onTitleClick && (
-                        <IconChevronRight size={16} stroke={2.4} color={colors.primaryBlack} style={{ marginLeft: -4 }} />
+                        <IconChevronRight size={16} stroke={2.4} color={colors.primaryBlack} style={{ marginLeft: -4, flexShrink: 0 }} />
                     )}
                 </Box>
                 {right && (

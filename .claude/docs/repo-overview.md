@@ -58,7 +58,7 @@ app/
 │   ├── health/               Health feature APIs: workouts, exercises, supplements,
 │   │                         presets, foods, food-logs, symptoms, symptom-logs,
 │   │                         weight-logs, muscle-groups
-│   ├── watch/                Watchlist CRUD, TMDB search, title details
+│   ├── watch/                Titles on lists, lists + sharing, ratings, TMDB search
 │   ├── users/                Users list + me/preferences
 │   ├── allowed-emails/       Allowlist management
 │   └── images/[...path]/     Proxy for receipt images via Vercel Blob
@@ -82,7 +82,7 @@ app/
 │   │       └── links/          external links
 │   ├── health/               Health suite: diet, exercise (log + new/[id]/edit + routines),
 │   │                         exercises (library), supplements, symptoms, weight
-│   ├── watch/                Movie + TV watchlist: list, new (search), [id] (title page)
+│   ├── watch/                Movie + TV lists: the pinned list, lists/ (all, one, new, edit), [id] (title page)
 │   └── settings/             Settings hub: categories, locations, invite
 │
 ├── components/               Reusable components: form-page + form-date-field (page-style
@@ -120,7 +120,7 @@ lib/
 ├── types.ts                 Expense-domain types (TripSummary, Expense, ...)
 ├── health-types.ts          Health-domain types (Workout, Exercise, ...)
 ├── health/                  Health logic (muscle groups, supplement runs/calendar, hub windows)
-├── watch/                   Watchlist logic (progress, filters) + TMDB/OMDb clients, title cache
+├── watch/                   List rules, progress, filters + TMDB/OMDb clients, title cache
 ├── debt.ts                  Debt calculation logic
 ├── colors.ts                Neo-brutalist design system (READ THE HEADER before UI work)
 ├── form-styles.ts           Shared form sx styles (fieldSx, labelSx, errorFieldSx, ...)

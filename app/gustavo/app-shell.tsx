@@ -547,8 +547,8 @@ export default function AppShell({
                             {/* Trips list: the world map, then the Trips | Ongoing switch */}
                             {pathname === '/gustavo/trips' && <TripsListHeaderControls />}
 
-                            {/* Watch: switch between To watch and Watched */}
-                            {pathname === '/gustavo/watch' && <WatchSideRail />}
+                            {/* Watch: switch a list between To watch and Watched */}
+                            {/^\/gustavo\/watch(?:\/lists\/\d+)?$/.test(pathname) && <WatchSideRail />}
                         </Box>
 
                         {/* Main content — fills space between header and bottom nav, scrolls within */}

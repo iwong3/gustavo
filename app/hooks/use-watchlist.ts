@@ -1,42 +1,101 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { usePathname } from 'next/navigation'
+import { useCallback } from 'react'
 
 import { queryKeys } from '@/lib/query-keys'
-import { titleSlug, type TitleRef } from '@/lib/watch/state'
-import type { MediaTitle, TitleSearchResult, WatchItem, WatchState } from '@/lib/watch/types'
-import { deleteWatchItem, fetchWatchlist, saveTitle, updateWatchItem } from 'utils/api'
+import {
+    draftId, homeList, itemsByList, withEntries, withoutTitle, withRating, withState, withTitle, yourEntries,
+} from '@/lib/watch/data'
+import { titleSlug } from '@/lib/watch/state'
+import type {
+    MediaTitle, TitleSearchResult, WatchData, WatchEntry, WatchItem, WatchList, WatchRating, WatchState,
+} from '@/lib/watch/types'
+import { deleteWatchItem, fetchWatchData, pinWatchList, rateTitle, saveTitle, updateWatchItem } from 'utils/api'
 
-const LIST = queryKeys.watch.list
+const DATA = queryKeys.watch.data
 // One at a time, in tap order: each update sends the whole state, so two
 // quick taps landing out of order would keep the older one
 const mutationBase = { mutationKey: ['watch'], scope: { id: 'watch' } }
 
-export const NEW_STATE: WatchState = { status: 'to_watch', rating: null, watchedOn: null, progress: null }
+export const NEW_STATE: WatchState = { status: 'to_watch', watchedOn: null, progress: null }
 
-// A just-saved title is in the list before the server has given it an id, and
+// A just-added title is on the list before the server has given it an id, and
 // can already be tapped. Changes to it wait for the save (same scope), then
 // find its id here.
 const newIds = new Map<string, string>()
 
-function realId(item: WatchItem): string {
-    if (!item.id.startsWith('new:')) return item.id
-    const id = newIds.get(titleSlug(item.title))
-    if (!id) throw new Error("This title wasn't saved")
-    return id
+/** What a change needs to know about the entry it changes. */
+type EntryRef = Pick<WatchEntry, 'id' | 'listId' | 'slug'>
+
+function realId({ id }: EntryRef): string {
+    if (!id.startsWith('new:')) return id
+    const real = newIds.get(id)
+    if (!real) throw new Error("This title wasn't saved")
+    return real
 }
 
-const sameTitle = (item: WatchItem, t: TitleRef) => titleSlug(item.title) === titleSlug(t)
+// Worked out once per payload, however many components ask
+type Derived = {
+    items: Map<string, WatchItem[]>
+    bySlug: Map<string, Map<string, WatchItem>>
+    yours: Map<string, WatchEntry[]>
+}
+const derived = new WeakMap<WatchData, Derived>()
 
-export function useWatchlist() {
-    const { data: items, isPending, isError, refetch } = useQuery({
-        queryKey: LIST,
-        queryFn: fetchWatchlist,
-    })
-    /** Saved items by title page id ("tv-83867"). */
-    const bySlug = useMemo(() => new Map((items ?? []).map((i) => [titleSlug(i.title), i])), [items])
-    return { items: items ?? [], bySlug, isPending, isError, refetch }
+function derive(data: WatchData): Derived {
+    const known = derived.get(data)
+    if (known) return known
+    const items = itemsByList(data)
+    const bySlug = new Map(Array.from(items, ([id, list]) => [id, new Map(list.map((i) => [i.slug, i]))]))
+    const next = { items, bySlug, yours: yourEntries(data) }
+    derived.set(data, next)
+    return next
+}
+
+const NO_ITEMS: WatchItem[] = []
+const NO_SLUGS = new Map<string, WatchItem>()
+const NO_ENTRIES = new Map<string, WatchEntry[]>()
+const NO_LISTS: WatchList[] = []
+
+/** One list (the one Watch opens on, without an id) and everything around it. */
+export function useWatchlist(listId?: string | null) {
+    const { data, isPending, isError, refetch } = useQuery({ queryKey: DATA, queryFn: fetchWatchData })
+    const home = data && homeList(data)
+    const list = listId ? data?.lists.find((l) => l.id === listId) : home
+    const all = data && derive(data)
+    return {
+        data,
+        lists: data?.lists ?? NO_LISTS,
+        home,
+        /** Undefined once loaded = deleted, or not theirs to see. */
+        list,
+        items: (list && all?.items.get(list.id)) ?? NO_ITEMS,
+        /** This list's items by title page id ("tv-83867"). */
+        bySlug: (list && all?.bySlug.get(list.id)) ?? NO_SLUGS,
+        /** Where each title is on all the lists you're on. */
+        yours: all?.yours ?? NO_ENTRIES,
+        isPending,
+        isError,
+        refetch,
+    }
+}
+
+const NO_LIST_ITEMS = new Map<string, WatchItem[]>()
+
+/** Every list's items, by list id. */
+export function useItemsByList() {
+    const { data } = useWatchlist()
+    return data ? derive(data).items : NO_LIST_ITEMS
+}
+
+const LIST_PATH = /^\/gustavo\/watch\/lists\/(\d+)$/
+
+/** Links to titles that come back to the list they were opened from. */
+export function useTitleHref() {
+    const listId = usePathname()?.match(LIST_PATH)?.[1]
+    return useCallback((slug: string) => `/gustavo/watch/${slug}${listId ? `?list=${listId}` : ''}`, [listId])
 }
 
 /** A search result knows only the basics; the rest fills in once it's saved. */
@@ -45,74 +104,98 @@ export const asTitle = (t: TitleSearchResult | MediaTitle): MediaTitle => ({
     cast: [], trailerKey: null, providers: [], imdbRating: null, rtScore: null, ...t,
 })
 
-/** Save, change and remove titles. All optimistic: the list changes on tap,
- *  and goes back (with a toast) if the request fails. */
+/** Add, change, rate and remove titles, and pin a list. All optimistic: the
+ *  screen changes on tap, and goes back (with a toast) if the request fails. */
 export function useWatchActions() {
     const queryClient = useQueryClient()
 
+    /** Returns the data as it was. */
     const edit = useCallback(
-        async (fn: (items: WatchItem[]) => WatchItem[]) => {
-            await queryClient.cancelQueries({ queryKey: LIST })
-            queryClient.setQueryData<WatchItem[]>(LIST, (items) => fn(items ?? []))
+        async (fn: (data: WatchData) => WatchData) => {
+            await queryClient.cancelQueries({ queryKey: DATA })
+            const before = queryClient.getQueryData<WatchData>(DATA)
+            if (before) queryClient.setQueryData<WatchData>(DATA, fn(before))
+            return before
         },
         [queryClient]
+    )
+    /** Put one title back on every list as it was before a failed change. */
+    const revert = useCallback(
+        (slug: string, before: WatchData | undefined) =>
+            before && edit((d) => withEntries(d, slug, before.entries.filter((e) => e.slug === slug))),
+        [edit]
     )
     // Refetch once the last pending change lands; earlier would briefly undo
     // the taps still waiting
     const onSettled = useCallback(() => {
         if (queryClient.isMutating({ mutationKey: ['watch'] }) === 1) {
-            queryClient.invalidateQueries({ queryKey: LIST })
+            queryClient.invalidateQueries({ queryKey: DATA })
         }
     }, [queryClient])
 
     const { mutate: save } = useMutation({
         ...mutationBase,
-        mutationFn: ({ title, state }: { title: TitleSearchResult | MediaTitle; state: WatchState }) =>
-            saveTitle(title, state),
-        onMutate: ({ title, state }) => {
-            newIds.delete(titleSlug(title))
-            const draft: WatchItem = {
-                ...state,
-                id: `new:${titleSlug(title)}`,
-                createdAt: new Date().toISOString(),
-                title: asTitle(title),
-            }
-            return edit((items) => [draft, ...items.filter((i) => !sameTitle(i, title))])
+        mutationFn: ({ listId, title, state }: { listId: string; title: TitleSearchResult | MediaTitle; state: WatchState }) =>
+            saveTitle(listId, title, state),
+        onMutate: ({ listId, title, state }) => {
+            newIds.delete(draftId(listId, titleSlug(title)))
+            return edit((d) => withTitle(d, listId, asTitle(title), state))
         },
-        onSuccess: (saved, { title }) => {
-            newIds.set(titleSlug(title), saved.id)
+        onSuccess: (saved, { listId }) => {
+            const { id, slug, createdAt } = saved.entry
+            const draft = draftId(listId, slug)
+            newIds.set(draft, id)
             // Keep anything changed while the save was on its way
-            return edit((items) =>
-                items.map((i) =>
-                    sameTitle(i, title)
-                        ? { ...saved, status: i.status, rating: i.rating, watchedOn: i.watchedOn, progress: i.progress }
-                        : i
-                )
-            )
+            return edit((d) => ({
+                ...d,
+                titles: { ...d.titles, [slug]: saved.title },
+                entries: d.entries.map((e) => (e.id === draft ? { ...e, id, createdAt } : e)),
+            }))
         },
-        onError: (_e, { title }) => edit((items) => items.filter((i) => !sameTitle(i, title))),
+        onError: (_e, { title }, before) => revert(titleSlug(title), before),
         onSettled,
         meta: { errorToast: "Couldn't save that title. Try again." },
     })
 
     const { mutate: update } = useMutation({
         ...mutationBase,
-        mutationFn: async ({ item, state }: { item: WatchItem; state: WatchState }) => updateWatchItem(realId(item), state),
-        onMutate: ({ item, state }) => edit((items) => items.map((i) => (sameTitle(i, item.title) ? { ...i, ...state } : i))),
-        // Back to what it was before this tap
-        onError: (_e, { item }) => edit((items) => items.map((i) => (sameTitle(i, item.title) ? item : i))),
+        mutationFn: async ({ entry, state, onlyHere }: { entry: EntryRef; state: WatchState; onlyHere?: boolean }) =>
+            updateWatchItem(realId(entry), state, onlyHere),
+        onMutate: ({ entry, state, onlyHere }) => edit((d) => withState(d, entry.listId, entry.slug, state, onlyHere)),
+        onError: (_e, { entry }, before) => revert(entry.slug, before),
         onSettled,
         meta: { errorToast: "Couldn't save that change. Try again." },
     })
 
     const { mutate: remove } = useMutation({
         ...mutationBase,
-        mutationFn: async (item: WatchItem) => deleteWatchItem(realId(item)),
-        onMutate: (item) => edit((items) => items.filter((i) => !sameTitle(i, item.title))),
-        onError: (_e, item) => edit((items) => [item, ...items.filter((i) => !sameTitle(i, item.title))]),
+        mutationFn: async (entry: EntryRef) => deleteWatchItem(realId(entry)),
+        onMutate: (entry) => edit((d) => withoutTitle(d, entry.listId, entry.slug)),
+        onError: (_e, entry, before) => revert(entry.slug, before),
         onSettled,
         meta: { errorToast: "Couldn't remove that title. Try again." },
     })
 
-    return { save, update, remove }
+    const { mutate: rate } = useMutation({
+        ...mutationBase,
+        mutationFn: ({ title, rating }: { title: MediaTitle; rating: WatchRating | null }) => rateTitle(title, rating),
+        onMutate: ({ title, rating }) => edit((d) => withRating(d, title, rating)),
+        onError: (_e, { title }, before) => {
+            const old = before?.ratings.find((r) => r.userId === before.userId && r.slug === titleSlug(title))
+            return edit((d) => withRating(d, title, old?.rating ?? null))
+        },
+        onSettled,
+        meta: { errorToast: "Couldn't save that rating. Try again." },
+    })
+
+    const { mutate: pin } = useMutation({
+        ...mutationBase,
+        mutationFn: (listId: string | null) => pinWatchList(listId),
+        onMutate: (listId) => edit((d) => ({ ...d, pinnedId: listId })),
+        onError: (_e, _id, before) => edit((d) => ({ ...d, pinnedId: before?.pinnedId ?? null })),
+        onSettled,
+        meta: { errorToast: "Couldn't pin that list. Try again." },
+    })
+
+    return { save, update, remove, rate, pin }
 }

@@ -4,7 +4,7 @@
 // it's REFRESH_DAYS old: when the title is opened, and a few at a time in the
 // background when anyone opens their list (refreshStaleTitles) — that covers
 // titles nobody opens, so nothing sits here for months (TMDB limits caching
-// to about six). What a person saved lives in watchlist_items, untouched.
+// to about six). What's on a list lives in watchlist_items, untouched.
 
 import pool from '@/lib/db'
 

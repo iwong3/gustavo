@@ -3,12 +3,13 @@
 import { Box } from '@mui/material'
 import { IconDeviceTv, IconMovie, IconTrash } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { useParams } from 'next/navigation'
-import { useState } from 'react'
+import { useParams, useSearchParams } from 'next/navigation'
+import { useMemo, useState } from 'react'
 
 import { colors, pressIconSx, watchColors } from '@/lib/colors'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
-import type { WatchItem, WatchState } from '@/lib/watch/types'
+import { canEditTitles, listName } from '@/lib/watch/data'
+import type { WatchItem, WatchList, WatchState } from '@/lib/watch/types'
 import { ConfirmDeleteDialog } from 'components/confirm-delete-dialog'
 import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
@@ -20,15 +21,28 @@ import { NEW_STATE, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
 import { useCurrentUser } from 'hooks/useCurrentUser'
 import { fetchTitle, NotFoundError } from 'utils/api'
 
-/** One movie or show. The id is "movie-<tmdb id>" / "tv-<tmdb id>", so
+/** One movie or show, as it is on the list it was opened from (?list=; none =
+ *  the list Watch opens on). The id is "movie-<tmdb id>" / "tv-<tmdb id>", so
  *  search results open here before they're saved. */
 export default function TitlePage() {
     const { id: slug } = useParams<{ id: string }>()
     const exitTo = useExitTo()
-    const { bySlug, isPending: listPending } = useWatchlist()
-    const { save, update, remove } = useWatchActions()
+    const fromList = useSearchParams().get('list')
+    const backUrl = fromList ? `/gustavo/watch/lists/${fromList}` : '/gustavo/watch'
+    const watch = useWatchlist(fromList)
+    // A list that's gone: the title can still be shown, as on your own
+    const own = useWatchlist()
+    const { list, bySlug, lists, yours } = watch.list ? watch : own
+    const listPending = watch.isPending
+    const { save, update, remove, rate } = useWatchActions()
     const me = useCurrentUser()
     const [confirming, setConfirming] = useState(false)
+
+    const canEdit = canEditTitles(list?.role ?? null)
+    const people = useMemo(() => (list?.participants ?? []).filter((p) => p.id !== watch.data?.userId), [list, watch.data])
+    // Worth showing when there's a choice, or this list isn't yours to add to
+    const editable = useMemo(() => lists.filter((l) => canEditTitles(l.role)), [lists])
+    const addTo = editable.length > 1 || !canEdit ? editable : []
 
     const saved = bySlug.get(slug)
     // Asked for even when it's in the list: opening a title is what refreshes
@@ -48,11 +62,11 @@ export default function TitlePage() {
             title={isMovie ? 'Movie' : 'TV show'}
             color={watchColors.tint}
             right={
-                saved && (
+                saved && canEdit && (
                     <Box
                         component="button"
                         type="button"
-                        aria-label="Remove from your list"
+                        aria-label="Remove from this list"
                         onClick={() => setConfirming(true)}
                         sx={{ ...plainButtonSx, ...pressIconSx, width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <IconTrash size={20} />
@@ -69,7 +83,7 @@ export default function TitlePage() {
                 {header}
                 <GoneState
                     title={gone ? "This title doesn't exist" : "Couldn't load this title"}
-                    action={{ label: 'Back to Watch', onClick: () => exitTo('/gustavo/watch') }}
+                    action={{ label: 'Back to Watch', onClick: () => exitTo(backUrl) }}
                     secondaryAction={gone ? undefined : { label: 'Try again', onClick: () => refetch() }}
                 />
             </>
@@ -80,25 +94,51 @@ export default function TitlePage() {
 
     const item: WatchItem = saved
         ? { ...saved, title }
-        : { ...NEW_STATE, id: '', createdAt: '', title }
-    const onChange = (state: WatchState) => (saved ? update({ item: saved, state }) : save({ title, state }))
+        : { ...NEW_STATE, id: '', listId: list?.id ?? '', slug, createdAt: '', title, rating: null, ratings: [] }
+    const onChange = (state: WatchState) => {
+        if (saved) update({ entry: saved, state })
+        else if (list) save({ listId: list.id, title, state })
+    }
+    const entries = yours.get(slug) ?? []
+    // Seen it on a list of yours? Then it's watched on the next one too
+    const seen = entries.find((e) => e.status === 'watched')
+    const onAddTo = (to: WatchList) =>
+        save({
+            listId: to.id,
+            title,
+            state: seen ? { status: 'watched', watchedOn: seen.watchedOn, progress: seen.progress } : NEW_STATE,
+        })
 
     return (
         <>
             {header}
             {/* Keyed: another title starts with its own season open */}
-            <TitleDetail key={slug} item={item} saved={!!saved} me={me} onChange={onChange} />
+            <TitleDetail
+                key={slug}
+                item={item}
+                saved={!!saved}
+                me={me}
+                people={people}
+                canEdit={canEdit}
+                isMember={!!list?.role}
+                addTo={addTo}
+                entries={entries}
+                onChange={onChange}
+                onRate={(rating) => rate({ title, rating })}
+                onAddTo={onAddTo}
+            />
             <ConfirmDeleteDialog
                 open={confirming}
-                title="Remove from your list?"
+                title={`Remove from ${list ? listName(list) : 'this list'}?`}
                 confirmLabel="Remove"
                 onClose={() => setConfirming(false)}
                 onConfirm={() => {
                     setConfirming(false)
                     if (saved) remove(saved)
-                    exitTo('/gustavo/watch')
+                    exitTo(backUrl)
                 }}>
-                <b>{title.title}</b> will be removed, along with your rating and progress.
+                <b>{title.title}</b> will be removed
+                {people.length > 0 ? ' for everyone on this list' : ''}. Your rating is kept.
             </ConfirmDeleteDialog>
         </>
     )

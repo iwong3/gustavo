@@ -43,7 +43,10 @@ export function filterWatched(
     f: { kind: MediaType | null; rating: WatchRating | null }
 ): WatchItem[] {
     return items.filter(
-        (i) => (!f.kind || i.title.mediaType === f.kind) && (!f.rating || i.rating === f.rating)
+        (i) =>
+            (!f.kind || i.title.mediaType === f.kind) &&
+            // On a shared list: anyone's
+            (!f.rating || i.ratings.some((r) => r.rating === f.rating))
     )
 }
 

@@ -58,7 +58,8 @@ export const queryKeys = {
     },
     watch: {
         all: ['watch'] as const,
-        list: ['watch', 'list'] as const,
+        /** Every list, title and rating (WatchData). */
+        data: ['watch', 'data'] as const,
         // Lookups: not persisted to disk (query-provider.tsx)
         search: (query: string) => ['watch-lookup', 'search', query] as const,
         title: (slug: string) => ['watch-lookup', 'title', slug] as const,

@@ -5,7 +5,7 @@
 
 import type { TripSummary, UserSummary, Expense, ExpenseCategory, ExpenseCategoryWithMeta, Location, UserPreferences, TripRole, PlacePrediction, PlaceDetails, SettlementRecord, SettlePlan } from '@/lib/types'
 import type { TripMapResponse } from '@/lib/trip-map'
-import type { MediaTitle, TitleSearchResult, WatchItem, WatchState } from '@/lib/watch/types'
+import type { ListInput, MediaTitle, TitleSearchResult, WatchData, WatchEntry, WatchRating, WatchState } from '@/lib/watch/types'
 import { localDateString } from 'utils/time'
 
 /** Thrown when a PUT/DELETE fails because the row's updated_at no longer
@@ -458,9 +458,9 @@ const apiError = async (res: Response, fallback: string) => {
     return new Error(typeof body?.error === 'string' ? body.error : fallback)
 }
 
-export const fetchWatchlist = async (): Promise<WatchItem[]> => {
+export const fetchWatchData = async (): Promise<WatchData> => {
     const res = await fetch('/api/watch')
-    if (!res.ok) throw new Error(`Failed to fetch watchlist: ${res.status}`)
+    if (!res.ok) throw new Error(`Failed to fetch watch lists: ${res.status}`)
     return res.json()
 }
 
@@ -478,25 +478,72 @@ export const fetchTitle = async (slug: string): Promise<MediaTitle> => {
 }
 
 export const saveTitle = async (
+    listId: string,
     title: Pick<TitleSearchResult, 'mediaType' | 'tmdbId'>,
     state: WatchState
-): Promise<WatchItem> => {
+): Promise<{ entry: WatchEntry; title: MediaTitle }> => {
     const res = await fetch('/api/watch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaType: title.mediaType, tmdbId: title.tmdbId, state }),
+        body: JSON.stringify({ listId, mediaType: title.mediaType, tmdbId: title.tmdbId, state }),
     })
     if (!res.ok) throw await apiError(res, "Couldn't save that title")
     return res.json()
 }
 
-export const updateWatchItem = async (id: string, state: WatchState): Promise<void> => {
+export const updateWatchItem = async (id: string, state: WatchState, onlyHere = false): Promise<void> => {
     const res = await fetch(`/api/watch/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state),
+        body: JSON.stringify({ ...state, onlyHere }),
     })
     if (!res.ok) throw await apiError(res, "Couldn't save that change")
+}
+
+export const rateTitle = async (
+    title: Pick<TitleSearchResult, 'mediaType' | 'tmdbId'>,
+    rating: WatchRating | null
+): Promise<void> => {
+    const res = await fetch('/api/watch/ratings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaType: title.mediaType, tmdbId: title.tmdbId, rating }),
+    })
+    if (!res.ok) throw await apiError(res, "Couldn't save that rating")
+}
+
+export const pinWatchList = async (listId: string | null): Promise<void> => {
+    const res = await fetch('/api/watch/pin', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listId }),
+    })
+    if (!res.ok) throw await apiError(res, "Couldn't pin that list")
+}
+
+export const createWatchList = async (input: ListInput): Promise<{ id: string }> => {
+    const res = await fetch('/api/watch/lists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    })
+    if (!res.ok) throw await apiError(res, 'Failed to create list')
+    return res.json()
+}
+
+export const updateWatchList = async (id: string, input: ListInput, expectedUpdatedAt: string): Promise<void> => {
+    const res = await fetch(`/api/watch/lists/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...input, expectedUpdatedAt }),
+    })
+    if (res.status === 409) throw new ConflictError('This list was changed by someone else.')
+    if (!res.ok) throw await apiError(res, 'Failed to update list')
+}
+
+export const deleteWatchList = async (id: string): Promise<void> => {
+    const res = await fetch(`/api/watch/lists/${id}`, { method: 'DELETE' })
+    if (!res.ok) throw await apiError(res, 'Failed to delete list')
 }
 
 export const deleteWatchItem = async (id: string): Promise<void> => {

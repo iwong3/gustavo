@@ -6,7 +6,8 @@ import { IconThumbDown, IconThumbUp } from '@tabler/icons-react'
 import { type ReactNode, useState } from 'react'
 
 import { colors, hardShadow, watchColors } from '@/lib/colors'
-import { WATCH_RATINGS, type MediaTitle, type WatchRating } from '@/lib/watch/types'
+import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
+import { InitialsIcon } from 'utils/icons'
 
 export const HAIRLINE = `1px solid ${colors.primaryBlack}`
 
@@ -146,6 +147,36 @@ export function RatingIcon({ rating, size = 18, fill }: { rating: WatchRating; s
             <IconThumbUp size={size} stroke={1.7} fill={color} style={{ left: 0, bottom: 0 }} />
         </Box>
     )
+}
+
+export function PersonIcon({ person, size }: { person: Omit<WatchPerson, 'id'>; size: number }) {
+    return (
+        <InitialsIcon
+            name={person.firstName}
+            initials={person.initials}
+            iconColor={person.iconColor}
+            sx={{ width: size, height: size, boxSizing: 'border-box', flexShrink: 0, fontSize: size > 28 ? 12 : size > 22 ? 10 : 9 }}
+        />
+    )
+}
+
+/** Each person who rated it, beside what they gave it. */
+export function PeopleRatings({ people, ratings, size }: {
+    people: WatchPerson[]
+    ratings: { userId: string; rating: WatchRating }[]
+    /** The person's icon; the thumb scales with it. */
+    size: number
+}) {
+    return people.map((p) => {
+        const rating = ratings.find((r) => r.userId === p.id)?.rating
+        if (!rating) return null
+        return (
+            <Box key={p.id} role="img" aria-label={`${p.firstName}: ${RATING_LABELS[rating]}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
+                <PersonIcon person={p} size={size} />
+                <RatingIcon rating={rating} size={Math.round(size * 0.55) + 2} />
+            </Box>
+        )
+    })
 }
 
 /** The three choices with their names, in one rounded box. Tapping the

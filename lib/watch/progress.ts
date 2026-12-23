@@ -53,23 +53,22 @@ export function withProgress(item: WatchItem, progress: Progress, today: string)
     if (finished) {
         return {
             status: 'watched',
-            rating: item.rating,
             watchedOn: item.status === 'watched' && item.watchedOn ? item.watchedOn : today,
             progress,
         }
     }
-    return { status: progress ? 'watching' : 'to_watch', rating: item.rating, watchedOn: null, progress }
+    return { status: progress ? 'watching' : 'to_watch', watchedOn: null, progress }
 }
 
 /** The item's new state after its status is set by hand. */
-export function withStatus(item: WatchItem, status: WatchItem['status'], today: string): WatchState {
+export function withStatus(item: WatchState & Pick<WatchItem, 'title'>, status: WatchItem['status'], today: string): WatchState {
     if (status === item.status) {
-        return { status, rating: item.rating, watchedOn: item.watchedOn, progress: item.progress }
+        return { status, watchedOn: item.watchedOn, progress: item.progress }
     }
     if (status === 'watched') {
-        return { status, rating: item.rating, watchedOn: today, progress: lastEpisode(item.title.seasons) }
+        return { status, watchedOn: today, progress: lastEpisode(item.title.seasons) }
     }
     // Leaving Watched: its "everything seen" progress no longer means anything
     const progress = status === 'to_watch' || item.status === 'watched' ? null : item.progress
-    return { status, rating: item.rating, watchedOn: null, progress }
+    return { status, watchedOn: null, progress }
 }

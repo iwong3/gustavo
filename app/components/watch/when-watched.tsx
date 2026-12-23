@@ -28,13 +28,15 @@ export const actionButtonSx = {
     backgroundColor: colors.primaryWhite,
 } as const
 
-export function WhenWatched({ onConfirm, onCancel }: {
+export function WhenWatched({ start, onConfirm, onCancel }: {
+    /** Already watched on another list: that date, not today. */
+    start?: string | null
     onConfirm: (date: string) => void
     onCancel: () => void
 }) {
     const today = useToday()
     // Null = still today, even if midnight passes while it's open
-    const [picked, setPicked] = useState<string | null>(null)
+    const [picked, setPicked] = useState<string | null>(start ?? null)
     const date = picked ?? today
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

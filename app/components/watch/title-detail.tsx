@@ -6,16 +6,19 @@ import { IconCheck, IconChecks, IconChevronRight, IconPlayerPlay, IconPlus } fro
 import { type ReactNode, useState } from 'react'
 
 import { colors, hardShadow, pressRowSx, pressShadowSx, pressTextSx, watchColors } from '@/lib/colors'
+import { listName } from '@/lib/watch/data'
 import { runtimeText, lengthText } from '@/lib/watch/list'
 import { nextEpisode, tapEpisode, totalEpisodes, watchedCount, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
-import type { MediaTitle, Season, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
+import type {
+    MediaTitle, Season, WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState,
+} from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
 import { FormDateField } from 'components/form-date-field'
 import { useToday } from 'hooks/use-today'
-import { InitialsIcon } from 'utils/icons'
 
 import { RATING_SIZE, RatingPicker } from './rating-picker'
-import { bandSx, flatListSx, HAIRLINE, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
+import { SavedTag, stateTag } from './search-results'
+import { bandSx, flatListSx, HAIRLINE, PeopleRatings, PersonIcon, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
 import { actionButtonSx, WhenWatched } from './when-watched'
 
 const linkButtonSx = {
@@ -37,7 +40,7 @@ const dateText = (date: string, today: string) =>
     })
 
 /** Whose rating it is, for the icon beside it. */
-export type Person = { firstName: string; initials: string | null; iconColor: string | null }
+export type Person = Omit<WatchPerson, 'id'>
 
 function yearsText(t: MediaTitle): string | null {
     if (t.mediaType === 'movie' || !t.year) return t.year ? String(t.year) : null
@@ -45,24 +48,41 @@ function yearsText(t: MediaTitle): string | null {
     return t.endYear === t.year ? `${t.year}, ended` : `${t.year}–${t.endYear}, ended`
 }
 
-function MyRating({ me, value, onChange }: {
+/** Yours, which opens into the choices, then everyone else's on this list. */
+function Ratings({ me, value, people, ratings, onRate }: {
     me: Person | null
     value: WatchRating | null
-    onChange: (rating: WatchRating | null) => void
+    people: WatchPerson[]
+    ratings: WatchItem['ratings']
+    /** Missing = you're not on this list and haven't rated it. */
+    onRate?: (rating: WatchRating | null) => void
 }) {
+    const others = ratings.length > 0 && <PeopleRatings people={people} ratings={ratings} size={RATING_SIZE} />
+    if (!onRate && !others) return null
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: RATING_SIZE, marginTop: 0.25 }}>
-            <Box sx={{ width: RATING_SIZE, height: RATING_SIZE, flexShrink: 0 }}>
-                {me && (
-                    <InitialsIcon
-                        name={me.firstName}
-                        initials={me.initials}
-                        iconColor={me.iconColor}
-                        sx={{ width: RATING_SIZE, height: RATING_SIZE, boxSizing: 'border-box', fontSize: 12 }}
-                    />
-                )}
-            </Box>
-            <RatingPicker value={value} onChange={onChange} />
+        // The padding keeps the thumbs' taller tap area inside AnimatedHeight's clip
+        <Box sx={{ margin: '-4px -8px -6px 0' }}>
+            <AnimatedHeight>
+                <Box
+                    sx={{
+                        display: 'flex',
+                        // Not rated yet, yours is wide open: others go below.
+                        // Rated, they sit beside it and slide off as it opens
+                        flexWrap: value ? 'nowrap' : 'wrap',
+                        gap: '6px 14px',
+                        padding: '6px 0',
+                    }}>
+                    {onRate && (
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: RATING_SIZE, flexShrink: 0 }}>
+                            <Box sx={{ width: RATING_SIZE, height: RATING_SIZE, flexShrink: 0 }}>
+                                {me && <PersonIcon person={me} size={RATING_SIZE} />}
+                            </Box>
+                            <RatingPicker value={value} onChange={onRate} />
+                        </Box>
+                    )}
+                    {others}
+                </Box>
+            </AnimatedHeight>
         </Box>
     )
 }
@@ -101,7 +121,12 @@ function Hero({ title, children }: { title: MediaTitle; children?: ReactNode }) 
 }
 
 /** What you've done with it: a button until it's watched, then one line. */
-function Status({ item, saved, onChange }: { item: WatchItem; saved: boolean; onChange: (s: WatchState) => void }) {
+function Status({ item, saved, canEdit, onChange }: {
+    item: WatchItem
+    saved: boolean
+    canEdit: boolean
+    onChange: (s: WatchState) => void
+}) {
     const today = useToday()
     const [open, setOpen] = useState(false)
     const isMovie = item.title.mediaType === 'movie'
@@ -119,9 +144,11 @@ function Status({ item, saved, onChange }: { item: WatchItem; saved: boolean; on
                     <Box sx={{ flex: 1, fontSize: 15, fontWeight: 700 }}>
                         {item.watchedOn ? `Watched ${dateText(item.watchedOn, today)}` : 'Watched'}
                     </Box>
-                    <Box component="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)} sx={linkButtonSx}>
-                        {open ? 'Done' : 'Edit'}
-                    </Box>
+                    {canEdit && (
+                        <Box component="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)} sx={linkButtonSx}>
+                            {open ? 'Done' : 'Edit'}
+                        </Box>
+                    )}
                 </Box>
                 {open && (
                     <Box sx={{ padding: '12px 16px 3px', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
@@ -129,7 +156,7 @@ function Status({ item, saved, onChange }: { item: WatchItem; saved: boolean; on
                             label="Watched"
                             value={item.watchedOn ?? ''}
                             max={today}
-                            onChange={(d) => d && onChange({ status: 'watched', rating: item.rating, progress: item.progress, watchedOn: d })}
+                            onChange={(d) => d && onChange({ status: 'watched', progress: item.progress, watchedOn: d })}
                         />
                         <Box component="button" type="button" onClick={() => set(withStatus(item, 'to_watch', today))} sx={{ ...linkButtonSx, alignSelf: 'flex-start' }}>
                             Move back to To watch
@@ -138,6 +165,8 @@ function Status({ item, saved, onChange }: { item: WatchItem; saved: boolean; on
                 )}
             </>
         )
+    } else if (!canEdit) {
+        return null
     } else if (open) {
         body = (
             <Box sx={{ padding: '0 16px 3px' }}>
@@ -192,7 +221,8 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
     upNext: number | null
     open: boolean
     onToggle: () => void
-    onEpisode: (episode: number) => void
+    /** Missing = just looking. */
+    onEpisode?: (episode: number) => void
 }) {
     return (
         <Box>
@@ -246,7 +276,8 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
                                     component="button"
                                     type="button"
                                     aria-label={`Episode ${n}${done ? ', watched' : current ? ', up next' : ''}`}
-                                    onClick={() => onEpisode(n)}
+                                    disabled={!onEpisode}
+                                    onClick={() => onEpisode?.(n)}
                                     sx={{
                                         ...plainButtonSx,
                                         height: 44,
@@ -258,6 +289,7 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
                                         boxShadow: current ? `2px 2px 0px ${colors.primaryBlack}` : 'none',
                                         transition: 'transform 0.1s',
                                         '&:active': { transform: 'scale(0.94)' },
+                                        '&:disabled': { cursor: 'default', transform: 'none' },
                                     }}>
                                     {n}
                                 </Box>
@@ -270,7 +302,7 @@ function SeasonRow({ season, seen, upNext, open, onToggle, onEpisode }: {
     )
 }
 
-function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: WatchState) => void }) {
+function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: WatchState) => void }) {
     const today = useToday()
     const { seasons } = item.title
     const next = nextEpisode(seasons, item.progress)
@@ -301,7 +333,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: Watch
                         {next ? `Season ${next.season}, episode ${next.episode}` : 'All caught up'}
                     </Box>
                 </Box>
-                {next && (
+                {next && onChange && (
                     <Box
                         component="button"
                         type="button"
@@ -337,10 +369,13 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange: (state: Watch
                             upNext={next?.season === s.number ? next.episode : null}
                             open={isOpen(s.number)}
                             onToggle={() => setOpen(s.number, !isOpen(s.number))}
-                            onEpisode={(n) => {
-                                setOpen(s.number, true)
-                                onChange(withProgress(item, tapEpisode(seasons, item.progress, s.number, n), today))
-                            }}
+                            onEpisode={
+                                onChange &&
+                                ((n) => {
+                                    setOpen(s.number, true)
+                                    onChange(withProgress(item, tapEpisode(seasons, item.progress, s.number, n), today))
+                                })
+                            }
                         />
                     ))}
                 </Box>
@@ -404,34 +439,82 @@ function Facts({ title }: { title: MediaTitle }) {
     )
 }
 
-export function TitleDetail({ item, saved, me, onChange }: {
-    /** Not saved yet → a blank To watch item around the title. */
+/** The lists you can add to: where it already is, and Add where it isn't. */
+function YourLists({ lists, entries, onAdd }: { lists: WatchList[]; entries: WatchEntry[]; onAdd: (list: WatchList) => void }) {
+    return (
+        <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <SectionHead title="Your lists" />
+            <Box sx={flatListSx}>
+                {lists.map((l) => {
+                    const entry = entries.find((e) => e.listId === l.id)
+                    return (
+                        <Box key={l.id} sx={{ minHeight: 56, boxSizing: 'border-box', padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                            <Box sx={{ minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>{listName(l)}</Box>
+                            {entry ? (
+                                <Box sx={{ flexShrink: 0 }}>
+                                    <SavedTag {...stateTag(entry)} />
+                                </Box>
+                            ) : (
+                                <Box
+                                    component="button"
+                                    type="button"
+                                    aria-label={`Add to ${listName(l)}`}
+                                    onClick={() => onAdd(l)}
+                                    sx={{ ...actionButtonSx, flex: 'none', height: 40, paddingX: 1.5, fontSize: 13, gap: 0.5 }}>
+                                    <IconPlus size={15} stroke={2.4} />
+                                    Add
+                                </Box>
+                            )}
+                        </Box>
+                    )
+                })}
+            </Box>
+        </Box>
+    )
+}
+
+export function TitleDetail({ item, saved, me, people, canEdit, isMember, addTo, entries, onChange, onRate, onAddTo }: {
+    /** Not on this list → a blank To watch item around the title. */
     item: WatchItem
     saved: boolean
     /** The signed-in person; null while loading. */
     me: Person | null
-    /** Saves the title too, when it isn't yet. */
+    /** Everyone else on this list. */
+    people: WatchPerson[]
+    /** Whether you can change titles on this list. */
+    canEdit: boolean
+    isMember: boolean
+    /** Your lists to offer; [] hides the section. */
+    addTo: WatchList[]
+    /** Where the title is on your lists. */
+    entries: WatchEntry[]
+    /** Adds the title to this list too, when it isn't there. */
     onChange: (state: WatchState) => void
+    onRate: (rating: WatchRating | null) => void
+    onAddTo: (list: WatchList) => void
 }) {
-    const { title, rating, watchedOn, progress } = item
+    const { title, rating } = item
     // Movies are never "watching" (see isWatching)
     const status = item.status === 'watching' && title.mediaType === 'movie' ? 'to_watch' : item.status
-    const statusRow = <Status item={item} saved={saved} onChange={onChange} />
+    const statusRow = <Status item={item} saved={saved} canEdit={canEdit} onChange={onChange} />
     const followsEpisodes = saved && title.mediaType === 'tv' && status !== 'watched'
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', maxWidth: 450, padding: 2, boxSizing: 'border-box' }}>
             <Hero title={title}>
                 {saved && status !== 'to_watch' && (
-                    <MyRating
+                    <Ratings
                         me={me}
                         value={rating}
-                        onChange={(r) => onChange({ status, watchedOn, progress, rating: r })}
+                        people={people}
+                        ratings={item.ratings}
+                        onRate={isMember || rating ? onRate : undefined}
                     />
                 )}
             </Hero>
             {!followsEpisodes && statusRow}
-            {title.seasons.length > 0 && <Episodes item={item} onChange={onChange} />}
+            {title.seasons.length > 0 && <Episodes item={item} onChange={canEdit ? onChange : undefined} />}
             {followsEpisodes && statusRow}
+            {addTo.length > 0 && <YourLists lists={addTo} entries={entries} onAdd={onAddTo} />}
             <Links title={title} />
             {title.overview && <Box sx={{ fontSize: 14, lineHeight: 1.5 }}>{title.overview}</Box>}
             <Facts title={title} />

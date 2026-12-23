@@ -1,8 +1,8 @@
 // Reads what a client sends for a saved title. Pure; tests/watch.test.ts.
 
 import {
-    MEDIA_TYPES, WATCH_RATINGS, WATCH_STATUSES,
-    type MediaType, type WatchRating, type WatchState, type WatchStatus,
+    LIST_ROLES, LIST_VISIBILITIES, MEDIA_TYPES, WATCH_RATINGS, WATCH_STATUSES,
+    type ListInput, type ListVisibility, type MediaType, type WatchRating, type WatchState, type WatchStatus,
 } from './types'
 
 const isEpisodeNumber = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) < 10_000
@@ -16,22 +16,41 @@ function isDate(v: unknown): v is string {
 /** The whole state, or null when any part of it isn't valid. */
 export function parseWatchState(body: unknown): WatchState | null {
     if (!body || typeof body !== 'object') return null
-    const { status, rating = null, watchedOn = null, progress = null } = body as Record<string, unknown>
+    const { status, watchedOn = null, progress = null } = body as Record<string, unknown>
     if (!WATCH_STATUSES.includes(status as WatchStatus)) return null
-    if (rating !== null && !WATCH_RATINGS.includes(rating as WatchRating)) return null
     if (watchedOn !== null && !isDate(watchedOn)) return null
-    if (progress !== null) {
-        if (typeof progress !== 'object') return null
-        const p = progress as Record<string, unknown>
-        if (!isEpisodeNumber(p.season) || !isEpisodeNumber(p.episode)) return null
-        return {
-            status: status as WatchStatus,
-            rating: rating as WatchRating | null,
-            watchedOn,
-            progress: { season: p.season, episode: p.episode },
-        }
+    const state = { status: status as WatchStatus, watchedOn }
+    if (progress === null) return { ...state, progress: null }
+    if (typeof progress !== 'object') return null
+    const p = progress as Record<string, unknown>
+    if (!isEpisodeNumber(p.season) || !isEpisodeNumber(p.episode)) return null
+    return { ...state, progress: { season: p.season, episode: p.episode } }
+}
+
+/** A rating, null (= clear it), or undefined when it isn't valid. */
+export function parseRating(v: unknown): WatchRating | null | undefined {
+    return v === null || WATCH_RATINGS.includes(v as WatchRating) ? (v as WatchRating | null) : undefined
+}
+
+/** Row ids arrive as strings (BIGINT). */
+export const isRowId = (v: unknown): v is string => typeof v === 'string' && /^\d{1,18}$/.test(v)
+
+export const MAX_LIST_NAME = 60
+
+/** A list form's fields, or null when any isn't valid. */
+export function parseListInput(body: unknown): ListInput | null {
+    if (!body || typeof body !== 'object') return null
+    const { name, visibility, participants } = body as Record<string, unknown>
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LIST_NAME) return null
+    if (!LIST_VISIBILITIES.includes(visibility as ListVisibility)) return null
+    if (!Array.isArray(participants) || participants.length > 100) return null
+    const people = new Map<string, ListInput['participants'][number]>()
+    for (const p of participants) {
+        const userId = String(p?.userId ?? '')
+        if (!isRowId(userId) || p.role === 'owner' || !LIST_ROLES.includes(p.role)) return null
+        people.set(userId, { userId, role: p.role })
     }
-    return { status: status as WatchStatus, rating: rating as WatchRating | null, watchedOn, progress: null }
+    return { name: name.trim(), visibility: visibility as ListVisibility, participants: Array.from(people.values()) }
 }
 
 export type TitleRef = { mediaType: MediaType; tmdbId: number }
