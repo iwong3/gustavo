@@ -26,6 +26,8 @@
 import { Box } from '@mui/material'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { sidewaysScroller } from 'utils/sideways-scroller'
+
 import type { SidePagerStore } from './side-pager-store'
 
 const SETTLE_MS = 280
@@ -39,17 +41,6 @@ const FLICK_SPEED = 0.35
 const FLICK_MIN_PX = 24
 /** Drag past the last side: the page follows at this rate (rubber band). */
 const EDGE_RESIST = 0.15
-
-/** The nearest sideways-scrollable element from `from` up to `stop`. */
-function sidewaysScroller(from: EventTarget | null, stop: Element): HTMLElement | null {
-    for (let el = from instanceof Element ? from : null; el && el !== stop; el = el.parentElement) {
-        if (el instanceof HTMLElement && el.scrollWidth > el.clientWidth + 1) {
-            const overflowX = getComputedStyle(el).overflowX
-            if (overflowX === 'auto' || overflowX === 'scroll') return el
-        }
-    }
-    return null
-}
 
 export default function SidePager<S extends string>({
     store,
@@ -238,8 +229,17 @@ export default function SidePager<S extends string>({
                     (mx < 0
                         ? sideways.scrollLeft + sideways.clientWidth < sideways.scrollWidth - 1
                         : sideways.scrollLeft > 0)
-                // A sideways scroller scrolls first; a settling slide finishes
-                if (canScroll || timerRef.current !== null) {
+                // A settling slide finishes, and nothing else gets the drag:
+                // two quick swipes to the left side shouldn't also go back
+                if (timerRef.current !== null) {
+                    if (e.cancelable) e.preventDefault()
+                    yielded = true
+                    return
+                }
+                // A sideways scroller scrolls first; a right swipe on the left
+                // side is SwipeBack's, on pages that have a ←
+                const goesBack = mx > 0 && shownRef.current === 0 && area.dataset.swipeBack !== undefined
+                if (canScroll || goesBack) {
                     yielded = true
                     return
                 }

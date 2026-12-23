@@ -1,6 +1,6 @@
 'use client'
 
-/** The To watch side: what you're in the middle of (Now showing), then the
+/** The Watchlist side: what you're in the middle of (Now showing), then the
  *  rest of the list as posters (Coming soon). */
 import { Box } from '@mui/material'
 import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'

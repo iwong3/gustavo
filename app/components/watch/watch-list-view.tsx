@@ -41,7 +41,7 @@ const FRESH_MS = 2000
 const toTop = () => document.getElementById('main-scroll')?.scrollTo({ top: 0 })
 
 /**
- * One list. Two sides, as on Home — To watch and Watched — that you swipe
+ * One list. Two sides, as on Home — Watchlist and Watched — that you swipe
  * between or switch with the header's rail (WatchSideRail). One field on top
  * searches your lists and everything else; adding a title brings the list
  * back with it on top. The + goes to that field. The list's name opens all

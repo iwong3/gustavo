@@ -32,10 +32,12 @@ import {
 import { ToastHost } from 'components/toast-host'
 import { useHomeHeaderStore } from 'components/home/home-header-store'
 import { HeaderQuote } from 'components/home/home-quote'
+import { SwipeBack } from 'components/swipe-back'
 import { HomeSideRail } from 'components/home/home-side-rail'
 import { TripHeaderControls } from 'components/trip-header-controls'
 import { TripsListHeaderControls } from 'components/trips-page/trips-list-header-controls'
 import { WatchSideRail } from 'components/watch/watch-side-rail'
+import { useResetWatchSide } from 'components/watch/watch-view-store'
 import { HeaderSlotProvider, HeaderSlotTarget } from 'components/header-slot'
 import { FabProvider, useFabClick } from 'providers/fab-provider'
 
@@ -114,6 +116,8 @@ function MainScroll({ children }: { children: React.ReactNode }) {
                 // short page too, or content jumps wider as they go
                 // (Watch's search field, typing over a long list)
                 scrollbarGutter: 'stable',
+                // Sideways drags are ours (SidePager, SwipeBack)
+                touchAction: 'pan-y',
                 // Opaque, matching the body: iOS 26+ samples
                 // fixed elements to tint its bars, and a big
                 // transparent fixed scroller invites a wrong
@@ -222,7 +226,12 @@ function HeaderCornerButton({ pathname }: { pathname: string }) {
             </Box>
         )
     }
+    // On a form, only the edge swipe and the ← leave: a stray swipe between
+    // fields would throw away what's typed
+    const isForm = /\/(?:new|edit)$/.test(pathname)
     return (
+        <>
+        {!isForm && <SwipeBack onBack={() => exitTo(backHref)} />}
         <Box
             key="back"
             component={Link}
@@ -254,6 +263,7 @@ function HeaderCornerButton({ pathname }: { pathname: string }) {
                 stroke={2}
             />
         </Box>
+        </>
     )
 }
 
@@ -310,6 +320,7 @@ export default function AppShell({
     children: React.ReactNode
 }) {
     const pathname = usePathname()
+    useResetWatchSide(pathname)
     useTrackPreviousPath()
     // Removed from the allowlist / session expired → sign out + wipe cache
     useAccessGuard()
@@ -551,7 +562,7 @@ export default function AppShell({
                             {/* Trips list: the world map, then the Trips | Ongoing switch */}
                             {pathname === '/gustavo/trips' && <TripsListHeaderControls />}
 
-                            {/* Watch: switch a list between To watch and Watched */}
+                            {/* Watch: switch a list between Watchlist and Watched */}
                             {/^\/gustavo\/watch(?:\/lists\/\d+)?$/.test(pathname) && <WatchSideRail />}
                         </Box>
 

@@ -84,8 +84,10 @@ Games, so pages and data don't depend on it.
   The name in the header opens `/watch/lists` (yours, then other people's; pin,
   edit, + for a new one). The form is `list-form.tsx`; people and roles are
   `ParticipantsField`, shared with the trip form.
-- **List screen** — SidePager: To watch | Watched (header `WatchSideRail`).
-  To watch is two theater signs (`marquee.tsx`): **Now showing** (red; shows
+- **List screen** — SidePager: Watchlist | Watched (header `WatchSideRail`).
+  Opens on Watchlist; a trip to a title's page and back keeps the side
+  (`useResetWatchSide`, in the app shell), as does a URL with `?side=`.
+  Watchlist is two theater signs (`marquee.tsx`): **Now showing** (red; shows
   mid-season, every bar the same width; the row names the next episode, so the
   check beside it reads as "seen that one", and a toast can undo it) and
   **Coming soon** (black; posters under lamps, three across). Posters have no
