@@ -16,7 +16,7 @@ import { HeaderTitle } from 'components/header-title'
 import { PullToRefresh } from 'components/pull-to-refresh'
 import SidePager from 'components/side-pager/side-pager'
 import { WatchListSkeleton } from 'components/skeleton/watch-skeletons'
-import { showToast } from 'components/toast-store'
+import { showToast, useToastStore } from 'components/toast-store'
 import { useExitTo } from 'hooks/use-exit-to'
 import { asTitle, NEW_STATE, useRefreshLists, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
 import { useRegisterFab } from 'providers/fab-provider'
@@ -142,7 +142,17 @@ export function WatchListView({ listId }: {
         (item: WatchItem, state: WatchState) => {
             if (state.status === 'watched') {
                 const season = isAllSeen({ title: item.title, progress: state.progress }) ? undefined : state.progress?.season
+                // Both sit above the dock
+                useToastStore.getState().dismiss()
                 setAsking({ slug: item.slug, title: item.title, listId: item.listId, before: editable(item.slug), season })
+            } else if (state.progress) {
+                setAsking(null)
+                const { season, episode } = state.progress
+                const { status, watchedOn, progress } = item
+                showToast(`Watched S${season} E${episode} of ${item.title.title}`, 'success', {
+                    label: 'Undo',
+                    onClick: () => update({ entry: item, state: { status, watchedOn, progress }, onlyHere: true }),
+                })
             }
             update({ entry: item, state })
         },

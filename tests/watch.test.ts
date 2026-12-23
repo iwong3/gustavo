@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, yearsText } from '../lib/watch/list'
 import { fetchScores, mapScores } from '../lib/watch/omdb'
 import {
-    everyEpisode, fillSkipped, nextEpisode, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount, withProgress,
-    withStatus, withStopped,
+    everyEpisode, fillSkipped, keepNames, nextEpisode, seasonToName, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount,
+    withProgress, withStatus, withStopped,
 } from '../lib/watch/progress'
 import { oneOfEach } from '../lib/watch/services'
 import { parseTitleSlug, parseWatchState } from '../lib/watch/state'
-import { fetchProviderLogos, mapDetails, mapSearch } from '../lib/watch/tmdb'
+import { fetchProviderLogos, mapDetails, mapEpisodeNames, mapSearch } from '../lib/watch/tmdb'
 import type { MediaTitle, Progress, WatchItem } from '../lib/watch/types'
 
 const seasons = [
@@ -249,6 +249,33 @@ describe('TMDB and OMDb mapping', () => {
             endYear: 2025, imdbId: 'tt9253284', trailerKey: 'yes', genres: ['Sci-fi'],
             seasons: [{ number: 1, year: 2022, episodes: 12 }], creators: ['Tony Gilroy'], providers: ['Disney Plus'],
         })
+    })
+
+    it('reads episode names in order, leaving out stand-ins', () => {
+        expect(mapEpisodeNames({ episodes: [
+            { episode_number: 3, name: 'Episode 3' }, { episode_number: 1, name: 'Kassa' }, { episode_number: 2, name: null },
+        ] })).toEqual(['Kassa', '', ''])
+        expect(mapEpisodeNames({})).toEqual([])
+    })
+
+    it('asks for names only in the middle of a season, once', () => {
+        const named = (names?: string[]) => [{ ...seasons[0], names }, seasons[1]]
+        const ask = (names: string[] | undefined, endYear: number | null, progress: Progress) =>
+            seasonToName({ title: { seasons: named(names), endYear }, progress })
+        expect(ask(undefined, 2025, at({ 1: [1] }))).toBe(1)
+        expect(ask(undefined, 2025, null)).toBeNull()
+        expect(ask(undefined, 2025, at({ 1: [1, 2, 3] }))).toBeNull()
+        expect(ask(['A', 'B', 'C'], null, at({ 1: [1] }))).toBeNull()
+        // The next one had no name yet: worth asking again only while it runs
+        expect(ask(['A', '', ''], null, at({ 1: [1] }))).toBe(1)
+        expect(ask(['A'], null, at({ 1: [1] }))).toBe(1)
+        expect(ask([], 2025, at({ 1: [1] }))).toBeNull()
+    })
+
+    it('keeps episode names when a show is refreshed', () => {
+        const old = [{ ...seasons[0], names: ['A'] }]
+        expect(keepNames([{ ...seasons[0], episodes: 4 }, seasons[1]], old)).toEqual([{ ...seasons[0], episodes: 4, names: ['A'] }, seasons[1]])
+        expect(keepNames([{ ...seasons[0], names: ['B'] }], old)[0].names).toEqual(['B'])
     })
 
     it('reads scores, treating N/A and missing as none', () => {

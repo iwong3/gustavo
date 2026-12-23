@@ -24,6 +24,10 @@ Games, so pages and data don't depend on it.
   running shows in Watching now, both shown as they come in. Titles nobody
   opens are re-fetched in the background after 150 days, as TMDB limits
   caching to about 6 months.
+- **Episode names** (`Season.names`): asked for only for the season someone is
+  in the middle of (`seasonToName`), by that same refresh, and again when one
+  is started. Refreshing a title keeps them (`keepNames`). A row without one
+  says "Up next: S1 E5".
 - OMDb has no RT score for most shows. Its refusals (bad key, limit) are logged.
 - Titles are stored only when saved; opening a search result reads TMDB live.
 - Covers load straight from `image.tmdb.org`, not next/image or Blob (quotas).
@@ -82,7 +86,8 @@ Games, so pages and data don't depend on it.
   `ParticipantsField`, shared with the trip form.
 - **List screen** — SidePager: To watch | Watched (header `WatchSideRail`).
   To watch is two theater signs (`marquee.tsx`): **Now showing** (red; shows
-  mid-season, the check marks the next episode, every bar the same width) and
+  mid-season, every bar the same width; the row names the next episode, so the
+  check beside it reads as "seen that one", and a toast can undo it) and
   **Coming soon** (black; posters under lamps, three across). Posters have no
   check: marking a movie watched is on its page. Watched is a list by month,
   each title a card with its own frame of film and the day beside its name.

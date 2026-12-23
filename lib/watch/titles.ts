@@ -3,16 +3,17 @@
 // Title data comes from TMDB, scores from OMDb. Opening a title always fetches
 // both again (getTitle). Lists show what's saved, except for what they can't
 // wait for (refreshForLists): scores OMDb never answered for, and new episodes
-// of shows you're watching. OMDb allows 1,000 lookups a day, so never a whole
+// and episode names of shows you're watching. OMDb allows 1,000 lookups a day, so never a whole
 // list. What's on a list lives in watchlist_items, untouched.
 
 import pool from '@/lib/db'
 
 import { fetchScores, type Scores } from './omdb'
+import { keepNames, seasonToName } from './progress'
 import { oneOfEach } from './services'
 import { titleSlug, type TitleRef } from './state'
-import { fetchTmdbDetails, tmdbConfigured } from './tmdb'
-import type { MediaTitle } from './types'
+import { fetchEpisodeNames, fetchTmdbDetails, tmdbConfigured } from './tmdb'
+import type { MediaTitle, Progress, Season } from './types'
 
 // TMDB allows keeping its data about 6 months; titles nobody opens get there
 const MAX_AGE_DAYS = 150
@@ -57,8 +58,11 @@ async function fetchTitle(ref: TitleRef): Promise<Fetched> {
     return { details, scores: details.imdbId ? await fetchScores(details.imdbId) : null }
 }
 
-/** Insert or refresh the cached row; scores OMDb didn't return are kept. */
+/** Insert or refresh the cached row; scores OMDb didn't return are kept, and
+ *  so are episode names, which only the lists ask for. */
 async function storeTitle({ details: d, scores }: Fetched): Promise<string> {
+    const old = await cachedTitle(d)
+    const seasons = keepNames(d.seasons, old?.seasons ?? [])
     const res = await pool.query(
         `INSERT INTO media_titles (
             media_type, tmdb_id, imdb_id, title, release_year, end_year, runtime_minutes,
@@ -88,7 +92,7 @@ async function storeTitle({ details: d, scores }: Fetched): Promise<string> {
          RETURNING id`,
         [
             d.mediaType, d.tmdbId, d.imdbId, d.title, d.year, d.endYear, d.runtimeMinutes,
-            d.genres, d.overview, d.posterPath, JSON.stringify(d.seasons), d.creators, d.cast,
+            d.genres, d.overview, d.posterPath, JSON.stringify(seasons), d.creators, d.cast,
             d.trailerKey, d.providers, scores?.imdbRating ?? null, scores?.rtScore ?? null,
             scores !== null,
         ]
@@ -144,15 +148,53 @@ async function fillScores(id: string, imdbId: string): Promise<boolean> {
     return true
 }
 
+type WatchingRow = {
+    id: string
+    tmdb_id: number
+    end_year: number | null
+    seasons: Season[]
+    /** Where each of this person's lists is in it. */
+    places: Progress[]
+}
+
+/** A show being watched: new episodes while it's running, and the names of the
+ *  season's episodes. Null = nothing new. */
+async function refreshWatching(r: WatchingRow): Promise<string | null> {
+    const details = r.end_year === null ? await fetchTmdbDetails('tv', r.tmdb_id) : null
+    const endYear = details ? details.endYear : r.end_year
+    let seasons = details ? keepNames(details.seasons, r.seasons) : r.seasons
+    const wanted = new Set(r.places.map((progress) => seasonToName({ title: { seasons, endYear }, progress })))
+    let named = false
+    for (const number of Array.from(wanted)) {
+        if (number === null) continue
+        try {
+            const names = await fetchEpisodeNames(r.tmdb_id, number)
+            seasons = seasons.map((s) => (s.number === number ? { ...s, names } : s))
+            named = true
+        } catch (err) {
+            // The rows do without; asked again next time
+            console.error('Episode names failed:', err)
+        }
+    }
+    if (details) return storeTitle({ details: { ...details, seasons }, scores: null })
+    if (!named) return null
+    await pool.query('UPDATE media_titles SET seasons = $2 WHERE id = $1', [r.id, JSON.stringify(seasons)])
+    return r.id
+}
+
 /** What the lists can't wait for: scores OMDb never answered for, on any list
- *  this person sees, and the episodes of running shows being watched on theirs
- *  (TMDB only). Returns the titles that got something, by slug. */
+ *  this person sees, and the episodes and their names of shows being watched on
+ *  theirs (TMDB only). Returns the titles that got something, by slug. */
 export async function refreshForLists(userId: number): Promise<Record<string, MediaTitle>> {
     const { rows } = await pool.query(
-        `SELECT t.id, t.media_type, t.tmdb_id, t.imdb_id,
+        `SELECT t.id, t.tmdb_id, t.imdb_id, t.end_year, t.seasons,
                 t.scores_fetched_at IS NULL AND t.imdb_id IS NOT NULL AS no_scores,
-                t.media_type = 'tv' AND t.end_year IS NULL
-                    AND bool_or(i.status = 'watching' AND p.id IS NOT NULL) AS airing
+                json_agg(json_build_object(
+                    'season', i.progress_season, 'episode', i.progress_episode, 'watched', i.watched_episodes
+                )) FILTER (
+                    WHERE t.media_type = 'tv' AND i.status = 'watching' AND p.id IS NOT NULL
+                      AND i.progress_season IS NOT NULL AND i.progress_episode IS NOT NULL AND i.watched_episodes IS NOT NULL
+                ) AS places
          FROM watchlist_items i
          JOIN watch_lists l ON l.id = i.list_id AND l.deleted_at IS NULL
          LEFT JOIN watch_list_participants p ON p.list_id = l.id AND p.user_id = $1 AND p.left_at IS NULL
@@ -164,9 +206,7 @@ export async function refreshForLists(userId: number): Promise<Record<string, Me
     )
     const jobs = [
         ...rows.filter((r) => r.no_scores).slice(0, SCORES_BATCH).map(async (r) => ((await fillScores(r.id, r.imdb_id)) ? r.id : null)),
-        ...rows.filter((r) => r.airing).map(async (r) =>
-            storeTitle({ details: await fetchTmdbDetails(r.media_type, r.tmdb_id), scores: null })
-        ),
+        ...rows.filter((r) => r.places).map(refreshWatching),
     ]
     const ids: string[] = []
     for (const r of await Promise.allSettled(jobs)) {

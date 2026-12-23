@@ -5,9 +5,9 @@
 import { Box } from '@mui/material'
 import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'
 import Link from 'next/link'
-import { memo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 
-import { colors, hardShadow, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
+import { colors, pressIconSx, pressRowSx, watchColors } from '@/lib/colors'
 import { filterToWatch, genresOf, isToWatch, isWatching, resumeText, runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
 import { nextEpisode, seasonUnderway, tapEpisode, watchedInSeason, withProgress } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
@@ -24,7 +24,56 @@ import { useWatchViewStore } from './watch-view-store'
 
 type OnUpdate = (item: WatchItem, state: WatchState) => void
 
-/** One you're watching: where you are, and a one-tap "seen the next one". */
+const LIT_MS = 450
+
+/** Seen the episode the row names: lights up when tapped, as the row moves on
+ *  to the next one. */
+function SeenButton({ label, onClick }: { label: string; onClick: () => void }) {
+    const [lit, setLit] = useState(false)
+    useEffect(() => {
+        if (!lit) return
+        const t = setTimeout(() => setLit(false), LIT_MS)
+        return () => clearTimeout(t)
+    }, [lit])
+    return (
+        <Box
+            component="button"
+            type="button"
+            aria-label={label}
+            onClick={() => {
+                setLit(true)
+                onClick()
+            }}
+            sx={{
+                ...plainButtonSx,
+                ...pressIconSx,
+                alignSelf: 'stretch',
+                width: 58,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+            }}>
+            <Box
+                sx={{
+                    width: 38,
+                    height: 38,
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: HAIRLINE,
+                    borderRadius: '50%',
+                    backgroundColor: lit ? colors.primaryYellow : colors.primaryWhite,
+                    transition: 'background-color 0.15s',
+                }}>
+                <IconCheck size={19} stroke={2} />
+            </Box>
+        </Box>
+    )
+}
+
+/** One you're watching: the episode you're on, and a one-tap "seen it". */
 function ShowingRow({ item, onUpdate }: {
     item: WatchItem
     /** Missing = just looking at this list. */
@@ -34,7 +83,9 @@ function ShowingRow({ item, onUpdate }: {
     const href = useTitleHref()(item.slug)
     const next = nextEpisode(title.seasons, progress)
     const season = seasonUnderway(item)
-    const where = resumeText(item) ?? ''
+    const seen = season ? watchedInSeason(season, progress) : 0
+    const count = season ? `${seen}/${season.episodes}` : ''
+    const name = next && season?.names?.[next.episode - 1]
     const provider = title.providers[0]
     return (
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
@@ -47,44 +98,33 @@ function ShowingRow({ item, onUpdate }: {
                 <Poster title={title} width={46} />
                 <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
                     <Box sx={{ fontSize: 17, fontWeight: 900, lineHeight: '20px', textTransform: 'uppercase', letterSpacing: '0.3px', overflowWrap: 'anywhere' }}>{title.title}</Box>
-                    {season && (
-                        // A set width for the text, so every row's bar is the same
-                        <Box sx={{ display: 'grid', gridTemplateColumns: '75px 1fr', alignItems: 'center', lineHeight: '17px', color: colors.primaryBrown }}>
-                            <Box sx={{ whiteSpace: 'nowrap', fontSize: where.length > 12 ? 9.5 : 12 }}>{where}</Box>
-                            <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
-                                <Box
-                                    style={{ width: `${(watchedInSeason(season, progress) / season.episodes) * 100}%` }}
-                                    sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
-                                />
+                    {season && next && (
+                        <>
+                            <Box sx={{ fontSize: 13, lineHeight: '18px', color: colors.primaryBrown, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {!name && 'Up next: '}
+                                <Box component="b" sx={{ color: colors.primaryBlack }}>S{next.season} E{next.episode}</Box>
+                                {name && ` · ${name}`}
                             </Box>
-                        </Box>
+                            {/* A set width for the count, so every row's bar is the same */}
+                            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 34px', gap: '8px', alignItems: 'center', lineHeight: '14px', color: colors.primaryBrown }}>
+                                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
+                                    <Box
+                                        style={{ width: `${(seen / season.episodes) * 100}%` }}
+                                        sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
+                                    />
+                                </Box>
+                                <Box sx={{ whiteSpace: 'nowrap', fontSize: count.length > 5 ? 9 : 11 }}>{count}</Box>
+                            </Box>
+                        </>
                     )}
                     <RatingsLine title={title}>{provider && <ProviderLogo name={provider} />}</RatingsLine>
                 </Box>
             </Box>
             {onUpdate && next && (
-                <Box
-                    component="button"
-                    type="button"
-                    aria-label={`Watched season ${next.season}, episode ${next.episode} of ${title.title}`}
+                <SeenButton
+                    label={`Watched season ${next.season}, episode ${next.episode} of ${title.title}`}
                     onClick={() => onUpdate(item, withProgress(item, tapEpisode(progress, next.season, next.episode), localDateString()))}
-                    sx={{
-                        ...plainButtonSx,
-                        ...hardShadow,
-                        ...pressShadowSx,
-                        width: 44,
-                        height: 44,
-                        margin: '0 10px 0 3px',
-                        flexShrink: 0,
-                        boxSizing: 'border-box',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '50%',
-                        backgroundColor: colors.primaryYellow,
-                    }}>
-                    <IconCheck size={20} stroke={2.2} />
-                </Box>
+                />
             )}
         </Box>
     )

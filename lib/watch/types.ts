@@ -9,7 +9,14 @@ export type WatchStatus = (typeof WATCH_STATUSES)[number]
 export const WATCH_RATINGS = ['down', 'up', 'two_up'] as const
 export type WatchRating = (typeof WATCH_RATINGS)[number]
 
-export type Season = { number: number; year: number | null; episodes: number }
+export type Season = {
+    number: number
+    year: number | null
+    episodes: number
+    /** Episode names in order, '' = not known. Missing = never asked for: only
+     *  seasons someone is in the middle of have them. */
+    names?: string[]
+}
 
 export type Episode = { season: number; episode: number }
 

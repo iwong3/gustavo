@@ -353,7 +353,7 @@ media_titles (00053) -- shared cache of TMDB/OMDb data, like place_details: no a
   imdb_id TEXT
   title TEXT, release_year INTEGER, end_year INTEGER -- end_year: shows that ended
   runtime_minutes INTEGER, genres TEXT[], overview TEXT, poster_path TEXT
-  seasons JSONB -- [{number, year, episodes}], no specials
+  seasons JSONB -- [{number, year, episodes, names?}], no specials; names = episode names in order, '' unknown (watch.md)
   creators TEXT[], top_cast TEXT[], trailer_key TEXT, providers TEXT[]
   imdb_rating NUMERIC(3,1), rt_score INTEGER
   fetched_at, scores_fetched_at -- refreshed after 30 days (watch.md)

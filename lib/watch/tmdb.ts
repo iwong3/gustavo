@@ -143,6 +143,18 @@ export async function fetchTmdbDetails(mediaType: MediaType, tmdbId: number) {
     return mapDetails(mediaType, raw)
 }
 
+type RawEpisodes = { episodes?: { episode_number: number; name?: string | null }[] }
+
+/** In order, '' for the ones TMDB only has a stand-in for ("Episode 5"). */
+export const mapEpisodeNames = (d: RawEpisodes): string[] =>
+    [...(d.episodes ?? [])]
+        .sort((a, b) => a.episode_number - b.episode_number)
+        .map((e) => e.name?.trim() ?? '')
+        .map((name) => (/^episode \d+$/i.test(name) ? '' : name))
+
+export const fetchEpisodeNames = async (tmdbId: number, season: number) =>
+    mapEpisodeNames(await tmdb<RawEpisodes>(`/tv/${tmdbId}/season/${season}`, {}))
+
 type RawProviders = { results?: { provider_name: string; logo_path?: string | null }[] }
 
 /** Every streaming service's logo path, by the name titles have it under. */

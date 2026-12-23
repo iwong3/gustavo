@@ -36,7 +36,7 @@ export const watchLists: WatchList[] = [
 export const andor = item(
     title({
         mediaType: 'tv', tmdbId: 83867, title: 'Andor', year: 2022, endYear: 2025, genres: ['Sci-fi', 'Drama'],
-        seasons: [{ number: 1, year: 2022, episodes: 12 }, { number: 2, year: 2025, episodes: 12 }],
+        seasons: [{ number: 1, year: 2022, episodes: 12, names: ['Kassa', 'That Would Be Me', 'Reckoning', 'Aldhani', 'The Axe Forgets', 'The Eye', 'Announcement', 'Narkina 5', 'Nobody’s Listening!', 'One Way Out', 'Daughter of Ferrix', 'Rix Road'] }, { number: 2, year: 2025, episodes: 12 }],
         providers: ['Disney Plus'], imdbRating: 8.6, rtScore: 96, trailerKey: 'x', creators: ['Tony Gilroy'],
         cast: ['Diego Luna', 'Genevieve O’Reilly', 'Stellan Skarsgård'],
         overview: 'A thief with nothing to lose is pulled into the early rebellion against the Empire, five years before Rogue One.',
@@ -81,6 +81,14 @@ export const watchItems: WatchItem[] = [
             seasons: [{ number: 1, year: 2022, episodes: 8 }, { number: 2, year: 2023, episodes: 10 }],
         }),
         { progress: { season: 2, episode: 3, watched: { 1: [1, 2, 3, 4, 5, 6, 7, 8], 2: [1, 2, 3] } } }
+    ),
+    // A long season, and a long episode name
+    item(
+        title({
+            mediaType: 'tv', tmdbId: 1100, title: 'How I Met Your Mother', year: 2005, endYear: 2014, genres: ['Comedy'], providers: ['Hulu'], imdbRating: 8.3, rtScore: 84,
+            seasons: [{ number: 1, year: 2005, episodes: 122, names: [...Array.from({ length: 100 }, () => ''), 'The One Where Everyone Talks for a Very Long Time'] }],
+        }),
+        { status: 'watching', progress: { season: 1, episode: 100, watched: { 1: Array.from({ length: 100 }, (_, i) => i + 1) } } }
     ),
     horrorStory,
     // Given up on
