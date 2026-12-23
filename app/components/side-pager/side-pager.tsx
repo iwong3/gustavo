@@ -172,6 +172,9 @@ export default function SidePager<S extends string>({
             }, ms)
         }
         controlRef.current = { settle, rest }
+        // The side can change with no pager here (the rail tapped while the page
+        // loads, or over Watch's search): tell the rail where this one starts
+        state().setProgress(shownRef.current, false)
 
         // ── Touch ───────────────────────────────────────────────────────────
         let startX = 0

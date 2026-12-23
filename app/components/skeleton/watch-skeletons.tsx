@@ -54,18 +54,18 @@ export function WatchListSkeleton() {
                 <FieldBone />
                 <Chips widths={[45, 50, 43, 43]} />
                 <TextBone fontSize={16} lineHeight={1.2} width={110} />
-                <ChromeBox>
+                <Box sx={ticketListSx}>
                     {[0, 1, 2, 3, 4, 5].map((i) => (
-                        <Box key={i} sx={{ display: 'flex' }}>
+                        <ChromeBox key={i} sx={{ display: 'flex', overflow: 'hidden' }}>
                             <Box sx={{ width: 77, flexShrink: 0, backgroundColor: watchColors.film }} />
                             <Box sx={{ flex: 1, height: 77, boxSizing: 'border-box', padding: '9px 12px' }}>
                                 <TextBone fontSize={15} width="55%" />
                                 <TextBone fontSize={12} width="35%" />
                                 <TextBone fontSize={12} width="45%" />
                             </Box>
-                        </Box>
+                        </ChromeBox>
                     ))}
-                </ChromeBox>
+                </Box>
             </Box>
         )
     }
