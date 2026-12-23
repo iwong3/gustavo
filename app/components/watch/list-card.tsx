@@ -6,11 +6,11 @@ import { Box } from '@mui/material'
 import { IconPencil, IconPin } from '@tabler/icons-react'
 import Link from 'next/link'
 
-import { cardSx, colors, pressIconSx, pressRowSx, watchColors } from '@/lib/colors'
+import { cardSx, colors, pressIconSx, pressRowSx } from '@/lib/colors'
 import { canEditTitles, canManageList, listName } from '@/lib/watch/data'
 import type { WatchItem, WatchList } from '@/lib/watch/types'
 
-import { HAIRLINE, PersonIcon, plainButtonSx, Poster } from './watch-bits'
+import { HAIRLINE, LIST_TINT, listTintSx, PersonIcon, plainButtonSx, Poster } from './watch-bits'
 
 const COVERS = 8
 const COVER_WIDTH = 50
@@ -59,7 +59,7 @@ export function ListCard({ list, items, href, pinned, onPin }: {
     // What's next first; a list of only watched titles still gets covers
     const covers = [...items.filter((i) => i.status !== 'watched'), ...items.filter((i) => i.status === 'watched')]
     return (
-        <Box sx={{ ...cardSx, overflow: 'hidden' }}>
+        <Box sx={{ ...cardSx, ...listTintSx(list.color), overflow: 'hidden' }}>
             <Box
                 component={Link}
                 href={href}
@@ -76,7 +76,7 @@ export function ListCard({ list, items, href, pinned, onPin }: {
                         alignItems: 'center',
                         gap: 0.75,
                         overflow: 'hidden',
-                        backgroundColor: watchColors.tint,
+                        backgroundColor: LIST_TINT,
                         borderBottom: HAIRLINE,
                     }}>
                     {covers.slice(0, COVERS).map((i) => (

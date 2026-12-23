@@ -23,7 +23,7 @@ const movie = (tmdbId: number): MediaTitle => ({
 })
 
 const list = (id: string, role: ListRole | null, over: Partial<WatchList> = {}): WatchList => ({
-    id, name: `List ${id}`, isBuiltin: false, visibility: 'all_users', createdAt: `2026-01-0${id}`, updatedAt: '', role,
+    id, name: `List ${id}`, isBuiltin: false, visibility: 'all_users', color: '#f4b6a6', createdAt: `2026-01-0${id}`, updatedAt: '', role,
     participants: [{ id: role === 'owner' ? '1' : '2', firstName: role === 'owner' ? 'Me' : 'Jenny', initials: null, iconColor: null, role: 'owner' }],
     ...over,
 })
@@ -71,10 +71,11 @@ describe('list rules (client)', () => {
     })
 
     it('reads the list form, and refuses a second owner', () => {
-        const form = { name: ' Horror ', visibility: 'all_users', participants: [{ userId: 2, role: 'editor' }] }
-        expect(parseListInput(form)).toEqual({ name: 'Horror', visibility: 'all_users', participants: [{ userId: '2', role: 'editor' }] })
+        const form = { name: ' Horror ', visibility: 'all_users', color: '#d3bfe8', participants: [{ userId: 2, role: 'editor' }] }
+        expect(parseListInput(form)).toEqual({ name: 'Horror', visibility: 'all_users', color: '#d3bfe8', participants: [{ userId: '2', role: 'editor' }] })
         expect(parseListInput({ ...form, name: ' ' })).toBeNull()
         expect(parseListInput({ ...form, visibility: 'public' })).toBeNull()
+        expect(parseListInput({ ...form, color: 'red' })).toBeNull()
         expect(parseListInput({ ...form, participants: [{ userId: '2', role: 'owner' }] })).toBeNull()
         expect([parseRating('up'), parseRating(null), parseRating('great'), parseRating(undefined)]).toEqual(['up', null, undefined, undefined])
     })
@@ -88,7 +89,7 @@ describe('list rules (SQL)', () => {
     const user: Record<'owner' | 'editor' | 'viewer' | 'stranger', number> = { owner: 0, editor: 0, viewer: 0, stranger: 0 }
     let titleId: string
     const SLUG = 'movie-2147480001'
-    const input = (over = {}) => ({ name: 'Test', visibility: 'participants' as const, participants: [], ...over })
+    const input = (over = {}) => ({ name: 'Test', visibility: 'participants' as const, color: '#f4b6a6', participants: [], ...over })
     const see = async (id: number, listId: string) => (await fetchWatchData(db, id)).lists.find((l) => l.id === listId)
     const entry = async (id: number, listId: string) => (await fetchWatchData(db, id)).entries.find((e) => e.listId === listId && e.slug === SLUG)
 
@@ -177,6 +178,7 @@ describe('list rules (SQL)', () => {
         const { updatedAt } = (await see(user.owner, id))!
         const next = input({
             name: 'Renamed',
+            color: '#a9d8f2',
             participants: [
                 { userId: String(user.owner), role: 'viewer' as const },
                 { userId: String(user.editor), role: 'admin' as const },
@@ -188,7 +190,7 @@ describe('list rules (SQL)', () => {
         expect(await updateList(db, user.owner, id, next, '2020-01-01T00:00:00Z')).toBe('conflict')
         expect(await updateList(db, user.owner, id, next, updatedAt)).toBe('ok')
         const after = (await see(user.owner, id))!
-        expect(after.name).toBe('Renamed')
+        expect(after).toMatchObject({ name: 'Renamed', color: '#a9d8f2' })
         expect(Object.fromEntries(after.participants.map((p) => [p.id, p.role]))).toEqual({
             [user.owner]: 'owner', [user.editor]: 'admin', [user.stranger]: 'viewer',
         })

@@ -5,12 +5,13 @@ import { IconLock } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
-import { colors } from '@/lib/colors'
+import { colors, LIST_COLORS, watchColors } from '@/lib/colors'
 import { errorFieldSx, errorLabelSx, fieldSx, labelSx } from '@/lib/form-styles'
 import { queryKeys } from '@/lib/query-keys'
 import type { TripRole, UserSummary } from '@/lib/types'
 import { MAX_LIST_NAME } from '@/lib/watch/state'
 import type { ListInput, ListVisibility, WatchList } from '@/lib/watch/types'
+import { ColorSwatches } from 'components/color-swatches'
 import { FormPage } from 'components/form-page'
 import { PageInfo, PageInfoSection } from 'components/page-info'
 import { ParticipantsField } from 'components/participants-field'
@@ -32,6 +33,7 @@ export function ListForm({ list, footer, onCancel, onSaved }: {
     const [users, setUsers] = useState<UserSummary[]>([])
     const [name, setName] = useState(list?.name ?? '')
     const [visibility, setVisibility] = useState<ListVisibility>(list?.visibility ?? 'all_users')
+    const [color, setColor] = useState<string>(list?.color ?? watchColors.tint)
     // Everyone but the owner. Ids are strings at runtime (BIGINT)
     const [people, setPeople] = useState<Map<string, TripRole>>(
         () => new Map(list?.participants.filter((p) => p.role !== 'owner').map((p) => [p.id, p.role]))
@@ -61,6 +63,7 @@ export function ListForm({ list, footer, onCancel, onSaved }: {
         const input: ListInput = {
             name: name.trim(),
             visibility,
+            color,
             participants: Array.from(people, ([userId, role]) => ({ userId, role: role as ListInput['participants'][number]['role'] })),
         }
         try {
@@ -147,6 +150,10 @@ export function ListForm({ list, footer, onCancel, onSaved }: {
                     fontSize={13}
                     borderWidth={1}
                 />
+            </Box>
+            <Box>
+                <Typography sx={labelSx}>Color</Typography>
+                <ColorSwatches options={LIST_COLORS} value={color} onChange={setColor} />
             </Box>
             {footer}
         </FormPage>

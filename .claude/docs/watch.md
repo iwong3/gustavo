@@ -78,8 +78,13 @@ Games, so pages and data don't depend on it.
 - **Rating** (`RatingPicker`): your icon beside the poster, expanding into all
   three when tapped. Its box is as tall as the person's icon. Others on the list
   sit beside it.
-- Lists, seasons and strips sit straight on the page, edge to edge
-  (`flatListSx` / `bandSx`): no cards inside cards.
+- **Titles are tickets** (`Ticket` in `watch-bits.tsx`) on both sides and in
+  search: the stub past the dashed line acts (mark watched, next episode, Add),
+  and is the date once watched. On a title's page, seasons and strips sit
+  straight on the page, edge to edge (`flatListSx` / `bandSx`): no cards inside
+  cards.
+- **List color** (list form, `LIST_COLORS`): the card on Lists, the header chip,
+  date stubs, progress. Set once with `listTintSx`, used as `LIST_TINT`.
 
 ## Decisions (Ivan)
 

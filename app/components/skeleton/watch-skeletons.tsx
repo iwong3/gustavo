@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
-import { flatListSx } from 'components/watch/watch-bits'
+import { ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
 // Loading placeholders for Watch, mirroring the loaded pages. Used by
@@ -23,7 +23,7 @@ const columnSx = {
 /** A row's cover and text lines. */
 function RowBones({ poster, lines }: { poster: number; lines: number[] }) {
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding: '10px 16px' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding: 1.25 }}>
             <Bone width={poster} height={poster * 1.5} />
             <Box sx={{ flex: 1 }}>
                 {lines.map((w, i) => (
@@ -65,9 +65,11 @@ export function WatchListSkeleton() {
             <FieldBone />
             <TextBone fontSize={16} lineHeight={1.2} width={80} />
             <Chips widths={[45, 72, 43]} />
-            <Box sx={flatListSx}>
+            <Box sx={ticketListSx}>
                 {[0, 1, 2, 3, 4].map((i) => (
-                    <RowBones key={i} poster={54} lines={[50, 65, 40]} />
+                    <ChromeBox key={i}>
+                        <RowBones poster={46} lines={[50, 65, 40]} />
+                    </ChromeBox>
                 ))}
             </Box>
         </Box>
@@ -98,9 +100,11 @@ export function TitleDetailSkeleton() {
 /** Under the search field, while the first results load. */
 export function SearchSkeleton() {
     return (
-        <Box sx={flatListSx}>
+        <Box sx={ticketListSx}>
             {[0, 1, 2, 3, 4].map((i) => (
-                <RowBones key={i} poster={54} lines={[45, 30, 40]} />
+                <ChromeBox key={i}>
+                    <RowBones poster={46} lines={[45, 30, 40]} />
+                </ChromeBox>
             ))}
         </Box>
     )
@@ -131,7 +135,7 @@ export function WatchRouteSkeleton() {
     const pathname = usePathname()
     if (pathname === '/gustavo/watch/lists') return <WatchListsSkeleton />
     if (/^\/gustavo\/watch\/lists\/(?:new|\d+\/edit)$/.test(pathname)) {
-        return <FormSkeleton fields={['field', { block: 88 }, 'field']} />
+        return <FormSkeleton fields={['field', { block: 88 }, 'field', { block: 120 }]} />
     }
     if (pathname === '/gustavo/watch' || pathname.startsWith('/gustavo/watch/lists/')) return <WatchListSkeleton />
     return <TitleDetailSkeleton />

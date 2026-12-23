@@ -15,7 +15,7 @@ import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
 import { TitleDetailSkeleton } from 'components/skeleton/watch-skeletons'
 import { TitleDetail } from 'components/watch/title-detail'
-import { plainButtonSx } from 'components/watch/watch-bits'
+import { listTintSx, plainButtonSx } from 'components/watch/watch-bits'
 import { useExitTo } from 'hooks/use-exit-to'
 import { NEW_STATE, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
 import { useCurrentUser } from 'hooks/useCurrentUser'
@@ -60,7 +60,7 @@ export default function TitlePage() {
         <HeaderTitle
             icon={<Icon size={18} stroke={2} color={colors.primaryBlack} />}
             title={isMovie ? 'Movie' : 'TV show'}
-            color={watchColors.tint}
+            color={list?.color ?? watchColors.tint}
             right={
                 saved && canEdit && (
                     <Box
@@ -113,20 +113,22 @@ export default function TitlePage() {
         <>
             {header}
             {/* Keyed: another title starts with its own season open */}
-            <TitleDetail
-                key={slug}
-                item={item}
-                saved={!!saved}
-                me={me}
-                people={people}
-                canEdit={canEdit}
-                isMember={!!list?.role}
-                addTo={addTo}
-                entries={entries}
-                onChange={onChange}
-                onRate={(rating) => rate({ title, rating })}
-                onAddTo={onAddTo}
-            />
+            <Box sx={{ ...listTintSx(list?.color), display: 'contents' }}>
+                <TitleDetail
+                    key={slug}
+                    item={item}
+                    saved={!!saved}
+                    me={me}
+                    people={people}
+                    canEdit={canEdit}
+                    isMember={!!list?.role}
+                    addTo={addTo}
+                    entries={entries}
+                    onChange={onChange}
+                    onRate={(rating) => rate({ title, rating })}
+                    onAddTo={onAddTo}
+                />
+            </Box>
             <ConfirmDeleteDialog
                 open={confirming}
                 title={`Remove from ${list ? listName(list) : 'this list'}?`}

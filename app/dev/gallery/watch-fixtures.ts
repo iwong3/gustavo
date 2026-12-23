@@ -22,14 +22,14 @@ const sam = { id: '3', firstName: 'Sam', initials: 'SK', iconColor: '#c8553d' }
 const lee = { id: '4', firstName: 'Lee', initials: 'L', iconColor: '#90a955' }
 
 const list = (id: string, over: Partial<WatchList>): WatchList => ({
-    id, name: 'Watchlist', isBuiltin: false, visibility: 'all_users', createdAt: `2026-12-0${id}T12:00:00.000Z`,
+    id, name: 'Watchlist', isBuiltin: false, visibility: 'all_users', color: '#f4b6a6', createdAt: `2026-12-0${id}T12:00:00.000Z`,
     updatedAt: '2026-12-01T12:00:00.000Z', role: 'owner', participants: [{ ...ivan, role: 'owner' }], ...over,
 })
 export const watchLists: WatchList[] = [
     list('1', { isBuiltin: true }),
-    list('2', { name: 'Horror', participants: [{ ...ivan, role: 'owner' }, { ...jenny, role: 'editor' }] }),
+    list('2', { name: 'Horror', color: '#d3bfe8', participants: [{ ...ivan, role: 'owner' }, { ...jenny, role: 'editor' }] }),
     list('3', { name: 'Everything we said we would watch on the Japan trip', role: 'viewer', participants: [{ ...sam, role: 'owner' }, { ...ivan, role: 'viewer' }, { ...jenny, role: 'editor' }, { ...lee, role: 'viewer' }] }),
-    list('4', { isBuiltin: true, role: null, participants: [{ ...jenny, role: 'owner' }] }),
+    list('4', { isBuiltin: true, role: null, color: '#a9d8f2', participants: [{ ...jenny, role: 'owner' }] }),
 ]
 
 export const andor = item(

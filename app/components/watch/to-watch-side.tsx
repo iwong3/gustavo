@@ -3,10 +3,9 @@
 /** The To watch side: what you're in the middle of, then the list. */
 import { Box } from '@mui/material'
 import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'
-import Link from 'next/link'
 import { memo, useCallback, useState } from 'react'
 
-import { colors, hardShadow, pressIconSx, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
+import { colors } from '@/lib/colors'
 import { filterToWatch, genresOf, isToWatch, isWatching, kindText, lengthText } from '@/lib/watch/list'
 import { nextEpisode, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
@@ -16,7 +15,9 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, EmptyNote, flatListSx, HAIRLINE, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
+import {
+    Chip, EmptyNote, HAIRLINE, LIST_TINT, Scores, SectionHead, StubButton, Ticket, ticketListSx, ticketPanelSx,
+} from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 import { WhenWatched } from './when-watched'
 
@@ -46,73 +47,36 @@ function WatchingRow({ item, onUpdate, picking, onPick, onWatched }: RowActions 
     const where = caughtUp ? 'All caught up' : season ? `S${season.number} · ${seen} of ${season.episodes}` : kindText(title.mediaType)
 
     return (
-        <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', paddingRight: 2 }}>
-                <Box
-                    component={Link}
-                    href={titleHref(item.slug)}
-                    sx={{
-                        ...pressRowSx,
-                        flex: 1,
-                        minWidth: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1.5,
-                        padding: '10px 12px 10px 16px',
-                        color: 'inherit',
-                        textDecoration: 'none',
-                    }}>
-                    <Poster title={title} width={46} />
-                    <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                        <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
-                        <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>
-                            {[where, title.providers[0]].filter(Boolean).join(' · ')}
-                        </Box>
-                        {season && (
-                            <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
-                                <Box
-                                    style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
-                                    sx={{ height: '100%', backgroundColor: watchColors.tint, transition: 'width 0.25s ease-out' }}
-                                />
-                            </Box>
-                        )}
-                    </Box>
-                </Box>
-                {onUpdate && (
-                    <Box
-                        component="button"
-                        type="button"
+        <Ticket
+            href={titleHref(item.slug)}
+            title={title}
+            stub={
+                onUpdate && (
+                    <StubButton
+                        on
+                        label={next ? `Watched season ${next.season}, episode ${next.episode} of ${title.title}` : `Mark ${title.title} watched`}
+                        expanded={next ? undefined : picking}
                         onClick={() =>
                             next
                                 ? onUpdate(item, withProgress(item, next, localDateString()))
                                 : onPick(picking ? null : item.slug)
-                        }
-                        aria-expanded={next ? undefined : picking}
-                        aria-label={next ? `Watched season ${next.season}, episode ${next.episode} of ${title.title}` : `Mark ${title.title} watched`}
-                        sx={{
-                            ...plainButtonSx,
-                            ...hardShadow,
-                            ...pressShadowSx,
-                            flexShrink: 0,
-                            height: 40,
-                            minWidth: 64,
-                            paddingX: 1.25,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 0.5,
-                            fontSize: 13,
-                            fontWeight: 700,
-                            borderRadius: '4px',
-                            backgroundColor: colors.primaryYellow,
-                        }}>
-                        <IconCheck size={15} stroke={2.4} />
+                        }>
+                        <IconCheck size={20} stroke={2.2} />
                         {next ? `E${next.episode}` : 'Finished'}
-                    </Box>
-                )}
-            </Box>
-            <WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />
-        </Box>
+                    </StubButton>
+                )
+            }
+            below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
+            <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{[where, title.providers[0]].filter(Boolean).join(' · ')}</Box>
+            {season && (
+                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
+                    <Box
+                        style={{ width: `${caughtUp ? 100 : (seen / season.episodes) * 100}%` }}
+                        sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
+                    />
+                </Box>
+            )}
+        </Ticket>
     )
 }
 
@@ -124,7 +88,7 @@ function WatchingNow({ items, onUpdate, picking, onPick, onWatched }: RowActions
     return (
         <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
             <SectionHead title="Watching now" />
-            <Box sx={flatListSx}>
+            <Box sx={ticketListSx}>
                 {items.map((item) => (
                     <WatchingRow
                         key={item.slug}
@@ -140,12 +104,12 @@ function WatchingNow({ items, onUpdate, picking, onPick, onWatched }: RowActions
     )
 }
 
-/** Opens under a row whose check was tapped: the second tap that counts. */
+/** Opens under a ticket whose stub was tapped: the second tap that counts. */
 function WhenPanel({ item, open, onPick, onWatched }: RowActions & { item: WatchItem; open: boolean }) {
     return (
         <AnimatedHeight>
             {open && (
-                <Box sx={{ padding: '4px 16px 14px' }}>
+                <Box sx={ticketPanelSx}>
                     <WhenWatched onCancel={() => onPick(null)} onConfirm={(date) => onWatched(item, date)} />
                 </Box>
             )}
@@ -166,75 +130,26 @@ export const ToWatchRow = memo(function ToWatchRow({ item, canEdit, picking, fre
     const where = [title.genres[0], title.providers[0]].filter(Boolean).join(' · ')
     const href = useTitleHref()(item.slug)
     return (
-        <Box
-            sx={{
-                'animation': fresh ? 'freshRow 1.8s ease-out' : 'none',
-                '@keyframes freshRow': { '0%, 40%': { backgroundColor: colors.primaryYellow }, '100%': { backgroundColor: 'transparent' } },
-            }}>
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <Box
-                    component={Link}
-                    href={href}
-                    prefetch={false}
-                    data-href={href}
-                    sx={{
-                        ...pressRowSx,
-                        flex: 1,
-                        minWidth: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1.5,
-                        padding: '10px 4px 10px 16px',
-                        color: 'inherit',
-                        textDecoration: 'none',
-                    }}>
-                    <Poster title={title} width={54} />
-                    <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                        <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
-                        <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
-                        {where && <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{where}</Box>}
-                        <Scores title={title} />
-                    </Box>
-                </Box>
-                {canEdit && (
-                    <Box
-                        component="button"
-                        type="button"
-                        aria-label={`Mark ${title.title} watched`}
-                        aria-expanded={picking}
-                        onClick={() => onPick(picking ? null : item.slug)}
-                        sx={{
-                            ...plainButtonSx,
-                            ...pressIconSx,
-                            width: 44,
-                            height: 44,
-                            marginRight: 1.25,
-                            flexShrink: 0,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}>
-                        <Box
-                            component="span"
-                            sx={{
-                                width: 30,
-                                height: 30,
-                                boxSizing: 'border-box',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                border: HAIRLINE,
-                                borderRadius: '50%',
-                                backgroundColor: picking ? colors.primaryYellow : colors.secondaryYellow,
-                                transition: 'background-color 0.15s',
-                            }}>
-                            <IconCheck size={17} />
-                        </Box>
-                    </Box>
-                )}
-            </Box>
-            <WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />
-        </Box>
+        <Ticket
+            href={href}
+            title={title}
+            fresh={fresh}
+            stub={
+                canEdit && (
+                    <StubButton
+                        on={picking}
+                        label={`Mark ${title.title} watched`}
+                        expanded={picking}
+                        onClick={() => onPick(picking ? null : item.slug)}>
+                        <IconCheck size={22} />
+                    </StubButton>
+                )
+            }
+            below={<WhenPanel item={item} open={picking} onPick={onPick} onWatched={onWatched} />}>
+            <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
+            {where && <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{where}</Box>}
+            <Scores title={title} />
+        </Ticket>
     )
 })
 
@@ -332,7 +247,7 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
                     {shown.length === 0 ? (
                         <EmptyNote>Nothing matches these filters</EmptyNote>
                     ) : (
-                        <Box onPointerDown={onPointerDown} sx={flatListSx}>
+                        <Box onPointerDown={onPointerDown} sx={ticketListSx}>
                             {visible.map((item) => (
                                 <ToWatchRow
                                     key={item.slug}

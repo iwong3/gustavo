@@ -1,5 +1,6 @@
 // Reads what a client sends for a saved title. Pure; tests/watch.test.ts.
 
+import { LIST_COLORS } from '../colors'
 import {
     LIST_ROLES, LIST_VISIBILITIES, MEDIA_TYPES, WATCH_RATINGS, WATCH_STATUSES,
     type ListInput, type ListVisibility, type MediaType, type WatchRating, type WatchState, type WatchStatus,
@@ -40,9 +41,10 @@ export const MAX_LIST_NAME = 60
 /** A list form's fields, or null when any isn't valid. */
 export function parseListInput(body: unknown): ListInput | null {
     if (!body || typeof body !== 'object') return null
-    const { name, visibility, participants } = body as Record<string, unknown>
+    const { name, visibility, color, participants } = body as Record<string, unknown>
     if (typeof name !== 'string' || !name.trim() || name.trim().length > MAX_LIST_NAME) return null
     if (!LIST_VISIBILITIES.includes(visibility as ListVisibility)) return null
+    if (typeof color !== 'string' || !LIST_COLORS.some((c) => c.hex === color)) return null
     if (!Array.isArray(participants) || participants.length > 100) return null
     const people = new Map<string, ListInput['participants'][number]>()
     for (const p of participants) {
@@ -50,7 +52,7 @@ export function parseListInput(body: unknown): ListInput | null {
         if (!isRowId(userId) || p.role === 'owner' || !LIST_ROLES.includes(p.role)) return null
         people.set(userId, { userId, role: p.role })
     }
-    return { name: name.trim(), visibility: visibility as ListVisibility, participants: Array.from(people.values()) }
+    return { name: name.trim(), visibility: visibility as ListVisibility, color, participants: Array.from(people.values()) }
 }
 
 export type TitleRef = { mediaType: MediaType; tmdbId: number }

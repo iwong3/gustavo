@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00054**. When you add a migration, update this doc in the same change.
+> Current through migration **00055**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -362,6 +362,7 @@ watch_lists (00054)
   id BIGINT PK
   name TEXT, is_builtin BOOLEAN -- everyone's own "Watchlist": can't be renamed or deleted
   visibility TEXT ('participants' | 'all_users', default 'all_users')
+  color TEXT (00055) -- hex, one of LIST_COLORS (lib/colors.ts)
   created_by BIGINT FK -> users
   created_at, updated_at (concurrency token), deleted_at
   UNIQUE(created_by) WHERE is_builtin AND deleted_at IS NULL

@@ -4,10 +4,9 @@
  *  where you already have it; Add shows only when you don't. */
 import { Box } from '@mui/material'
 import { IconBookmark, IconCheck, IconChecks, IconList, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
-import Link from 'next/link'
 import { useState } from 'react'
 
-import { colors, hardShadow, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
+import { colors, watchColors } from '@/lib/colors'
 import { listName } from '@/lib/watch/data'
 import { kindText } from '@/lib/watch/list'
 import { titleSlug } from '@/lib/watch/state'
@@ -17,7 +16,7 @@ import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { flatListSx, HAIRLINE, plainButtonSx, Poster } from './watch-bits'
+import { HAIRLINE, StubButton, Ticket, ticketListSx, ticketPanelSx } from './watch-bits'
 import { WhenWatched } from './when-watched'
 
 type Tag = { Icon: typeof IconCheck; text: string }
@@ -83,7 +82,7 @@ export function SearchResults({ results, listId, yours, lists, askWhen, onAdd }:
     const titleHref = useTitleHref()
     const onPointerDown = usePressPrefetch(results[0] && titleHref(titleSlug(results[0])))
     return (
-        <Box onPointerDown={onPointerDown} sx={flatListSx}>
+        <Box onPointerDown={onPointerDown} sx={ticketListSx}>
             {results.map((t) => {
                 const slug = titleSlug(t)
                 const saved = yours.get(slug) ?? []
@@ -91,71 +90,40 @@ export function SearchResults({ results, listId, yours, lists, askWhen, onAdd }:
                 const tag = here ? stateTag(here) : elsewhereTag(saved, lists)
                 const href = titleHref(slug)
                 return (
-                    <Box key={slug}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', paddingRight: 2 }}>
-                            <Box
-                                component={Link}
-                                href={href}
-                                prefetch={false}
-                                data-href={href}
-                                sx={{
-                                    ...pressRowSx,
-                                    flex: 1,
-                                    minWidth: 0,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1.5,
-                                    padding: '10px 10px 10px 16px',
-                                    color: 'inherit',
-                                    textDecoration: 'none',
-                                }}>
-                                <Poster title={t} width={54} />
-                                <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                                    <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{t.title}</Box>
-                                    <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>
-                                        {[kindText(t.mediaType), t.year, t.genres[0]].filter(Boolean).join(' · ')}
-                                    </Box>
-                                    {tag && <SavedTag {...tag} />}
-                                </Box>
-                            </Box>
-                            {!here && onAdd && (
-                                <Box
-                                    component="button"
-                                    type="button"
-                                    aria-label={`Add ${t.title}`}
-                                    onClick={() => (askWhen ? setAsking(asking === slug ? null : slug) : onAdd(t, null))}
-                                    sx={{
-                                        ...plainButtonSx,
-                                        ...hardShadow,
-                                        ...pressShadowSx,
-                                        flexShrink: 0,
-                                        height: 40,
-                                        paddingX: 1.5,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 0.5,
-                                        borderRadius: '4px',
-                                        fontSize: 13,
-                                        fontWeight: 700,
-                                        backgroundColor: asking === slug ? colors.primaryYellow : colors.primaryWhite,
-                                    }}>
-                                    <IconPlus size={15} stroke={2.4} />
+                    <Ticket
+                        key={slug}
+                        href={href}
+                        title={t}
+                        stub={
+                            !here && onAdd && (
+                                <StubButton
+                                    on={asking === slug}
+                                    label={`Add ${t.title}`}
+                                    expanded={askWhen ? asking === slug : undefined}
+                                    onClick={() => (askWhen ? setAsking(asking === slug ? null : slug) : onAdd(t, null))}>
+                                    <IconPlus size={20} stroke={2.2} />
                                     Add
-                                </Box>
-                            )}
+                                </StubButton>
+                            )
+                        }
+                        below={
+                            <AnimatedHeight>
+                                {asking === slug && !here && onAdd && (
+                                    <Box sx={ticketPanelSx}>
+                                        <WhenWatched
+                                            start={saved.find((e) => e.status === 'watched')?.watchedOn}
+                                            onCancel={() => setAsking(null)}
+                                            onConfirm={(date) => onAdd(t, date)}
+                                        />
+                                    </Box>
+                                )}
+                            </AnimatedHeight>
+                        }>
+                        <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>
+                            {[kindText(t.mediaType), t.year, t.genres[0]].filter(Boolean).join(' · ')}
                         </Box>
-                        <AnimatedHeight>
-                            {asking === slug && !here && onAdd && (
-                                <Box sx={{ padding: '4px 16px 14px' }}>
-                                    <WhenWatched
-                                        start={saved.find((e) => e.status === 'watched')?.watchedOn}
-                                        onCancel={() => setAsking(null)}
-                                        onConfirm={(date) => onAdd(t, date)}
-                                    />
-                                </Box>
-                            )}
-                        </AnimatedHeight>
-                    </Box>
+                        {tag && <SavedTag {...tag} />}
+                    </Ticket>
                 )
             })}
         </Box>

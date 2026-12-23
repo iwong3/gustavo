@@ -5,7 +5,7 @@ import { Box } from '@mui/material'
 import { IconCheck, IconChecks, IconChevronRight, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
 import { type ReactNode, useState } from 'react'
 
-import { colors, hardShadow, pressRowSx, pressShadowSx, pressTextSx, watchColors } from '@/lib/colors'
+import { colors, hardShadow, pressRowSx, pressShadowSx, pressTextSx } from '@/lib/colors'
 import { listName } from '@/lib/watch/data'
 import { runtimeText, lengthText } from '@/lib/watch/list'
 import { nextEpisode, tapEpisode, totalEpisodes, watchedCount, watchedInSeason, withProgress, withStatus } from '@/lib/watch/progress'
@@ -18,7 +18,7 @@ import { useToday } from 'hooks/use-today'
 
 import { RATING_SIZE, RatingPicker } from './rating-picker'
 import { SavedTag, stateTag } from './search-results'
-import { bandSx, flatListSx, HAIRLINE, PeopleRatings, PersonIcon, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
+import { bandSx, flatListSx, HAIRLINE, LIST_TINT, PeopleRatings, PersonIcon, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
 import { actionButtonSx, WhenWatched } from './when-watched'
 
 const linkButtonSx = {
@@ -318,7 +318,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                 component="section"
                 sx={{
                     ...bandSx,
-                    backgroundColor: watchColors.tint,
+                    backgroundColor: LIST_TINT,
                     minHeight: 68,
                     boxSizing: 'border-box',
                     padding: '10px 16px',

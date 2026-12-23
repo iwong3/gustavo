@@ -59,7 +59,7 @@ const addOwner = (client: Queryable, listId: string, userId: number) =>
 /** Every list the person can see, with its titles and its people's ratings. */
 export async function fetchWatchData(db: Queryable, userId: number): Promise<WatchData> {
     const listsRes = await db.query(
-        `SELECT l.id, l.name, l.is_builtin, l.visibility, l.created_at, l.updated_at, p.role,
+        `SELECT l.id, l.name, l.is_builtin, l.visibility, l.color, l.created_at, l.updated_at, p.role,
                 u.pinned_watch_list_id
          FROM watch_lists l
          JOIN users u ON u.id = $1
@@ -115,6 +115,7 @@ export async function fetchWatchData(db: Queryable, userId: number): Promise<Wat
             name: l.name,
             isBuiltin: l.is_builtin,
             visibility: l.visibility,
+            color: l.color,
             createdAt: new Date(l.created_at).toISOString(),
             updatedAt: new Date(l.updated_at).toISOString(),
             role: l.role,
@@ -232,8 +233,8 @@ export const setRating = (client: Queryable, userId: number, titleId: string, ra
 
 export async function createList(client: Queryable, userId: number, input: ListInput): Promise<string> {
     const res = await client.query(
-        'INSERT INTO watch_lists (name, visibility, created_by) VALUES ($1, $2, $3) RETURNING id',
-        [input.name, input.visibility, userId]
+        'INSERT INTO watch_lists (name, visibility, color, created_by) VALUES ($1, $2, $3, $4) RETURNING id',
+        [input.name, input.visibility, input.color, userId]
     )
     const id = String(res.rows[0].id)
     await addOwner(client, id, userId)
@@ -279,8 +280,8 @@ export async function updateList(
     if (!occTokensMatch(access.updatedAt, expectedUpdatedAt)) return 'conflict'
     // Always touched, so a change of people alone moves updated_at too
     await client.query(
-        'UPDATE watch_lists SET name = CASE WHEN is_builtin THEN name ELSE $2 END, visibility = $3 WHERE id = $1',
-        [listId, input.name, input.visibility]
+        'UPDATE watch_lists SET name = CASE WHEN is_builtin THEN name ELSE $2 END, visibility = $3, color = $4 WHERE id = $1',
+        [listId, input.name, input.visibility, input.color]
     )
     await setParticipants(client, listId, input.participants)
     return 'ok'

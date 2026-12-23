@@ -25,6 +25,7 @@ import { fetchTitle } from 'utils/api'
 import { RatePrompt } from './rate-prompt'
 import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
+import { listTintSx } from './watch-bits'
 import { useWatchViewStore, type WatchSide } from './watch-view-store'
 import { WatchedSide } from './watched-side'
 
@@ -182,7 +183,7 @@ export function WatchListView({ listId }: {
     const header = (
         <HeaderTitle
             title={list ? listName(list) : 'Watch'}
-            color={watchColors.tint}
+            color={list?.color ?? watchColors.tint}
             onTitleClick={list ? () => (listId ? exitTo(LISTS_URL) : router.push(LISTS_URL)) : undefined}
         />
     )
@@ -210,7 +211,7 @@ export function WatchListView({ listId }: {
         <>
             {header}
             <PullToRefresh onRefresh={onRefresh} sx={{ minHeight: '100%', width: '100%' }}>
-                <Box sx={{ width: '100%', boxSizing: 'border-box', paddingX: PAD_X, paddingTop: `${PAD_TOP}px`, paddingBottom: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box sx={{ ...listTintSx(list.color), width: '100%', boxSizing: 'border-box', paddingX: PAD_X, paddingTop: `${PAD_TOP}px`, paddingBottom: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <WatchSearchField inputRef={fieldRef} canAdd={canEdit} />
                     {searching ? (
                         <WatchSearchResults

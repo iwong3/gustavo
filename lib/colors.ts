@@ -94,10 +94,26 @@ export const weightColors = {
     line: '#0288d1',
 } as const
 
-/** Watch's coral: page header chips, ticket stubs, progress, RT scores. */
+/** Watch's coral: a list's colour until it's given another, RT scores. */
 export const watchColors = {
     tint: '#f4b6a6',
 } as const
+
+/** Colours a watch list can have. All light: black text goes on them. */
+export const LIST_COLORS = [
+    { name: 'Coral', hex: watchColors.tint },
+    { name: 'Orange', hex: '#ffcc99' },
+    { name: 'Yellow', hex: '#f7dc83' },
+    { name: 'Lime', hex: '#dce79a' },
+    { name: 'Green', hex: '#b5dbb0' },
+    { name: 'Teal', hex: '#a3d9d0' },
+    { name: 'Blue', hex: '#a9d8f2' },
+    { name: 'Indigo', hex: '#b9c3ec' },
+    { name: 'Purple', hex: '#d3bfe8' },
+    { name: 'Pink', hex: '#f6bcd2' },
+    { name: 'Tan', hex: '#d9c4b0' },
+    { name: 'Gray', hex: '#cfd3d6' },
+] as const
 
 // Reusable hard-shadow border — the signature look used on cards, buttons, etc.
 export const hardShadow = {

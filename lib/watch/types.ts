@@ -67,6 +67,8 @@ export type WatchList = {
     /** The Watchlist everyone has: can't be renamed or deleted. */
     isBuiltin: boolean
     visibility: ListVisibility
+    /** Hex; one of LIST_COLORS. */
+    color: string
     createdAt: string
     /** Concurrency token for edits. */
     updatedAt: string
@@ -112,6 +114,8 @@ export type WatchItem = WatchEntry & {
 export type ListInput = {
     name: string
     visibility: ListVisibility
+    /** Hex; one of LIST_COLORS. */
+    color: string
     /** Everyone but the owner. */
     participants: { userId: string; role: Exclude<ListRole, 'owner'> }[]
 }

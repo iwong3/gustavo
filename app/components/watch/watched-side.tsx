@@ -5,7 +5,7 @@ import { Box } from '@mui/material'
 import Link from 'next/link'
 import { memo } from 'react'
 
-import { cardSx, colors, pressShadowSx, watchColors } from '@/lib/colors'
+import { cardSx, colors, pressShadowSx } from '@/lib/colors'
 import { filterWatched, groupByMonth, kindText, lengthText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
@@ -13,7 +13,7 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, EmptyNote, PeopleRatings, Poster, RATING_LABELS, RatingIcon, SectionHead } from './watch-bits'
+import { Chip, EmptyNote, LIST_TINT, PeopleRatings, Poster, RATING_LABELS, RatingIcon, SectionHead, stubSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -63,18 +63,7 @@ export const TicketStub = memo(function TicketStub({ item, people }: {
                 </Box>
             </Box>
             {watchedOn && (
-                <Box
-                    sx={{
-                        width: 62,
-                        flexShrink: 0,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderLeft: `2px dashed ${colors.primaryBlack}`,
-                        borderRadius: '0 3px 3px 0',
-                        backgroundColor: watchColors.tint,
-                    }}>
+                <Box sx={{ ...stubSx, borderRadius: '0 3px 3px 0', backgroundColor: LIST_TINT }}>
                     <Box component="span" sx={{ fontSize: 12, fontWeight: 500 }}>{MONTHS[month - 1].slice(0, 3)}</Box>
                     <Box component="span" sx={{ fontSize: 24, fontWeight: 900, lineHeight: 1.05 }}>{day}</Box>
                 </Box>

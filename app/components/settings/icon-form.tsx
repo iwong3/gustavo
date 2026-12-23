@@ -5,9 +5,10 @@ import { IconCheck, IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { HexColorPicker } from 'react-colorful'
 
-import { colors, pressIconSx } from '@/lib/colors'
+import { colors } from '@/lib/colors'
 import { fieldSx, labelSx } from '@/lib/form-styles'
 import { AnimatedHeight } from 'components/animated-height'
+import { ColorSwatches, swatchSx } from 'components/color-swatches'
 import { FormPage } from 'components/form-page'
 import { deriveInitials, getContrastText, InitialsIcon } from 'utils/icons'
 
@@ -27,17 +28,7 @@ export const ICON_SWATCHES = [
 ] as const
 const DEFAULT_COLOR = ICON_SWATCHES[0]
 
-const swatchSx = {
-    aspectRatio: '1',
-    borderRadius: '50%',
-    border: `1px solid ${colors.primaryBlack}`,
-    boxShadow: `1.5px 1.5px 0 ${colors.primaryBlack}`,
-    padding: 0,
-    cursor: 'pointer',
-    display: 'grid',
-    placeItems: 'center',
-    ...pressIconSx,
-} as const
+const SWATCH_OPTIONS = ICON_SWATCHES.map((hex) => ({ name: `Color ${hex}`, hex }))
 
 /**
  * Your icon: initials + color, with a live preview. A page-style form
@@ -124,24 +115,13 @@ export function IconForm({
 
             <Box>
                 <Typography sx={labelSx}>Color</Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 1.25, paddingTop: 0.5 }}>
-                    {ICON_SWATCHES.map((c) => (
-                        <Box
-                            key={c}
-                            component="button"
-                            type="button"
-                            aria-label={`Color ${c}`}
-                            aria-pressed={editColor.toLowerCase() === c}
-                            onClick={() => {
-                                setEditColor(c)
-                                setCustomOpen(false)
-                            }}
-                            sx={{ ...swatchSx, backgroundColor: c }}>
-                            {editColor.toLowerCase() === c && (
-                                <IconCheck size={20} stroke={3} color={getContrastText(c)} />
-                            )}
-                        </Box>
-                    ))}
+                <ColorSwatches
+                    options={SWATCH_OPTIONS}
+                    value={editColor}
+                    onChange={(c) => {
+                        setEditColor(c)
+                        setCustomOpen(false)
+                    }}>
                     {/* Custom: a rainbow +, or the custom color with the
                         check once one is picked */}
                     <Box
@@ -162,7 +142,7 @@ export function IconForm({
                             <IconCheck size={20} stroke={3} color={getContrastText(editColor)} />
                         )}
                     </Box>
-                </Box>
+                </ColorSwatches>
                 <AnimatedHeight>
                     {customOpen && (
                         <Box

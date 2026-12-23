@@ -32,7 +32,7 @@ export default function EditWatchListPage() {
     }
     const deletion = useMutation({ mutationFn: () => deleteWatchList(listId), onSuccess: leave })
 
-    if (isPending) return <FormSkeleton fields={['field', { block: 132 }, 'field']} />
+    if (isPending) return <FormSkeleton fields={['field', { block: 132 }, 'field', { block: 120 }]} />
     // While leaving after a delete, the list is already gone
     if (deletion.isSuccess || (deletion.isPending && !list)) return null
     if (!list || !canManageList(list.role)) {

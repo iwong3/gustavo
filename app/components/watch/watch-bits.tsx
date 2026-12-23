@@ -3,13 +3,18 @@
 /** Small pieces every Watch screen shares: covers, score badges, thumbs, chips. */
 import { Box } from '@mui/material'
 import { IconThumbDown, IconThumbUp } from '@tabler/icons-react'
+import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
 
-import { colors, hardShadow, watchColors } from '@/lib/colors'
+import { cardSx, colors, hardShadow, pressRowSx, watchColors } from '@/lib/colors'
 import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
 import { InitialsIcon } from 'utils/icons'
 
 export const HAIRLINE = `1px solid ${colors.primaryBlack}`
+
+/** The colour of the list you're in, set by listTintSx around it. */
+export const LIST_TINT = `var(--watch-tint, ${watchColors.tint})`
+export const listTintSx = (color: string | undefined) => ({ '--watch-tint': color ?? watchColors.tint })
 
 /** Unstyled <button> base. */
 export const plainButtonSx = {
@@ -36,6 +41,109 @@ export const flatListSx = {
     '& > * + *': { borderTop: HAIRLINE },
 } as const
 
+/** A ticket's right end, past the dashed line. */
+export const stubSx = {
+    width: 62,
+    flexShrink: 0,
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderLeft: `2px dashed ${colors.primaryBlack}`,
+} as const
+
+/** A stub you tap: what you'd do with this title next. */
+export function StubButton({ label, expanded, on, onClick, children }: {
+    label: string
+    /** It opens a panel under the ticket: whether that's open. */
+    expanded?: boolean
+    /** Filled yellow. */
+    on: boolean
+    onClick: () => void
+    children: ReactNode
+}) {
+    return (
+        <Box
+            component="button"
+            type="button"
+            aria-label={label}
+            aria-expanded={expanded}
+            onClick={onClick}
+            sx={{
+                ...plainButtonSx,
+                ...stubSx,
+                'gap': 0.25,
+                'fontSize': 12,
+                'fontWeight': 700,
+                'backgroundColor': on ? colors.primaryYellow : colors.primaryWhite,
+                'transition': 'background-color 0.1s',
+                '&:active': { backgroundColor: on ? colors.primaryWhite : colors.primaryYellow },
+            }}>
+            {children}
+        </Box>
+    )
+}
+
+/** A title as a ticket: cover and text open it, the stub acts on it. Every
+ *  row of titles on Watch is one (TicketStub is the watched kind). */
+export function Ticket({ href, title, stub, below, fresh = false, children }: {
+    href: string
+    title: Pick<MediaTitle, 'title' | 'posterPath'>
+    stub?: ReactNode
+    /** Opens under the ticket, inside its border. */
+    below?: ReactNode
+    /** Just added: lights up. */
+    fresh?: boolean
+    children: ReactNode
+}) {
+    return (
+        <Box
+            sx={{
+                ...cardSx,
+                'overflow': 'hidden',
+                'animation': fresh ? 'freshTicket 1.8s ease-out' : 'none',
+                '@keyframes freshTicket': {
+                    '0%, 40%': { backgroundColor: colors.primaryYellow },
+                    '100%': { backgroundColor: colors.primaryWhite },
+                },
+            }}>
+            <Box sx={{ display: 'flex' }}>
+                <Box
+                    component={Link}
+                    href={href}
+                    prefetch={false}
+                    data-href={href}
+                    sx={{
+                        ...pressRowSx,
+                        flex: 1,
+                        minWidth: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                        padding: 1.25,
+                        color: 'inherit',
+                        textDecoration: 'none',
+                    }}>
+                    <Poster title={title} width={46} />
+                    <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                        <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
+                        {children}
+                    </Box>
+                </Box>
+                {stub}
+            </Box>
+            {below}
+        </Box>
+    )
+}
+
+/** The date panel under a ticket. */
+export const ticketPanelSx = { padding: 1.25, borderTop: HAIRLINE } as const
+
+/** Tickets one under another. */
+export const ticketListSx = { display: 'flex', flexDirection: 'column', gap: 1.25 } as const
+
 /** A title's cover, straight from TMDB's image servers (not next/image: that
  *  would count against Vercel's image quota). No cover → its name. */
 export function Poster({ title, width, shadow }: {
@@ -55,7 +163,7 @@ export function Poster({ title, width, shadow }: {
                 overflow: 'hidden',
                 border: HAIRLINE,
                 borderRadius: '3px',
-                backgroundColor: watchColors.tint,
+                backgroundColor: LIST_TINT,
                 ...(shadow && { boxShadow: `3px 3px 0px ${colors.primaryBlack}` }),
             }}>
             {path && failed !== path ? (
