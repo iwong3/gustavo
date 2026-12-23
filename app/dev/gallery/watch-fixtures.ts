@@ -54,15 +54,50 @@ export const parasite = item(
     { status: 'watched', rating: 'two_up', watchedOn: `${localDateString().slice(0, 7)}-01` }
 )
 
+const severance = item(
+    title({
+        mediaType: 'tv', tmdbId: 95396, title: 'Severance', year: 2022, genres: ['Drama'], providers: ['Apple TV'], imdbRating: 8.7, rtScore: 95,
+        seasons: [{ number: 1, year: 2022, episodes: 9 }, { number: 2, year: 2025, episodes: 10 }],
+    }),
+    { status: 'watching', progress: { season: 2, episode: 9, watched: { 1: [1, 2, 3, 4, 5, 6, 7, 8, 9], 2: [1, 2, 3, 4, 5, 6, 7, 8, 9] } } }
+)
+
+/** Only some seasons seen, on purpose. */
+export const horrorStory = item(
+    title({
+        mediaType: 'tv', tmdbId: 1413, title: 'American Horror Story', year: 2011, genres: ['Horror'], imdbRating: 7.9, rtScore: 77,
+        seasons: Array.from({ length: 12 }, (_, i) => ({ number: i + 1, year: 2011 + i, episodes: 2 })),
+    }),
+    { status: 'watched', rating: 'up', watchedOn: `${localDateString().slice(0, 7)}-01`, progress: { season: 5, episode: 2, watched: { 1: [1, 2], 3: [1, 2], 5: [1, 2] } } }
+)
+
 export const watchItems: WatchItem[] = [
     andor,
-    // Caught up on a show that's still running
+    severance,
+    // Put aside mid-season
     item(
         title({
-            mediaType: 'tv', tmdbId: 95396, title: 'Severance', year: 2022, genres: ['Drama'], providers: ['Apple TV'],
-            seasons: [{ number: 1, year: 2022, episodes: 9 }, { number: 2, year: 2025, episodes: 10 }],
+            mediaType: 'tv', tmdbId: 136315, title: 'The Bear', year: 2022, genres: ['Drama', 'Comedy'], providers: ['Hulu'], imdbRating: 8.5, rtScore: 89,
+            seasons: [{ number: 1, year: 2022, episodes: 8 }, { number: 2, year: 2023, episodes: 10 }],
         }),
-        { status: 'watching', progress: { season: 2, episode: 10, watched: { 2: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } } }
+        { progress: { season: 2, episode: 3, watched: { 1: [1, 2, 3, 4, 5, 6, 7, 8], 2: [1, 2, 3] } } }
+    ),
+    horrorStory,
+    // Given up on
+    item(
+        title({
+            mediaType: 'tv', tmdbId: 1402, title: 'The Walking Dead', year: 2010, endYear: 2022, genres: ['Drama'], imdbRating: 8.1, rtScore: 79,
+            seasons: [{ number: 1, year: 2010, episodes: 6 }, { number: 2, year: 2011, episodes: 13 }],
+        }),
+        { status: 'watched', rating: 'down', watchedOn: '2025-11-15', progress: { season: 2, episode: 4, watched: { 1: [1, 2, 3, 4, 5, 6], 2: [1, 2, 3, 4] } } }
+    ),
+    // Saved before a show between seasons counted as watched
+    item(
+        title({
+            mediaType: 'tv', tmdbId: 126308, title: 'Shōgun', year: 2024, genres: ['Drama'],
+            seasons: [{ number: 1, year: 2024, episodes: 2 }, { number: 2, year: 2026, episodes: 10 }],
+        }),
+        { status: 'watched', progress: { season: 1, episode: 2, watched: { 1: [1, 2] } } }
     ),
     item(title({ mediaType: 'movie', tmdbId: 666277, title: 'Past Lives', year: 2023, runtimeMinutes: 106, genres: ['Drama', 'Romance'], providers: ['Netflix'], imdbRating: 7.8, rtScore: 95 })),
     item(title({ mediaType: 'tv', tmdbId: 87108, title: 'Chernobyl', year: 2019, endYear: 2019, seasons: [{ number: 1, year: 2019, episodes: 5 }], genres: ['Drama'], providers: ['HBO Max'], imdbRating: 9.3, rtScore: 95 })),

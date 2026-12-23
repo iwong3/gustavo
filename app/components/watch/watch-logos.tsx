@@ -45,11 +45,17 @@ function useProviderLogos() {
 }
 
 /** A streaming service's logo; its name until there's one to show. */
-export function ProviderLogo({ name, size = 20 }: { name: string; size?: number }) {
+export function ProviderLogo({ name, size = 20, onCover = false }: {
+    name: string
+    size?: number
+    /** Its name needs a label behind it to be read. */
+    onCover?: boolean
+}) {
     const path = useProviderLogos()?.[name]
     const [failed, setFailed] = useState(false)
     if (!path || failed) {
-        return <Box component="span" sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap' }}>{name}</Box>
+        const labelSx = { display: 'block', padding: '1px 4px', fontSize: 10, border: `1px solid ${colors.primaryBlack}`, borderRadius: '3px', backgroundColor: colors.primaryWhite }
+        return <Box component="span" sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap', ...(onCover && labelSx) }}>{name}</Box>
     }
     return (
         <img

@@ -2,7 +2,7 @@
 // the exact episodes seen, plus where you are: the one last marked, which
 // what's up next follows on from. Pure; tests/watch.test.ts.
 
-import type { Episode, Progress, Season, WatchItem, WatchState } from './types'
+import type { Episode, MediaTitle, Progress, Season, WatchItem, WatchState } from './types'
 
 export const totalEpisodes = (seasons: Season[]) => seasons.reduce((n, s) => n + s.episodes, 0)
 
@@ -95,20 +95,41 @@ export function fillSkipped(progress: Progress): Progress {
 export const isCaughtUp = (item: Pick<WatchItem, 'title' | 'progress'>) =>
     !!item.progress && !nextEpisode(item.title.seasons, item.progress)
 
+type Seen = { title: MediaTitle; progress: Progress }
+
+/** The season you've started and not finished: the one up next is in, once
+ *  something in it is seen. Null between seasons, however many are left. */
+export function seasonUnderway({ title, progress }: Seen): Season | null {
+    const next = progress && nextEpisode(title.seasons, progress)
+    const season = next && title.seasons.find((s) => s.number === next.season)
+    return season && watchedInSeason(season, progress) > 0 ? season : null
+}
+
+/** Nothing skipped, stopped or still to come. A movie, or a show whose
+ *  episodes we don't know, always is. */
+export const isAllSeen = ({ title, progress }: Seen) =>
+    title.mediaType === 'movie' || !progress || watchedCount(title.seasons, progress) >= totalEpisodes(title.seasons)
+
 /**
- * The item's new state after its progress moves. Seeing all of an ended show
- * marks it watched; catching up on one still running leaves it in Watching.
- * One already watched stays so until there's something next again.
+ * A saved state by today's rule: a show is being watched only in the middle of
+ * a season. Older saves said so for any show with episodes left; between
+ * seasons those are watched, on no known date.
+ */
+export function settled<T extends WatchState>(state: T, title: MediaTitle): T {
+    if (state.status !== 'watching' || !title.seasons.length) return state
+    if (!state.progress) return { ...state, status: 'to_watch' }
+    return seasonUnderway({ title, progress: state.progress }) ? state : { ...state, status: 'watched', watchedOn: null }
+}
+
+/**
+ * The item's new state after its progress moves. In the middle of a season
+ * it's being watched, wherever it was before; finishing one (any, not only the
+ * last) makes it watched, today unless it already was.
  */
 export function withProgress(item: WatchItem, progress: Progress, today: string): WatchState {
-    const { seasons, endYear } = item.title
     if (!progress) return { status: 'to_watch', watchedOn: null, progress }
-    const wasWatched = item.status === 'watched'
-    const allSeen = endYear != null && watchedCount(seasons, progress) === totalEpisodes(seasons)
-    if (allSeen || (wasWatched && isCaughtUp({ title: item.title, progress }))) {
-        return { status: 'watched', watchedOn: wasWatched ? item.watchedOn : today, progress }
-    }
-    return { status: 'watching', watchedOn: null, progress }
+    if (seasonUnderway({ title: item.title, progress })) return { status: 'watching', watchedOn: null, progress }
+    return { status: 'watched', watchedOn: item.status === 'watched' ? item.watchedOn : today, progress }
 }
 
 /** The item's new state after its status is set by hand. `watchedOn` is for
@@ -121,7 +142,10 @@ export function withStatus(item: WatchState & Pick<WatchItem, 'title'>, status: 
         // Done with it, seasons skipped on the way stay skipped
         return { status, watchedOn, progress: isCaughtUp(item) ? item.progress : everyEpisode(item.title.seasons) }
     }
-    // Leaving Watched: its "everything seen" progress no longer means anything
-    const progress = status === 'to_watch' || item.status === 'watched' ? null : item.progress
-    return { status, watchedOn: null, progress }
+    // To see (more of) it: your place is kept, unless there's no more to see
+    return { status, watchedOn: null, progress: isAllSeen(item) ? null : item.progress }
 }
+
+/** Not going on with it: watched, as far as you got. */
+export const withStopped = (item: Pick<WatchItem, 'progress'>, today: string): WatchState =>
+    ({ status: 'watched', watchedOn: today, progress: item.progress })

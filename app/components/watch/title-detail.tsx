@@ -2,15 +2,15 @@
 
 /** A movie or show's page body, saved or not. */
 import { Box } from '@mui/material'
-import { IconCheck, IconChecks, IconChevronRight, IconMinus, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
+import { IconBookmark, IconCheck, IconChecks, IconChevronRight, IconMinus, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
 import { type ReactNode, useState } from 'react'
 
 import { colors, hardShadow, pressIconSx, pressRowSx, pressShadowSx, pressTextSx } from '@/lib/colors'
 import { listName } from '@/lib/watch/data'
-import { runtimeText, lengthText, yearsText } from '@/lib/watch/list'
+import { lengthText, partSeenText, runtimeText, yearsText } from '@/lib/watch/list'
 import {
-    fillSkipped, isCaughtUp, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes,
-    watchedCount, watchedInSeason, withProgress, withStatus,
+    fillSkipped, isAllSeen, isCaughtUp, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes,
+    seasonUnderway, watchedCount, watchedInSeason, withProgress, withStatus, withStopped,
 } from '@/lib/watch/progress'
 import type {
     MediaTitle, Progress, Season, WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState,
@@ -21,7 +21,7 @@ import { useToday } from 'hooks/use-today'
 
 import { RATING_SIZE, RatingPicker } from './rating-picker'
 import { SavedTag, stateTag } from './search-results'
-import { bandSx, flatListSx, HAIRLINE, LIST_TINT, PeopleRatings, PersonIcon, plainButtonSx, Poster, Scores, SectionHead } from './watch-bits'
+import { bandSx, flatListSx, HAIRLINE, LIST_TINT, PeopleRatings, PersonIcon, plainButtonSx, Poster, RatingIcon, Scores, SectionHead } from './watch-bits'
 import { ProviderLogo } from './watch-logos'
 import { actionButtonSx, WhenWatched } from './when-watched'
 
@@ -119,29 +119,63 @@ function Hero({ title, children }: { title: MediaTitle; children?: ReactNode }) 
     )
 }
 
+/** Not going on with a show for now: does it wait for you, or are you done? */
+function StopWatching({ onLater, onDone, onCancel }: { onLater: () => void; onDone: () => void; onCancel: () => void }) {
+    return (
+        <Box sx={{ padding: '0 16px 3px' }}>
+            <Box role="group" aria-label="Stop watching" sx={{ display: 'flex', gap: 1.25 }}>
+                <Box component="button" type="button" onClick={onLater} sx={{ ...actionButtonSx, backgroundColor: colors.primaryYellow }}>
+                    <IconBookmark size={17} stroke={2} />
+                    Maybe later
+                </Box>
+                <Box component="button" type="button" onClick={onDone} sx={{ ...actionButtonSx, backgroundColor: colors.primaryWhite }}>
+                    <RatingIcon rating="down" size={17} />
+                    Not for me
+                </Box>
+            </Box>
+            <Box component="button" type="button" onClick={onCancel} sx={linkButtonSx}>Cancel</Box>
+        </Box>
+    )
+}
+
 /** What you've done with it: a button until it's watched, then one line. */
-function Status({ item, saved, canEdit, onChange }: {
+function Status({ item, saved, canEdit, onChange, onRate }: {
     item: WatchItem
     saved: boolean
     canEdit: boolean
     onChange: (s: WatchState) => void
+    onRate: (rating: WatchRating) => void
 }) {
     const today = useToday()
     const [open, setOpen] = useState(false)
+    const [stopping, setStopping] = useState(false)
     const isMovie = item.title.mediaType === 'movie'
     const set = (state: WatchState) => {
         setOpen(false)
+        setStopping(false)
         onChange(state)
+    }
+    const notForMe = () => {
+        set(withStopped(item, today))
+        onRate('down')
     }
 
     let body
     if (saved && item.status === 'watched') {
+        // Seasons left to see: the way back to Coming soon is in plain sight
+        const more = !isAllSeen(item)
+        const back = (
+            <Box component="button" type="button" onClick={() => set(withStatus(item, 'to_watch', today))} sx={linkButtonSx}>
+                Move to Coming soon
+            </Box>
+        )
+        const stopped = more && seasonUnderway(item) ? partSeenText(item) : null
         body = (
             <>
                 <Box sx={{ ...bandSx, marginX: 0, height: 48, boxSizing: 'border-box', paddingX: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <IconChecks size={18} />
                     <Box sx={{ flex: 1, fontSize: 15, fontWeight: 700 }}>
-                        {item.watchedOn ? `Watched ${dateText(item.watchedOn, today)}` : 'Watched'}
+                        {stopped ?? (item.watchedOn ? `Watched ${dateText(item.watchedOn, today)}` : 'Watched')}
                     </Box>
                     {canEdit && (
                         <Box component="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)} sx={linkButtonSx}>
@@ -158,9 +192,7 @@ function Status({ item, saved, canEdit, onChange }: {
                             onChange={(d) => d && onChange({ status: 'watched', progress: item.progress, watchedOn: d })}
                         />
                         <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <Box component="button" type="button" onClick={() => set(withStatus(item, 'to_watch', today))} sx={linkButtonSx}>
-                                Move back to To watch
-                            </Box>
+                            {!more && back}
                             {item.watchedOn && (
                                 <Box
                                     component="button"
@@ -173,6 +205,7 @@ function Status({ item, saved, canEdit, onChange }: {
                         </Box>
                     </Box>
                 )}
+                {more && canEdit && <Box sx={{ paddingX: 2 }}>{back}</Box>}
             </>
         )
     } else if (!canEdit) {
@@ -183,6 +216,8 @@ function Status({ item, saved, canEdit, onChange }: {
                 <WhenWatched onCancel={() => setOpen(false)} onConfirm={(date) => set(withStatus(item, 'watched', date))} />
             </Box>
         )
+    } else if (stopping) {
+        body = <StopWatching onLater={() => set(withStatus(item, 'to_watch', today))} onDone={notForMe} onCancel={() => setStopping(false)} />
     } else if (!saved || isMovie) {
         body = (
             <Box sx={{ display: 'flex', gap: 1.25, padding: '0 16px 3px' }}>
@@ -209,7 +244,12 @@ function Status({ item, saved, canEdit, onChange }: {
     } else {
         // A show follows its episodes; this is for one you saw long ago
         body = (
-            <Box sx={{ paddingX: 2 }}>
+            <Box sx={{ paddingX: 2, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 2 }}>
+                {item.progress && (
+                    <Box component="button" type="button" onClick={item.status === 'watching' ? () => setStopping(true) : notForMe} sx={linkButtonSx}>
+                        {item.status === 'watching' ? 'Stop watching' : 'Not for me'}
+                    </Box>
+                )}
                 <Box component="button" type="button" onClick={() => setOpen(true)} sx={linkButtonSx}>
                     {isCaughtUp(item) ? 'Mark finished' : 'Mark the whole show watched'}
                 </Box>
@@ -556,7 +596,7 @@ export function TitleDetail({ item, saved, me, people, canEdit, isMember, addTo,
     const { title, rating } = item
     // Movies are never "watching" (see isWatching)
     const status = item.status === 'watching' && title.mediaType === 'movie' ? 'to_watch' : item.status
-    const statusRow = <Status item={item} saved={saved} canEdit={canEdit} onChange={onChange} />
+    const statusRow = <Status item={item} saved={saved} canEdit={canEdit} onChange={onChange} onRate={onRate} />
     const followsEpisodes = saved && title.mediaType === 'tv' && status !== 'watched'
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', maxWidth: 450, padding: 2, boxSizing: 'border-box' }}>

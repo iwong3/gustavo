@@ -182,6 +182,23 @@ describe('list rules (SQL)', () => {
         expect((await entry(user.owner, a))?.progress).toBeNull()
     })
 
+    it('keeps part of a show to its own list, and spreads all of it', async () => {
+        const seasons = [{ number: 1, year: null, episodes: 2 }, { number: 2, year: null, episodes: 1 }]
+        const t = await db.query(
+            "INSERT INTO media_titles (media_type, tmdb_id, title, seasons) VALUES ('tv', 2147480002, 'Show', $1) RETURNING id",
+            [JSON.stringify(seasons)]
+        )
+        const tv = t.rows[0].id
+        const [a, b] = [await shared(), await createList(db, user.owner, input())]
+        const item = (await addTitle(db, user.owner, a, tv, TO_WATCH))!
+        await addTitle(db, user.owner, b, tv, TO_WATCH)
+        const onB = async () => (await fetchWatchData(db, user.owner)).entries.find((e) => e.listId === b && e.slug === 'tv-2147480002')?.status
+        await setTitleState(db, user.owner, item, { ...WATCHED, progress: { season: 1, episode: 2, watched: { 1: [1, 2] } } }, false)
+        expect(await onB()).toBe('to_watch')
+        await setTitleState(db, user.owner, item, { ...WATCHED, progress: { season: 2, episode: 1, watched: { 1: [1, 2], 2: [1] } } }, false)
+        expect(await onB()).toBe('watched')
+    })
+
     it("shows a rating only through a list you can see", async () => {
         const hidden = await createList(db, user.owner, input())
         await addTitle(db, user.owner, hidden, titleId, TO_WATCH)

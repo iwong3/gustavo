@@ -41,7 +41,8 @@ Games, so pages and data don't depend on it.
   every list the title is on. You see someone's rating only through a list you
   can see that has the title and them on it.
 - **Marking watched** spreads to your other lists with that title (the ones you
-  can edit). Any other change, and Undo (`onlyHere`), stays on one list.
+  can edit), but only a movie or a whole show (`reachesOtherLists`): part of one
+  would overwrite a list that's further along. Any other change, and Undo (`onlyHere`), stays on one list.
 - **A Watchlist's name is by whose it is** (`listName`): run by several people
   (owner + anyone who can edit) it's "Watchlist (Ivan & Jenny)" to everyone,
   shown in the header as "Watch" + their faces (`sharedWith`). Otherwise yours is
@@ -57,10 +58,17 @@ Games, so pages and data don't depend on it.
 - **Up next** is the first unwatched episode after where you are; skipped ones
   before it never come up. Going back to an earlier episode moves you there;
   marking a whole earlier season doesn't (that's catching the list up).
-- Seeing all of an **ended** show marks it watched. Catching up on a running
-  one, or with some skipped, leaves it in Watching ("All caught up"); new
-  episodes then show up as next. Marking that one finished keeps what was
-  skipped; marking a show watched before that fills in every episode.
+- **A show is "watching" only in the middle of a season** (`seasonUnderway`: the
+  season up next is in has something seen). Finishing any season makes it
+  watched, today; marking an episode of another brings it back. A new season
+  coming out doesn't. Older saves are read by this rule too (`settled`), as
+  watched on no known date; nothing was migrated.
+- **Stopping mid-season**: "Maybe later" = back to To watch, "Not for me" =
+  watched + thumbs down. Both keep your place, so neither needs its own status:
+  watched mid-season reads "Stopped at S1 E6" (`partSeenText`). "Move to Coming
+  soon" on a partly seen show keeps it too ("Next: season 4").
+- Marking a whole show watched fills in every episode, unless you were caught up
+  with some skipped.
 - Ratings are Netflix-style: `down` / `up` / `two_up`, always optional.
 - A minimum-IMDb filter hides titles with no score.
 - Every update sends the item's whole state; client mutations run one at a
@@ -72,10 +80,13 @@ Games, so pages and data don't depend on it.
   The name in the header opens `/watch/lists` (yours, then other people's; pin,
   edit, + for a new one). The form is `list-form.tsx`; people and roles are
   `ParticipantsField`, shared with the trip form.
-- **List screen** — SidePager: To watch | Watched (header `WatchSideRail`). A row's
-  check opens the week strip on today (`WhenWatched`), so marking watched is
-  always two taps ("No date" there marks it watched
-  without one; those sit last on Watched, under "No date"); then `RatePrompt` shows for 6s.
+- **List screen** — SidePager: To watch | Watched (header `WatchSideRail`).
+  To watch is two theater signs (`marquee.tsx`): **Now showing** (red; shows
+  mid-season, the check marks the next episode, every bar the same width) and
+  **Coming soon** (black; posters under lamps, three across). Posters have no
+  check: marking a movie watched is on its page. Watched is a list by month
+  with film down the side and the day beside the title.
+  After something's marked watched here, `RatePrompt` shows for 6s.
 - **One search field** on top (`watch-search.tsx`) covers both your list and
   TMDB: results take the lists' place, best match first, each saying where you
   have it, other lists included. "On your lists" narrows it (local, instant). Adding returns to the
@@ -92,9 +103,8 @@ Games, so pages and data don't depend on it.
 - **Rating** (`RatingPicker`): your icon beside the poster, expanding into all
   three when tapped. Its box is as tall as the person's icon. Others on the list
   sit beside it.
-- **Titles are tickets** (`Ticket` in `watch-bits.tsx`) on both sides and in
-  search: the stub past the dashed line acts (mark watched, next episode, Add),
-  and is the date once watched. Three lines: title, details, `RatingsLine` (scores,
+- **Search results are tickets** (`Ticket` in `watch-bits.tsx`): the stub past the
+  dashed line adds. **Rows** have three lines: title, details, `RatingsLine` (scores,
   then people's ratings or the streaming service). Rows stay as tall as the
   cover. No "Movie"/"TV" once anything else is known; shows give their run
   ("2012–2016", "2012–" while running). On a title's page, seasons and strips sit
@@ -104,7 +114,7 @@ Games, so pages and data don't depend on it.
   streaming services. Services' come from TMDB's list of all of them
   (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name.
 - **List color** (list form, `LIST_COLORS`): the card on Lists, the header chip,
-  date stubs, progress. Set once with `listTintSx`, used as `LIST_TINT`.
+  progress. Set once with `listTintSx`, used as `LIST_TINT`.
 
 ## Decisions (Ivan)
 

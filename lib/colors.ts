@@ -101,6 +101,14 @@ export const watchColors = {
     tomato: '#fa4a2a',
     leaf: '#6fae3e',
     splat: '#9ccc3c',
+    /** Now showing's sign, Coming soon's, and the film down the Watched list. */
+    sign: '#74150f',
+    night: '#1f1b18',
+    nightText: '#cfc4b4',
+    lamplight: '#c2a052',
+    film: '#2b1d12',
+    /** Between the sign's rows. */
+    rail: '#cfc6b2',
 } as const
 
 /** Colours a watch list can have. All light: black text goes on them. */

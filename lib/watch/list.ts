@@ -1,9 +1,10 @@
 // List filtering, grouping and the short lines of text on Watch rows. Pure;
 // tests/watch.test.ts.
 
+import { isAllSeen, nextEpisode, seasonUnderway, totalEpisodes, watchedCount, watchedInSeason } from './progress'
 import type { MediaTitle, MediaType, WatchItem, WatchRating } from './types'
 
-/** In the middle of it. Shows only: a movie is watched or it isn't (older
+/** In the middle of a season. Shows only: a movie is watched or it isn't (older
  *  saves can still say 'watching' — they count as To watch). */
 export const isWatching = (i: WatchItem) => i.status === 'watching' && i.title.mediaType === 'tv'
 export const isToWatch = (i: WatchItem) => i.status !== 'watched' && !isWatching(i)
@@ -91,6 +92,41 @@ export function yearsText(t: MediaTitle): string | null {
     if (!t.year) return null
     if (t.mediaType === 'movie' || t.endYear === t.year) return String(t.year)
     return `${t.year}–${t.endYear ?? ''}`
+}
+
+/** [1, 2, 3, 5] → "1–3, 5". */
+function rangesText(numbers: number[]): string {
+    const runs: [number, number][] = []
+    for (const n of numbers) {
+        const last = runs[runs.length - 1]
+        if (last && last[1] === n - 1) last[1] = n
+        else runs.push([n, n])
+    }
+    return runs.map(([a, b]) => (a === b ? `${a}` : b === a + 1 ? `${a}, ${b}` : `${a}–${b}`)).join(', ')
+}
+
+type Seen = Pick<WatchItem, 'title' | 'progress'>
+
+/** How much of a watched show you saw, when it isn't all of it: "Stopped at
+ *  S1 E6", "Seasons 1, 3 of 12". */
+export function partSeenText(item: Seen): string | null {
+    const { title: { seasons }, progress } = item
+    if (!progress || isAllSeen(item)) return null
+    const stopped = seasonUnderway(item)?.number
+    if (stopped) return `Stopped at S${stopped} E${Math.max(...progress.watched[stopped])}`
+    const whole = seasons.filter((s) => s.episodes > 0 && watchedInSeason(s, progress) === s.episodes).map((s) => s.number)
+    if (!whole.length) return `${watchedCount(seasons, progress)} of ${totalEpisodes(seasons)} episodes`
+    return `Season${whole.length > 1 ? 's' : ''} ${rangesText(whole)} of ${seasons.length}`
+}
+
+/** Where you'd pick a show back up: "S1 · 6/12", or "Next: season 4". */
+export function resumeText(item: Seen): string | null {
+    const { title, progress } = item
+    if (!progress) return null
+    const season = seasonUnderway(item)
+    if (season) return `S${season.number} · ${watchedInSeason(season, progress)}/${season.episodes}`
+    const next = nextEpisode(title.seasons, progress)
+    return next && `Next: season ${next.season}`
 }
 
 export function lengthText(t: MediaTitle): string | null {
