@@ -26,7 +26,7 @@ type OnUpdate = (item: WatchItem, state: WatchState) => void
 type RowActions = {
     /** Open this title's date panel (null = close). */
     onPick: (slug: string | null) => void
-    onWatched: (item: WatchItem, date: string) => void
+    onWatched: (item: WatchItem, date: string | null) => void
 }
 
 /** One you're watching: where you are, and a one-tap "seen the next one". */
@@ -214,7 +214,7 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
 
     const onPointerDown = usePressPrefetch(shown[0] && titleHref(shown[0].slug))
     const onWatched = useCallback(
-        (item: WatchItem, date: string) => {
+        (item: WatchItem, date: string | null) => {
             setPicking(null)
             onUpdate?.(item, withStatus(item, 'watched', date))
         },

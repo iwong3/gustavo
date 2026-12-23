@@ -1,6 +1,7 @@
 'use client'
 
-/** "When did you watch it?" — the standard week strip, on today, and a confirm. */
+/** "When did you watch it?" — the standard week strip, on today, and a confirm.
+ *  "No date" confirms without one, for things you saw who knows when. */
 import { Box } from '@mui/material'
 import { IconCheck } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -31,7 +32,8 @@ export const actionButtonSx = {
 export function WhenWatched({ start, onConfirm, onCancel }: {
     /** Already watched on another list: that date, not today. */
     start?: string | null
-    onConfirm: (date: string) => void
+    /** Null = watched, but no date. */
+    onConfirm: (date: string | null) => void
     onCancel: () => void
 }) {
     const today = useToday()
@@ -44,6 +46,14 @@ export function WhenWatched({ start, onConfirm, onCancel }: {
             <Box sx={{ display: 'flex', gap: 1.25 }}>
                 <Box component="button" type="button" onClick={onCancel} sx={actionButtonSx}>
                     Cancel
+                </Box>
+                <Box
+                    component="button"
+                    type="button"
+                    aria-label="Mark watched with no date"
+                    onClick={() => onConfirm(null)}
+                    sx={actionButtonSx}>
+                    No date
                 </Box>
                 <Box
                     component="button"

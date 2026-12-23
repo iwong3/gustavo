@@ -11,11 +11,11 @@ import { colors, pressIconSx } from '@/lib/colors'
 import { fieldSx } from '@/lib/form-styles'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { searchItems } from '@/lib/watch/list'
-import type { TitleSearchResult, WatchEntry, WatchItem, WatchList } from '@/lib/watch/types'
+import type { WatchEntry, WatchItem, WatchList } from '@/lib/watch/types'
 import { SearchSkeleton } from 'components/skeleton/watch-skeletons'
 import { searchTitles } from 'utils/api'
 
-import { SearchResults } from './search-results'
+import { type OnAddTitle, SearchResults } from './search-results'
 import { Chip, EmptyNote, plainButtonSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
@@ -74,7 +74,7 @@ export function WatchSearchResults({ items, yourItems, askWhen, onAdd, ...where 
     lists: WatchList[]
     askWhen: boolean
     /** Missing = just looking at this list. */
-    onAdd?: (title: TitleSearchResult, watchedOn: string | null) => void
+    onAdd?: OnAddTitle
 }) {
     const canAdd = !!onAdd
     const several = where.lists.filter((l) => l.role !== null).length > 1

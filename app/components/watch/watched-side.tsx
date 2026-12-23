@@ -20,7 +20,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 /** "December", or "December 2025" for another year. key = YYYY-MM. */
 function monthTitle(key: string): string {
-    if (!key) return 'Some time ago'
+    if (!key) return 'No date'
     const [year, month] = key.split('-')
     const name = MONTHS[Number(month) - 1]
     return year === localDateString().slice(0, 4) ? name : `${name} ${year}`

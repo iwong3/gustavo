@@ -10,7 +10,7 @@ import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, draftId, listName, sameState, titlesOnYourLists } from '@/lib/watch/data'
 import { withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
-import type { TitleSearchResult, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
+import type { WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
 import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
 import { PullToRefresh } from 'components/pull-to-refresh'
@@ -23,6 +23,7 @@ import { useRegisterFab } from 'providers/fab-provider'
 import { fetchTitle } from 'utils/api'
 
 import { RatePrompt } from './rate-prompt'
+import type { OnAddTitle } from './search-results'
 import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
 import { listTintSx } from './watch-bits'
@@ -107,8 +108,8 @@ export function WatchListView({ listId }: {
             (yours.get(slug) ?? []).filter((e) => canEditTitles(lists.find((l) => l.id === e.listId)?.role ?? null)),
         [yours, lists]
     )
-    const onAdd = useCallback(
-        async (found: TitleSearchResult, watchedOn: string | null) => {
+    const onAdd = useCallback<OnAddTitle>(
+        async (found, watched) => {
             if (!id) return
             const slug = titleSlug(found)
             const view = useWatchViewStore.getState()
@@ -118,7 +119,7 @@ export function WatchListView({ listId }: {
             view.setToWatch({ kind: null, minImdb: 0, genre: null })
             view.setWatched({ kind: null, rating: null })
             toTop()
-            if (!watchedOn) {
+            if (!watched) {
                 setFresh(slug)
                 save({ listId: id, title: found, state: NEW_STATE })
                 const added = { id: draftId(id, slug), listId: id, slug }
@@ -134,7 +135,7 @@ export function WatchListView({ listId }: {
                           .catch(() => asTitle(found))
                     : asTitle(found)
             setAsking({ slug, title, listId: id, before: editable(slug) })
-            save({ listId: id, title, state: withStatus({ status: 'to_watch', watchedOn: null, progress: null, title }, 'watched', watchedOn) })
+            save({ listId: id, title, state: withStatus({ status: 'to_watch', watchedOn: null, progress: null, title }, 'watched', watched.on) })
         },
         [editable, id, queryClient, remove, save, setAsking, setFresh]
     )

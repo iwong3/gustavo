@@ -19,6 +19,9 @@ import { localDateString } from 'utils/time'
 import { HAIRLINE, StubButton, Ticket, ticketListSx, ticketPanelSx } from './watch-bits'
 import { WhenWatched } from './when-watched'
 
+/** `watched` null = add to To watch; its `on` null = watched, but no date. */
+export type OnAddTitle = (title: TitleSearchResult, watched: { on: string | null } | null) => void
+
 type Tag = { Icon: typeof IconCheck; text: string }
 
 export function stateTag(item: Pick<WatchEntry, 'slug' | 'status' | 'watchedOn'>): Tag {
@@ -76,7 +79,7 @@ export function SearchResults({ results, listId, yours, lists, askWhen, onAdd }:
     /** Adding to Watched: ask for the date first. */
     askWhen: boolean
     /** Missing = just looking at this list. */
-    onAdd?: (title: TitleSearchResult, watchedOn: string | null) => void
+    onAdd?: OnAddTitle
 }) {
     const [asking, setAsking] = useState<string | null>(null)
     const titleHref = useTitleHref()
@@ -113,7 +116,7 @@ export function SearchResults({ results, listId, yours, lists, askWhen, onAdd }:
                                         <WhenWatched
                                             start={saved.find((e) => e.status === 'watched')?.watchedOn}
                                             onCancel={() => setAsking(null)}
-                                            onConfirm={(date) => onAdd(t, date)}
+                                            onConfirm={(date) => onAdd(t, { on: date })}
                                         />
                                     </Box>
                                 )}
