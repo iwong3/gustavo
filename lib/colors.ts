@@ -101,7 +101,7 @@ export const watchColors = {
     tomato: '#fa4a2a',
     leaf: '#6fae3e',
     splat: '#9ccc3c',
-    /** Now showing's sign, Coming soon's, and the film down the Watched list. */
+    /** Now showing's sign, Coming soon's, and the film on the Lists page's cards. */
     sign: '#74150f',
     night: '#1f1b18',
     nightText: '#cfc4b4',

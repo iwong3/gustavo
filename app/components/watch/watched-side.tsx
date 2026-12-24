@@ -1,19 +1,19 @@
 'use client'
 
-/** The Watched side: by month, each title beside its frame of film. */
-import { Box } from '@mui/material'
-import Link from 'next/link'
-import { memo } from 'react'
+/** The Watched side: by month, or in one list when sorted another way. */
+import { Box, Menu, MenuItem } from '@mui/material'
+import { IconArrowsSort, IconCheck, IconChevronDown } from '@tabler/icons-react'
+import { memo, useState } from 'react'
 
-import { cardSx, colors, pressShadowSx, watchColors } from '@/lib/colors'
-import { filterWatched, groupByMonth, kindText, partSeenText, seasonsText, yearsText } from '@/lib/watch/list'
+import { colors } from '@/lib/colors'
+import { dayText, filterWatched, groupByMonth, kindText, partSeenText, seasonsText, sortWatched, WATCHED_SORTS, type WatchedSort, yearsText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { Chip, EmptyNote, HAIRLINE, PeopleStickers, Poster, RATING_LABELS, RatingIcon, RatingsLine, SectionHead } from './watch-bits'
+import { Chip, EmptyNote, PeopleStickers, RATING_LABELS, RatingIcon, RatingsLine, SectionHead, Ticket, ticketListSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -33,50 +33,91 @@ function Rated({ item, people }: { item: WatchItem; people: WatchPerson[] | null
     return <Box role="img" aria-label={RATING_LABELS[item.rating]} sx={{ display: 'flex' }}><RatingIcon rating={item.rating} size={17} /></Box>
 }
 
-const HOLES = `url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='7' height='15'><rect y='4' width='7' height='7' rx='2' fill='${colors.secondaryYellow}'/></svg>`
-)}")`
-/** `round` fits whole holes to any row's height. */
-const holesSx = { width: 7, alignSelf: 'stretch', backgroundImage: HOLES, backgroundRepeat: 'no-repeat round' } as const
+/** "Thu 3", under its month's name. */
+function MonthDay({ date }: { date: string }) {
+    const day = new Date(`${date}T12:00:00`)
+    return <>{day.toLocaleDateString('en-US', { weekday: 'short' })} <b>{day.getDate()}</b></>
+}
 
-/** A frame of film, and what it was. */
-const WatchedRow = memo(function WatchedRow({ item, people }: {
+const WatchedRow = memo(function WatchedRow({ item, people, inMonth }: {
     item: WatchItem
     /** Whose ratings to show, by icon; null = the list is only yours. */
     people: WatchPerson[] | null
+    /** Under a month's name, so the date is just the day. */
+    inMonth: boolean
 }) {
     const { title, rating, watchedOn } = item
     const href = useTitleHref()(item.slug)
-    const day = watchedOn && new Date(`${watchedOn}T12:00:00`)
     const meta = [yearsText(title), partSeenText(item) ?? seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
     const rated = people ? item.ratings.length > 0 : rating
     return (
-        <Box
-            component={Link}
-            href={href}
-            prefetch={false}
-            data-href={href}
-            sx={{ ...cardSx, ...pressShadowSx, overflow: 'hidden', display: 'flex', color: 'inherit', textDecoration: 'none' }}>
-            <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', paddingX: '4px', borderRight: HAIRLINE, backgroundColor: watchColors.film }}>
-                <Box sx={holesSx} />
-                <Box sx={{ paddingY: '4px' }}><Poster title={title} width={46} /></Box>
-                <Box sx={holesSx} />
-            </Box>
-            <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5, padding: '4px 12px' }}>
-                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
-                    <Box sx={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{title.title}</Box>
-                    {day && (
-                        <Box sx={{ fontSize: 13, whiteSpace: 'nowrap' }}>
-                            {day.toLocaleDateString('en-US', { weekday: 'short' })} <b>{day.getDate()}</b>
-                        </Box>
-                    )}
-                </Box>
-                <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
-                <RatingsLine title={title}>{rated && <Rated item={item} people={people} />}</RatingsLine>
-            </Box>
-        </Box>
+        <Ticket href={href} title={title} aside={watchedOn && (inMonth ? <MonthDay date={watchedOn} /> : dayText(watchedOn, localDateString()))}>
+            <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
+            <RatingsLine title={title}>{rated && <Rated item={item} people={people} />}</RatingsLine>
+        </Ticket>
     )
 })
+
+const SORT_LABELS: Record<WatchedSort, string> = {
+    date: 'Date watched',
+    title: 'Title A–Z',
+    imdb: 'IMDb rating',
+    rt: 'Rotten Tomatoes',
+    year: 'Release year',
+}
+
+function SortMenu({ sort, onChange }: { sort: WatchedSort; onChange: (sort: WatchedSort) => void }) {
+    const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+    return (
+        <>
+            <Chip on={sort !== 'date'} label={`Sort: ${SORT_LABELS[sort]}`} onClick={(e) => setAnchor(e.currentTarget)}>
+                <IconArrowsSort size={16} />
+                {SORT_LABELS[sort]}
+                <IconChevronDown size={14} />
+            </Chip>
+            <Menu
+                anchorEl={anchor}
+                open={!!anchor}
+                onClose={() => setAnchor(null)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                slotProps={{
+                    list: { 'aria-label': 'Sort by', 'sx': { padding: 0 } },
+                    paper: {
+                        sx: {
+                            marginTop: '6px',
+                            minWidth: 190,
+                            border: `1px solid ${colors.primaryBlack}`,
+                            borderRadius: '4px',
+                            boxShadow: `3px 3px 0px ${colors.primaryBlack}`,
+                            backgroundColor: colors.primaryWhite,
+                        },
+                    },
+                }}>
+                {WATCHED_SORTS.map((s) => (
+                    <MenuItem
+                        key={s}
+                        selected={s === sort}
+                        onClick={() => {
+                            onChange(s)
+                            setAnchor(null)
+                        }}
+                        sx={{
+                            'minHeight': 44,
+                            'justifyContent': 'space-between',
+                            'gap': 2,
+                            'fontSize': 14,
+                            'fontWeight': s === sort ? 700 : 500,
+                            '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible, &:active': { backgroundColor: colors.primaryYellow },
+                        }}>
+                        {SORT_LABELS[s]}
+                        {s === sort && <IconCheck size={17} />}
+                    </MenuItem>
+                ))}
+            </Menu>
+        </>
+    )
+}
 
 // Best first, as you'd look for them
 const RATING_CHIPS: WatchRating[] = ['two_up', 'up', 'down']
@@ -85,9 +126,11 @@ export function WatchedSide({ items, people }: { items: WatchItem[]; people: Wat
     const titleHref = useTitleHref()
     const filters = useWatchViewStore((s) => s.watched)
     const setFilters = useWatchViewStore((s) => s.setWatched)
+    const { sort } = filters
     const watched = items.filter((i) => i.status === 'watched')
     const shown = filterWatched(watched, filters)
-    const groups = groupByMonth(shown)
+    // Months only make sense by date; anything else is one list
+    const groups = sort === 'date' ? groupByMonth(shown) : [{ key: null, items: sortWatched(shown, sort) }]
     const limit = useProgressiveCount(shown.length)
     const first = groups[0]?.items[0]
     const onPointerDown = usePressPrefetch(first && titleHref(first.slug))
@@ -110,6 +153,10 @@ export function WatchedSide({ items, people }: { items: WatchItem[]; people: Wat
                     </Chip>
                 ))}
             </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{shown.length} watched</Box>
+                <SortMenu sort={sort} onChange={(s) => setFilters({ sort: s })} />
+            </Box>
             {shown.length === 0 && <EmptyNote>Nothing matches these filters</EmptyNote>}
             {groups.map((g, i) => {
                 // `limit` counts rows across months
@@ -117,9 +164,9 @@ export function WatchedSide({ items, people }: { items: WatchItem[]; people: Wat
                 const rows = g.items.slice(0, Math.max(0, limit - before))
                 if (rows.length === 0) return null
                 return (
-                    <Box key={g.key} component="section" onPointerDown={onPointerDown} sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-                        <SectionHead title={monthTitle(g.key)} right={`${g.items.length} watched`} />
-                        {rows.map((item) => <WatchedRow key={item.slug} item={item} people={people} />)}
+                    <Box key={g.key ?? 'all'} component="section" onPointerDown={onPointerDown} sx={ticketListSx}>
+                        {g.key !== null && <SectionHead title={monthTitle(g.key)} right={`${g.items.length} watched`} />}
+                        {rows.map((item) => <WatchedRow key={item.slug} item={item} people={people} inMonth={g.key !== null} />)}
                     </Box>
                 )
             })}

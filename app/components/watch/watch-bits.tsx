@@ -4,7 +4,7 @@
 import { Box } from '@mui/material'
 import { IconCheck, IconMinus, IconThumbDown, IconThumbUp } from '@tabler/icons-react'
 import Link from 'next/link'
-import { type ReactNode, useState } from 'react'
+import { type MouseEvent, type ReactNode, useState } from 'react'
 
 import { cardSx, colors, pressRowSx, watchColors } from '@/lib/colors'
 import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
@@ -45,10 +45,12 @@ export const roundSx = (on: boolean) => ({
 } as const)
 
 /** A title as a ticket: cover and text open it, `action` acts on it. Every
- *  search result is one. */
-export function Ticket({ href, title, action, below, children }: {
+ *  search result and watched title is one. */
+export function Ticket({ href, title, aside, action, below, children }: {
     href: string
     title: Pick<MediaTitle, 'title' | 'posterPath'>
+    /** Beside the name, at the right. */
+    aside?: ReactNode
     /** At its right end. */
     action?: ReactNode
     /** Opens under the ticket, inside its border. */
@@ -77,7 +79,10 @@ export function Ticket({ href, title, action, below, children }: {
                     }}>
                     <Poster title={title} width={46} />
                     <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                        <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}>{title.title}</Box>
+                        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
+                            <Box sx={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{title.title}</Box>
+                            {aside && <Box sx={{ flexShrink: 0, fontSize: 13, whiteSpace: 'nowrap' }}>{aside}</Box>}
+                        </Box>
                         {children}
                     </Box>
                 </Box>
@@ -251,7 +256,7 @@ export function PeopleStickers({ people, ratings, size = 22 }: {
 
 export function Chip({ on, onClick, label, children }: {
     on: boolean
-    onClick: () => void
+    onClick: (e: MouseEvent<HTMLElement>) => void
     /** Name for an icon-only chip. */
     label?: string
     children: ReactNode

@@ -5,13 +5,14 @@
 import { Box, InputAdornment, TextField } from '@mui/material'
 import { IconSearch, IconX } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { type RefObject, useEffect, useMemo, useState } from 'react'
+import { type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
 import { colors, pressIconSx } from '@/lib/colors'
 import { fieldSx } from '@/lib/form-styles'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { searchItems } from '@/lib/watch/list'
 import type { TitleSearchResult, WatchEntry, WatchItem, WatchList } from '@/lib/watch/types'
+import { AnimatedHeight } from 'components/animated-height'
 import { SearchSkeleton } from 'components/skeleton/watch-skeletons'
 import { searchTitles } from 'utils/api'
 
@@ -20,12 +21,36 @@ import { Chip, EmptyNote, plainButtonSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const DEBOUNCE_MS = 250
+/** Long enough for the tap that left the field to land before things move up. */
+const CLOSE_MS = 200
 
-export function WatchSearchField({ inputRef, canAdd }: { inputRef?: RefObject<HTMLInputElement | null>; canAdd: boolean }) {
-    const label = canAdd ? 'Search or add a title' : 'Search this list'
+/** Tapping a button beside the field leaves you typing, keyboard up. */
+const keepFocus = (e: MouseEvent) => e.preventDefault()
+
+/** The field, and from the moment you're in it, where to search. */
+export function WatchSearchField({ inputRef, canAdd, several }: {
+    inputRef?: RefObject<HTMLInputElement | null>
+    canAdd: boolean
+    /** You're on more than one list. */
+    several: boolean
+}) {
     const search = useWatchViewStore((s) => s.search)
     const setSearch = useWatchViewStore((s) => s.setSearch)
-    return (
+    const onlyMine = useWatchViewStore((s) => s.onlyMine)
+    const setOnlyMine = useWatchViewStore((s) => s.setOnlyMine)
+    const [open, setOpen] = useState(false)
+    const closing = useRef<ReturnType<typeof setTimeout>>(undefined)
+    useEffect(() => () => clearTimeout(closing.current), [])
+    const onFocus = () => {
+        clearTimeout(closing.current)
+        setOpen(true)
+    }
+    const onBlur = () => {
+        clearTimeout(closing.current)
+        closing.current = setTimeout(() => setOpen(false), CLOSE_MS)
+    }
+    const label = !canAdd ? 'Search this list' : !onlyMine ? 'Search or add a title' : several ? 'Search your lists' : 'Search your list'
+    const field = (
         <TextField
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -52,6 +77,7 @@ export function WatchSearchField({ inputRef, canAdd }: { inputRef?: RefObject<HT
                             component="button"
                             type="button"
                             aria-label="Clear search"
+                            onMouseDown={keepFocus}
                             onClick={() => setSearch('')}
                             sx={{ ...plainButtonSx, ...pressIconSx, width: 36, height: 42, marginRight: -1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <IconX size={18} />
@@ -61,14 +87,30 @@ export function WatchSearchField({ inputRef, canAdd }: { inputRef?: RefObject<HT
             }}
         />
     )
+    if (!canAdd) return field
+    return (
+        <Box onFocus={onFocus} onBlur={onBlur}>
+            {field}
+            <AnimatedHeight>
+                {(open || search.trim() !== '') && (
+                    <Box role="group" aria-label="Where to search" onMouseDown={keepFocus} sx={{ paddingTop: 1.5, display: 'flex', gap: 0.75 }}>
+                        <Chip on={!onlyMine} onClick={() => setOnlyMine(false)}>All titles</Chip>
+                        <Chip on={onlyMine} onClick={() => setOnlyMine(true)}>{several ? 'On your lists' : 'On your list'}</Chip>
+                    </Box>
+                )}
+            </AnimatedHeight>
+        </Box>
+    )
 }
 
 /** Takes the lists' place while there's something typed. */
-export function WatchSearchResults({ items, yourItems, onAdd, log, ...where }: {
+export function WatchSearchResults({ items, yourItems, several, onAdd, log, ...where }: {
     /** This list's. */
     items: WatchItem[]
     /** Everything on lists you're on, each title once. */
     yourItems: WatchItem[]
+    /** You're on more than one list. */
+    several: boolean
     listId: string
     yours: Map<string, WatchEntry[]>
     lists: WatchList[]
@@ -79,9 +121,8 @@ export function WatchSearchResults({ items, yourItems, onAdd, log, ...where }: {
 }) {
     const canAdd = !!onAdd
     const ratings = useMemo(() => new Map(yourItems.map((i) => [i.slug, i.rating])), [yourItems])
-    const several = where.lists.filter((l) => l.role !== null).length > 1
     const text = useWatchViewStore((s) => s.search).trim()
-    const [onlyMine, setMine] = useState(false)
+    const onlyMine = useWatchViewStore((s) => s.onlyMine)
     const mine = onlyMine || !canAdd
     const [query, setQuery] = useState(text)
     useEffect(() => {
@@ -101,13 +142,7 @@ export function WatchSearchResults({ items, yourItems, onAdd, log, ...where }: {
     const results = mine ? searchItems(canAdd ? yourItems : items, text).map((i) => i.title) : data
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            {canAdd && (
-                <Box role="group" aria-label="Where to search" sx={{ display: 'flex', gap: 0.75 }}>
-                    <Chip on={!mine} onClick={() => setMine(false)}>All titles</Chip>
-                    <Chip on={mine} onClick={() => setMine(true)}>{several ? 'On your lists' : 'On your list'}</Chip>
-                </Box>
-            )}
+        <Box>
             {!mine && error ? (
                 <EmptyNote>{error.message}</EmptyNote>
             ) : !mine && isPending ? (

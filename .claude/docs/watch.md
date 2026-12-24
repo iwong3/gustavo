@@ -92,11 +92,14 @@ Games, so pages and data don't depend on it.
   check beside it reads as "seen that one", and a toast can undo it) and
   **Coming soon** (black; posters under lamps, three across). Posters have no
   check: marking a movie watched is on its page. Watched is a list by month,
-  each title a card with its own frame of film and the day beside its name.
+  each title the same card as a search result, with the day beside its name.
+  Its sort (`sortWatched`: date, title, IMDb, Rotten Tomatoes, release year)
+  drops the months for one list with full dates; no score or year goes last.
   After something's marked watched here, `RatePrompt` shows for 6s.
 - **One search field** on top (`watch-search.tsx`) covers both your list and
   TMDB: results take the lists' place, best match first, each saying where you
-  have it, other lists included. "On your lists" narrows it (local, instant). Adding returns to the
+  have it, other lists included. "On your lists" narrows it (local, instant);
+  that choice shows as soon as you're in the field, before typing. Adding returns to the
   list with the new title lit up. From Watched, Add works like the title page's
   Watched button and stays on the results, for logging several: it saves today,
   the plus becomes a check with the date, and the ratings and week open in the
@@ -124,7 +127,7 @@ Games, so pages and data don't depend on it.
   lists to choose from, it opens a checkbox for each.
 - **The date strip** is `WhenWatched`: `FormDateField` with `noDate`, one row
   with the calendar and "No date" at its end. Search uses it too (`flush`).
-- **Search results are tickets** (`Ticket` in `watch-bits.tsx`): the round button at the
+- **Search results are tickets** (`Ticket` in `watch-bits.tsx`, Watched's rows too): the round button at the
   end adds, looking like the ones on a title's page (`roundSx`). **Rows** have three lines: title, details, `RatingsLine` (scores,
   then people's ratings or the streaming service). Rows stay as tall as the
   cover. No "Movie"/"TV" once anything else is known; shows give their run
@@ -133,8 +136,8 @@ Games, so pages and data don't depend on it.
   streaming services. Services' come from TMDB's list of all of them
   (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name. One per
   service (`oneOfEach`): TMDB also lists price tiers and channels sold through Amazon.
-- **List color** (list form, `LIST_COLORS`): the card on Lists, the header chip,
-  progress. Set once with `listTintSx`, used as `LIST_TINT`.
+- **List color** (list form, `LIST_COLORS`): the holes of the film strip its
+  covers sit on (Lists page), the header chip, progress. Set once with `listTintSx`, used as `LIST_TINT`.
 
 ## Decisions (Ivan)
 
