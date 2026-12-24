@@ -2,11 +2,11 @@
 
 /** Small pieces every Watch screen shares: covers, score badges, thumbs, chips. */
 import { Box } from '@mui/material'
-import { IconThumbDown, IconThumbUp } from '@tabler/icons-react'
+import { IconCheck, IconMinus, IconThumbDown, IconThumbUp } from '@tabler/icons-react'
 import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
 
-import { cardSx, colors, hardShadow, pressRowSx, watchColors } from '@/lib/colors'
+import { cardSx, colors, pressRowSx, watchColors } from '@/lib/colors'
 import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
 import { InitialsIcon } from 'utils/icons'
 
@@ -29,70 +29,28 @@ export const plainButtonSx = {
     background: 'none',
 } as const
 
-/** A strip across the page, edge to edge (Watch pages pad by 2). */
-export const bandSx = {
-    marginX: -2,
-    backgroundColor: colors.primaryWhite,
-    borderTop: HAIRLINE,
-    borderBottom: HAIRLINE,
-} as const
-
-/** Rows split by hairlines, straight on the page — a list isn't a card here. */
-export const flatListSx = {
-    ...bandSx,
-    '& > * + *': { borderTop: HAIRLINE },
-} as const
-
-/** A ticket's right end, past the dashed line. */
-export const stubSx = {
-    width: 62,
+/** A round button's circle: white, yellow once it's on. */
+export const roundSx = (on: boolean) => ({
+    width: 44,
+    height: 44,
     flexShrink: 0,
     boxSizing: 'border-box',
     display: 'flex',
-    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    borderLeft: `2px dashed ${colors.primaryBlack}`,
-} as const
+    border: HAIRLINE,
+    borderRadius: '50%',
+    backgroundColor: on ? colors.primaryYellow : colors.primaryWhite,
+    transition: 'background-color 0.15s',
+} as const)
 
-/** A stub you tap: what you'd do with this title next. */
-export function StubButton({ label, expanded, on, onClick, children }: {
-    label: string
-    /** It opens a panel under the ticket: whether that's open. */
-    expanded?: boolean
-    /** Filled yellow. */
-    on: boolean
-    onClick: () => void
-    children: ReactNode
-}) {
-    return (
-        <Box
-            component="button"
-            type="button"
-            aria-label={label}
-            aria-expanded={expanded}
-            onClick={onClick}
-            sx={{
-                ...plainButtonSx,
-                ...stubSx,
-                'gap': 0.25,
-                'fontSize': 12,
-                'fontWeight': 700,
-                'backgroundColor': on ? colors.primaryYellow : colors.primaryWhite,
-                'transition': 'background-color 0.1s',
-                '&:active': { backgroundColor: on ? colors.primaryWhite : colors.primaryYellow },
-            }}>
-            {children}
-        </Box>
-    )
-}
-
-/** A title as a ticket: cover and text open it, the stub acts on it. Every
+/** A title as a ticket: cover and text open it, `action` acts on it. Every
  *  search result is one. */
-export function Ticket({ href, title, stub, below, children }: {
+export function Ticket({ href, title, action, below, children }: {
     href: string
     title: Pick<MediaTitle, 'title' | 'posterPath'>
-    stub?: ReactNode
+    /** At its right end. */
+    action?: ReactNode
     /** Opens under the ticket, inside its border. */
     below?: ReactNode
     children: ReactNode
@@ -123,15 +81,12 @@ export function Ticket({ href, title, stub, below, children }: {
                         {children}
                     </Box>
                 </Box>
-                {stub}
+                {action}
             </Box>
             {below}
         </Box>
     )
 }
-
-/** The date panel under a ticket. */
-export const ticketPanelSx = { padding: 1.25, borderTop: HAIRLINE } as const
 
 /** Tickets one under another. */
 export const ticketListSx = { display: 'flex', flexDirection: 'column', gap: 1.25 } as const
@@ -275,81 +230,23 @@ export function Faces({ people, size }: { people: WatchPerson[]; size: number })
     )
 }
 
-/** Each person who rated it, beside what they gave it. */
-export function PeopleRatings({ people, ratings, size }: {
+/** Each person who rated it: the thumb is a sticker on their icon. */
+export function PeopleStickers({ people, ratings, size = 22 }: {
     people: WatchPerson[]
     ratings: { userId: string; rating: WatchRating }[]
     /** The person's icon; the thumb scales with it. */
-    size: number
+    size?: number
 }) {
-    return people.map((p) => {
-        const rating = ratings.find((r) => r.userId === p.id)?.rating
-        if (!rating) return null
-        return (
-            <Box key={p.id} role="img" aria-label={`${p.firstName}: ${RATING_LABELS[rating]}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
-                <PersonIcon person={p} size={size} />
-                <RatingIcon rating={rating} size={Math.round(size * 0.55) + 2} />
-            </Box>
-        )
-    })
-}
-
-/** PeopleRatings for a row: the thumb is a sticker on the person's icon. */
-export function PeopleStickers({ people, ratings }: Pick<Parameters<typeof PeopleRatings>[0], 'people' | 'ratings'>) {
     return people.map((p) => {
         const rating = ratings.find((r) => r.userId === p.id)?.rating
         if (!rating) return null
         return (
             <Box key={p.id} role="img" aria-label={`${p.firstName}: ${RATING_LABELS[rating]}`} sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                <PersonIcon person={p} size={22} />
-                <Box sx={{ position: 'relative', marginLeft: '-6px' }}><RatingIcon rating={rating} size={13} /></Box>
+                <PersonIcon person={p} size={size} />
+                <Box sx={{ position: 'relative', marginLeft: '-6px' }}><RatingIcon rating={rating} size={Math.round(size * 0.6)} /></Box>
             </Box>
         )
     })
-}
-
-/** The three choices with their names, in one rounded box. Tapping the
- *  current one clears it. (On a title's page: RatingPicker.) */
-export function RatingButtons({ value, onChange }: {
-    value: WatchRating | null
-    onChange: (rating: WatchRating | null) => void
-}) {
-    return (
-        <Box
-            role="group"
-            aria-label="Your rating"
-            sx={{ ...hardShadow, display: 'flex', height: 44, boxSizing: 'border-box', borderRadius: '22px', overflow: 'hidden', backgroundColor: colors.primaryWhite }}>
-            {WATCH_RATINGS.map((r, i) => {
-                const on = value === r
-                return (
-                    <Box
-                        key={r}
-                        component="button"
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => onChange(on ? null : r)}
-                        sx={{
-                            ...plainButtonSx,
-                            flex: 1,
-                            borderLeft: i ? HAIRLINE : 'none',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 0.75,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            whiteSpace: 'nowrap',
-                            'backgroundColor': on ? colors.primaryYellow : 'transparent',
-                            'transition': 'background-color 0.1s',
-                            '&:active': { backgroundColor: colors.primaryYellow },
-                        }}>
-                        <RatingIcon rating={r} fill={on ? colors.primaryWhite : undefined} />
-                        {RATING_LABELS[r]}
-                    </Box>
-                )
-            })}
-        </Box>
-    )
 }
 
 export function Chip({ on, onClick, label, children }: {
@@ -406,6 +303,74 @@ export function EmptyNote({ children }: { children: ReactNode }) {
     return (
         <Box sx={{ paddingY: 3, textAlign: 'center', fontSize: 14, color: colors.primaryBrown }}>
             {children}
+        </Box>
+    )
+}
+
+/** The three thumbs side by side; yours is in a yellow circle. */
+export function RatingCells({ value, onChange }: {
+    value: WatchRating | null
+    /** Null = the one you had, tapped again. */
+    onChange: (rating: WatchRating | null) => void
+}) {
+    return WATCH_RATINGS.map((r) => {
+        const on = value === r
+        return (
+            <Box
+                key={r}
+                component="button"
+                type="button"
+                aria-pressed={on}
+                aria-label={RATING_LABELS[r]}
+                onClick={() => onChange(on ? null : r)}
+                sx={{
+                    ...plainButtonSx,
+                    width: 44,
+                    height: 42,
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                }}>
+                <Box
+                    component="span"
+                    sx={{
+                        'width': 36,
+                        'height': 36,
+                        'boxSizing': 'border-box',
+                        'display': 'flex',
+                        'alignItems': 'center',
+                        'justifyContent': 'center',
+                        'border': `1px solid ${on ? colors.primaryBlack : 'transparent'}`,
+                        'borderRadius': '50%',
+                        'backgroundColor': on ? colors.primaryYellow : 'transparent',
+                        'transition': 'transform 0.1s, background-color 0.15s, border-color 0.15s',
+                        'button:active > &': { transform: 'scale(0.88)', backgroundColor: colors.primaryYellow },
+                    }}>
+                    <RatingIcon rating={r} size={20} fill={colors.primaryWhite} />
+                </Box>
+            </Box>
+        )
+    })
+}
+
+/** The box itself; what it's in is the button. */
+export function CheckBox({ state }: { state: 'on' | 'some' | 'off' }) {
+    return (
+        <Box
+            sx={{
+                width: 26,
+                height: 26,
+                flexShrink: 0,
+                boxSizing: 'border-box',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                border: HAIRLINE,
+                borderRadius: '4px',
+                backgroundColor: state === 'off' ? colors.primaryWhite : colors.primaryYellow,
+            }}>
+            {state === 'on' ? <IconCheck size={17} stroke={2.6} /> : state === 'some' && <IconMinus size={15} stroke={2.6} />}
         </Box>
     )
 }

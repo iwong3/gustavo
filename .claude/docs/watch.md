@@ -69,8 +69,8 @@ Games, so pages and data don't depend on it.
   watched on no known date; nothing was migrated.
 - **Stopping mid-season**: "Maybe later" = back to To watch, "Not for me" =
   watched + thumbs down. Both keep your place, so neither needs its own status:
-  watched mid-season reads "Stopped at S1 E6" (`partSeenText`). "Move to Coming
-  soon" on a partly seen show keeps it too ("Next: season 4").
+  watched mid-season reads "Stopped at S1 E6" (`partSeenText`). Taking Watched
+  back on a partly seen show keeps it too ("Next: season 4").
 - Marking a whole show watched fills in every episode, unless you were caught up
   with some skipped.
 - Ratings are Netflix-style: `down` / `up` / `two_up`, always optional.
@@ -97,26 +97,38 @@ Games, so pages and data don't depend on it.
 - **One search field** on top (`watch-search.tsx`) covers both your list and
   TMDB: results take the lists' place, best match first, each saying where you
   have it, other lists included. "On your lists" narrows it (local, instant). Adding returns to the
-  list with the new title lit up; from Watched, Add asks for the date first.
+  list with the new title lit up. From Watched, Add works like the title page's
+  Watched button and stays on the results, for logging several: it saves today,
+  the plus becomes a check with the date, and the ratings and week open in the
+  ticket (`LogWatched`).
   The text lives in `watch-view-store` and survives opening a title, not
   leaving Watch. On a list you can't edit it only searches that list.
 - `/watch/[id]` — id is `movie-<tmdb id>` / `tv-<tmdb id>`, not our row id, so
-  unsaved titles open too; picking a status there saves it. `?list=` says which
-  list it was opened from (`useTitleHref`), and back returns there. "Your lists"
-  adds it to another one.
-- **Status** has no control of its own: a movie is "Mark watched", then one
-  "Watched <date> · Edit" line (Edit can change or remove the date). Shows follow their episodes. Movies are never
-  "watching" (`isWatching`; older saves may still say so).
-- **Rating** (`RatingPicker`): your icon beside the poster, expanding into all
-  three when tapped. Its box is as tall as the person's icon. Others on the list
-  sit beside it.
-- **Search results are tickets** (`Ticket` in `watch-bits.tsx`): the stub past the
-  dashed line adds. **Rows** have three lines: title, details, `RatingsLine` (scores,
+  unsaved titles open too; marking one watched saves it. `?list=` says which
+  list it was opened from (`useTitleHref`), and back returns there.
+- **Title page order** (`title-detail.tsx`): trailer, buttons, scores and
+  services, description (two lines, "More"), episodes, cast. Nothing is in a
+  card. The trailer is YouTube's own picture of it (`i.ytimg.com`, free, no
+  key), the cover overlapping it; no trailer = a bigger cover beside the facts.
+- **Watched is one button** (`title-actions.tsx`): a tap saves watched today and
+  opens it, with the ratings beside and the week below. Every pick saves; there's
+  nothing to confirm. Tapping elsewhere closes it, showing everyone's ratings
+  (the thumb on their icon; just a thumb on a list of your own) over the date.
+  Open, the check takes it back, with Undo: marked on this visit, every list goes
+  back to how it was; otherwise only this one changes. Open, one other person's
+  rating fits beside the choices; with more, they wait until it's closed.
+- **Partway through a show** the button says "Watching", and opens to Finished /
+  Maybe later / Not for me in the week's place. "Up next" shows only once started.
+  Movies are never "watching" (`isWatching`; older saves may still say so).
+- **Lists button**: adds or removes with one tap (Undo on removing); with several
+  lists to choose from, it opens a checkbox for each.
+- **The date strip** is `WhenWatched`: `FormDateField` with `noDate`, one row
+  with the calendar and "No date" at its end. Search uses it too (`flush`).
+- **Search results are tickets** (`Ticket` in `watch-bits.tsx`): the round button at the
+  end adds, looking like the ones on a title's page (`roundSx`). **Rows** have three lines: title, details, `RatingsLine` (scores,
   then people's ratings or the streaming service). Rows stay as tall as the
   cover. No "Movie"/"TV" once anything else is known; shows give their run
-  ("2012–2016", "2012–" while running). On a title's page, seasons and strips sit
-  straight on the page, edge to edge (`flatListSx` / `bandSx`): no cards inside
-  cards.
+  ("2012–2016", "2012–" while running). No cards inside cards.
 - **Logos, not names** (`watch-logos.tsx`): IMDb, a tomato (splat under 60%) and
   streaming services. Services' come from TMDB's list of all of them
   (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name. One per

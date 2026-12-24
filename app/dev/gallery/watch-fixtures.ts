@@ -18,8 +18,8 @@ const item = (t: MediaTitle, over: Partial<WatchItem> = {}): WatchItem => ({
 
 export const ivan = { id: '1', firstName: 'Ivan', initials: 'I', iconColor: '#f7cd83' }
 export const jenny = { id: '2', firstName: 'Jenny', initials: 'J', iconColor: '#b3e5fc' }
-const sam = { id: '3', firstName: 'Sam', initials: 'SK', iconColor: '#c8553d' }
-const lee = { id: '4', firstName: 'Lee', initials: 'L', iconColor: '#90a955' }
+export const sam = { id: '3', firstName: 'Sam', initials: 'SK', iconColor: '#c8553d' }
+export const lee = { id: '4', firstName: 'Lee', initials: 'L', iconColor: '#90a955' }
 
 const list = (id: string, over: Partial<WatchList>): WatchList => ({
     id, name: 'Watchlist', isBuiltin: false, visibility: 'all_users', color: '#f4b6a6', createdAt: `2026-12-0${id}T12:00:00.000Z`,

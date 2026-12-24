@@ -1,511 +1,378 @@
 'use client'
 
-/** A movie or show's page body, saved or not. */
+/** A movie or show's page body, saved or not. Straight on the page: nothing
+ *  at the top is in a card. */
 import { Box } from '@mui/material'
-import { IconBookmark, IconCheck, IconChecks, IconChevronRight, IconMinus, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
-import { type ReactNode, useState } from 'react'
+import { IconCheck, IconPlayerPlay } from '@tabler/icons-react'
+import { type ComponentProps, useEffect, useRef, useState } from 'react'
 
-import { colors, hardShadow, pressIconSx, pressRowSx, pressShadowSx, pressTextSx } from '@/lib/colors'
-import { listName } from '@/lib/watch/data'
-import { lengthText, partSeenText, runtimeText, yearsText } from '@/lib/watch/list'
+import { colors, hardShadow, pressIconSx, pressShadowSx, pressTextSx } from '@/lib/colors'
+import { runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
 import {
-    fillSkipped, isAllSeen, isCaughtUp, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes,
-    seasonUnderway, watchedCount, watchedInSeason, withProgress, withStatus, withStopped,
+    fillSkipped, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes, watchedCount, watchedInSeason,
+    withProgress,
 } from '@/lib/watch/progress'
-import type {
-    MediaTitle, Progress, Season, WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState,
-} from '@/lib/watch/types'
+import type { MediaTitle, Progress, Season, WatchItem, WatchState } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
-import { FormDateField } from 'components/form-date-field'
 import { useToday } from 'hooks/use-today'
 
-import { RATING_SIZE, RatingPicker } from './rating-picker'
-import { SavedTag, stateTag } from './search-results'
-import { bandSx, flatListSx, HAIRLINE, LIST_TINT, PeopleRatings, PersonIcon, plainButtonSx, Poster, RatingIcon, Scores, SectionHead } from './watch-bits'
+import { TitleActions } from './title-actions'
+import { CheckBox, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, SectionHead } from './watch-bits'
 import { ProviderLogo } from './watch-logos'
-import { actionButtonSx, WhenWatched } from './when-watched'
 
-const linkButtonSx = {
-    ...plainButtonSx,
-    ...pressTextSx,
-    height: 44,
-    fontSize: 13,
-    fontWeight: 700,
-    textDecoration: 'underline',
-    textUnderlineOffset: '3px',
-} as const
+/** How far the cover reaches up over the trailer. */
+const OVERLAP = 66
+const COVER = 100
 
-/** "Sat, Dec 19", with the year when it isn't this one. */
-const dateText = (date: string, today: string) =>
-    new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
-        ...(date.slice(0, 4) === today.slice(0, 4) ? { weekday: 'short' } : { year: 'numeric' }),
-        month: 'short',
-        day: 'numeric',
-    })
-
-/** Whose rating it is, for the icon beside it. */
-export type Person = Omit<WatchPerson, 'id'>
-
-/** Yours, which opens into the choices, then everyone else's on this list. */
-function Ratings({ me, value, people, ratings, onRate }: {
-    me: Person | null
-    value: WatchRating | null
-    people: WatchPerson[]
-    ratings: WatchItem['ratings']
-    /** Missing = you're not on this list and haven't rated it. */
-    onRate?: (rating: WatchRating | null) => void
-}) {
-    const others = ratings.length > 0 && <PeopleRatings people={people} ratings={ratings} size={RATING_SIZE} />
-    if (!onRate && !others) return null
-    return (
-        // The padding keeps the thumbs' taller tap area inside AnimatedHeight's clip
-        <Box sx={{ margin: '-4px -8px -6px 0' }}>
-            <AnimatedHeight>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        // Not rated yet, yours is wide open: others go below.
-                        // Rated, they sit beside it and slide off as it opens
-                        flexWrap: value ? 'nowrap' : 'wrap',
-                        gap: '6px 14px',
-                        padding: '6px 0',
-                    }}>
-                    {onRate && (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: RATING_SIZE, flexShrink: 0 }}>
-                            <Box sx={{ width: RATING_SIZE, height: RATING_SIZE, flexShrink: 0 }}>
-                                {me && <PersonIcon person={me} size={RATING_SIZE} />}
-                            </Box>
-                            <RatingPicker value={value} onChange={onRate} />
-                        </Box>
-                    )}
-                    {others}
-                </Box>
-            </AnimatedHeight>
-        </Box>
-    )
-}
-
-function Hero({ title, children }: { title: MediaTitle; children?: ReactNode }) {
-    const length = title.mediaType === 'movie' ? runtimeText(title.runtimeMinutes) : lengthText(title)
-    const years = [yearsText(title), title.endYear && 'ended'].filter(Boolean).join(', ')
-    return (
-        <Box component="section" sx={{ display: 'flex', gap: 2 }}>
-            <Poster title={title} width={124} shadow />
-            <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1 }}>
-                <Box
-                    component="h2"
-                    sx={{
-                        margin: 0,
-                        // Long names step down instead of running past the cover
-                        fontSize: title.title.length > 32 ? 20 : title.title.length > 18 ? 24 : 28,
-                        fontWeight: 900,
-                        lineHeight: 1.05,
-                        overflowWrap: 'anywhere',
-                    }}>
-                    {title.title}
-                </Box>
-                <Box sx={{ fontSize: 14, lineHeight: 1.4 }}>
-                    {[years, length].filter(Boolean).map((line) => (
-                        <Box key={line}>{line}</Box>
-                    ))}
-                </Box>
-                {title.genres.length > 0 && (
-                    <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{title.genres.join(', ')}</Box>
-                )}
-                <Scores title={title} />
-                {children}
-            </Box>
-        </Box>
-    )
-}
-
-/** Not going on with a show for now: does it wait for you, or are you done? */
-function StopWatching({ onLater, onDone, onCancel }: { onLater: () => void; onDone: () => void; onCancel: () => void }) {
-    return (
-        <Box sx={{ padding: '0 16px 3px' }}>
-            <Box role="group" aria-label="Stop watching" sx={{ display: 'flex', gap: 1.25 }}>
-                <Box component="button" type="button" onClick={onLater} sx={{ ...actionButtonSx, backgroundColor: colors.primaryYellow }}>
-                    <IconBookmark size={17} stroke={2} />
-                    Maybe later
-                </Box>
-                <Box component="button" type="button" onClick={onDone} sx={{ ...actionButtonSx, backgroundColor: colors.primaryWhite }}>
-                    <RatingIcon rating="down" size={17} />
-                    Not for me
-                </Box>
-            </Box>
-            <Box component="button" type="button" onClick={onCancel} sx={linkButtonSx}>Cancel</Box>
-        </Box>
-    )
-}
-
-/** What you've done with it: a button until it's watched, then one line. */
-function Status({ item, saved, canEdit, onChange, onRate }: {
-    item: WatchItem
-    saved: boolean
-    canEdit: boolean
-    onChange: (s: WatchState) => void
-    onRate: (rating: WatchRating) => void
-}) {
-    const today = useToday()
-    const [open, setOpen] = useState(false)
-    const [stopping, setStopping] = useState(false)
-    const isMovie = item.title.mediaType === 'movie'
-    const set = (state: WatchState) => {
-        setOpen(false)
-        setStopping(false)
-        onChange(state)
-    }
-    const notForMe = () => {
-        set(withStopped(item, today))
-        onRate('down')
-    }
-
-    let body
-    if (saved && item.status === 'watched') {
-        // Seasons left to see: the way back to Coming soon is in plain sight
-        const more = !isAllSeen(item)
-        const back = (
-            <Box component="button" type="button" onClick={() => set(withStatus(item, 'to_watch', today))} sx={linkButtonSx}>
-                Move to Coming soon
-            </Box>
-        )
-        const stopped = more && seasonUnderway(item) ? partSeenText(item) : null
-        body = (
-            <>
-                <Box sx={{ ...bandSx, marginX: 0, height: 48, boxSizing: 'border-box', paddingX: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <IconChecks size={18} />
-                    <Box sx={{ flex: 1, fontSize: 15, fontWeight: 700 }}>
-                        {stopped ?? (item.watchedOn ? `Watched ${dateText(item.watchedOn, today)}` : 'Watched')}
-                    </Box>
-                    {canEdit && (
-                        <Box component="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)} sx={linkButtonSx}>
-                            {open ? 'Done' : 'Edit'}
-                        </Box>
-                    )}
-                </Box>
-                {open && (
-                    <Box sx={{ padding: '12px 16px 3px', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                        <FormDateField
-                            label="Watched"
-                            value={item.watchedOn ?? ''}
-                            max={today}
-                            onChange={(d) => d && onChange({ status: 'watched', progress: item.progress, watchedOn: d })}
-                        />
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                            {!more && back}
-                            {item.watchedOn && (
-                                <Box
-                                    component="button"
-                                    type="button"
-                                    onClick={() => onChange({ status: 'watched', progress: item.progress, watchedOn: null })}
-                                    sx={linkButtonSx}>
-                                    Remove date
-                                </Box>
-                            )}
-                        </Box>
-                    </Box>
-                )}
-                {more && canEdit && <Box sx={{ paddingX: 2 }}>{back}</Box>}
-            </>
-        )
-    } else if (!canEdit) {
-        return null
-    } else if (open) {
-        body = (
-            <Box sx={{ padding: '0 16px 3px' }}>
-                <WhenWatched onCancel={() => setOpen(false)} onConfirm={(date) => set(withStatus(item, 'watched', date))} />
-            </Box>
-        )
-    } else if (stopping) {
-        body = <StopWatching onLater={() => set(withStatus(item, 'to_watch', today))} onDone={notForMe} onCancel={() => setStopping(false)} />
-    } else if (!saved || isMovie) {
-        body = (
-            <Box sx={{ display: 'flex', gap: 1.25, padding: '0 16px 3px' }}>
-                {!saved && (
-                    <Box
-                        component="button"
-                        type="button"
-                        onClick={() => onChange(withStatus(item, 'to_watch', today))}
-                        sx={{ ...actionButtonSx, backgroundColor: colors.primaryYellow }}>
-                        <IconPlus size={17} stroke={2.4} />
-                        Add to list
-                    </Box>
-                )}
-                <Box
-                    component="button"
-                    type="button"
-                    onClick={() => setOpen(true)}
-                    sx={{ ...actionButtonSx, backgroundColor: saved ? colors.primaryYellow : colors.primaryWhite }}>
-                    <IconCheck size={17} stroke={2.4} />
-                    Mark watched
-                </Box>
-            </Box>
-        )
-    } else {
-        // A show follows its episodes; this is for one you saw long ago
-        body = (
-            <Box sx={{ paddingX: 2, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 2 }}>
-                {item.progress && (
-                    <Box component="button" type="button" onClick={item.status === 'watching' ? () => setStopping(true) : notForMe} sx={linkButtonSx}>
-                        {item.status === 'watching' ? 'Stop watching' : 'Not for me'}
-                    </Box>
-                )}
-                <Box component="button" type="button" onClick={() => setOpen(true)} sx={linkButtonSx}>
-                    {isCaughtUp(item) ? 'Mark finished' : 'Mark the whole show watched'}
-                </Box>
-            </Box>
-        )
-    }
-    return (
-        // Edge to edge, so AnimatedHeight doesn't clip the line or a shadow
-        <Box component="section" sx={{ marginX: -2 }}>
-            <AnimatedHeight>{body}</AnimatedHeight>
-        </Box>
-    )
-}
-
-/** A season's box: tap to mark all of it, or none. */
-function SeasonBox({ season, seen, onClick }: { season: Season; seen: number; onClick: () => void }) {
-    const all = seen === season.episodes
+/** The trailer's own picture; YouTube has the large one for most videos and
+ *  the small one (with black bars, cropped off here) for all. */
+function TrailerStill({ videoKey }: { videoKey: string }) {
+    const [size, setSize] = useState<'maxresdefault' | 'hqdefault' | null>('maxresdefault')
+    const smaller = () => setSize((s) => (s === 'maxresdefault' ? 'hqdefault' : null))
     return (
         <Box
-            component="button"
-            type="button"
-            role="checkbox"
-            aria-checked={all ? true : seen > 0 ? 'mixed' : false}
-            aria-label={`All of season ${season.number} watched`}
-            onClick={onClick}
-            sx={{ ...plainButtonSx, ...pressIconSx, flexShrink: 0, width: 56, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            component="a"
+            href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoKey)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Play the trailer"
+            sx={{
+                'position': 'relative',
+                'display': 'block',
+                'aspectRatio': '2 / 1',
+                'margin': '-16px -16px 0',
+                'borderBottom': HAIRLINE,
+                'backgroundColor': LIST_TINT,
+                'color': colors.primaryBlack,
+                'overflow': 'hidden',
+                '&:active > span': { boxShadow: 'none', transform: 'translate(2px, 2px)' },
+            }}>
+            {size && (
+                <img
+                    key={size}
+                    src={`https://i.ytimg.com/vi/${encodeURIComponent(videoKey)}/${size}.jpg`}
+                    alt=""
+                    decoding="async"
+                    onError={smaller}
+                    // A missing one comes back as a tiny grey picture, not an error
+                    onLoad={(e) => e.currentTarget.naturalWidth <= 120 && smaller()}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+            )}
             <Box
+                component="span"
                 sx={{
-                    width: 26,
-                    height: 26,
+                    ...hardShadow,
+                    position: 'absolute',
+                    top: 'calc(50% - 28px)',
+                    left: 'calc(50% - 28px)',
+                    width: 56,
+                    height: 56,
                     boxSizing: 'border-box',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    border: HAIRLINE,
-                    borderRadius: '4px',
-                    backgroundColor: seen > 0 ? colors.primaryYellow : colors.primaryWhite,
+                    borderRadius: '50%',
+                    backgroundColor: colors.primaryWhite,
+                    transition: 'transform 0.1s, box-shadow 0.1s',
                 }}>
-                {all ? <IconCheck size={17} stroke={2.6} /> : seen > 0 && <IconMinus size={15} stroke={2.6} />}
+                <IconPlayerPlay size={25} stroke={1.9} fill={colors.primaryYellow} />
+            </Box>
+            <Box
+                component="b"
+                sx={{ position: 'absolute', right: 12, bottom: 10, padding: '3px 8px', borderRadius: '3px', backgroundColor: colors.primaryBlack, color: colors.primaryWhite, fontSize: 12, lineHeight: 1.3 }}>
+                Trailer
             </Box>
         </Box>
     )
 }
 
-function SeasonRow({ season, progress, upNext, open, onToggle, onSeason, onEpisode, onFill }: {
-    season: Season
-    progress: Progress
-    /** The next episode's number, when it's in this season. */
-    upNext: number | null
-    open: boolean
-    onToggle: () => void
-    /** These three missing = just looking. */
-    onSeason?: () => void
-    onEpisode?: (episode: number) => void
-    onFill?: () => void
-}) {
-    const seen = watchedInSeason(season, progress)
-    const gap = skippedBefore(progress)
-    return (
-        <Box>
-            <Box sx={{ display: 'flex' }}>
-                {onSeason && <SeasonBox season={season} seen={seen} onClick={onSeason} />}
-                <Box
-                    component="button"
-                    type="button"
-                    aria-expanded={open}
-                    onClick={onToggle}
-                    sx={{
-                        ...plainButtonSx,
-                        ...pressRowSx,
-                        flex: 1,
-                        minWidth: 0,
-                        minHeight: 52,
-                        padding: onSeason ? '8px 16px 8px 0' : '8px 16px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        textAlign: 'left',
-                    }}>
-                    <Box component="span" sx={{ fontSize: 14 }}>
-                        <b>Season {season.number}</b>
-                        {season.year && (
-                            <Box component="span" sx={{ marginLeft: 1, fontSize: 12, color: colors.primaryBrown }}>
-                                {season.year}
-                            </Box>
-                        )}
-                    </Box>
-                    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 13, fontWeight: 500 }}>
-                        {seen} of {season.episodes}
-                        <IconChevronRight
-                            size={18}
-                            style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}
-                        />
-                    </Box>
-                </Box>
-            </Box>
-            <AnimatedHeight>
-                {open && (
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-                            gap: 0.75,
-                            padding: '2px 16px 16px',
-                        }}>
-                        {Array.from({ length: season.episodes }, (_, i) => i + 1).map((n) => {
-                            const done = isEpisodeSeen(progress, season.number, n)
-                            const current = n === upNext
-                            return (
-                                <Box
-                                    key={n}
-                                    component="button"
-                                    type="button"
-                                    aria-label={`Episode ${n}${current ? ', up next' : ''}`}
-                                    aria-pressed={done}
-                                    disabled={!onEpisode}
-                                    onClick={() => onEpisode?.(n)}
-                                    sx={{
-                                        ...plainButtonSx,
-                                        height: 44,
-                                        fontSize: 15,
-                                        fontWeight: done || current ? 700 : 400,
-                                        border: HAIRLINE,
-                                        borderRadius: '4px',
-                                        backgroundColor: done ? colors.primaryYellow : colors.primaryWhite,
-                                        boxShadow: current ? `2px 2px 0px ${colors.primaryBlack}` : 'none',
-                                        transition: 'transform 0.1s',
-                                        '&:active': { transform: 'scale(0.94)' },
-                                        '&:disabled': { cursor: 'default', transform: 'none' },
-                                    }}>
-                                    {n}
-                                </Box>
-                            )
-                        })}
-                        {onFill && gap?.season === season.number && (
-                            <Box component="button" type="button" onClick={onFill} sx={{ ...linkButtonSx, gridColumn: '1 / -1', justifySelf: 'start', marginBottom: -1.5 }}>
-                                {gap.from === gap.to ? `Mark ${gap.to} watched too` : `Mark ${gap.from}–${gap.to} watched too`}
-                            </Box>
-                        )}
-                    </Box>
-                )}
-            </AnimatedHeight>
-        </Box>
-    )
-}
-
-function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: WatchState) => void }) {
-    const today = useToday()
-    const { seasons } = item.title
-    const next = nextEpisode(seasons, item.progress)
-    // The season you're in is open; the rest are however you left them
-    const [toggled, setToggled] = useState<Record<number, boolean>>({})
-    const isOpen = (n: number) => toggled[n] ?? n === next?.season
-    const setOpen = (n: number, open: boolean) => setToggled((t) => ({ ...t, [n]: open }))
-    const total = totalEpisodes(seasons)
-    const set = onChange && ((progress: Progress) => onChange(withProgress(item, progress, today)))
-
+function Hero({ title }: { title: MediaTitle }) {
+    const years = title.mediaType === 'tv' && title.year && !title.endYear ? `${title.year}–now` : yearsText(title)
+    const length = title.mediaType === 'movie' ? runtimeText(title.runtimeMinutes) : seasonsText(title)
+    const facts = [years, length].filter(Boolean).join(' · ')
+    const over = !!title.trailerKey
+    const cover = over ? COVER : 124
     return (
         <>
-            <Box
-                component="section"
-                sx={{
-                    ...bandSx,
-                    backgroundColor: LIST_TINT,
-                    minHeight: 68,
-                    boxSizing: 'border-box',
-                    padding: '10px 16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1.5,
-                }}>
-                <Box>
-                    <Box sx={{ fontSize: 13 }}>{next ? 'Up next' : item.title.endYear ? 'Finished' : 'Up to date'}</Box>
-                    <Box sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25 }}>
-                        {next ? `Season ${next.season}, episode ${next.episode}` : 'All caught up'}
-                    </Box>
+            {title.trailerKey && <TrailerStill key={title.trailerKey} videoKey={title.trailerKey} />}
+            <Box component="section" sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+                <Box sx={{ position: 'relative', flexShrink: 0, marginTop: over ? `-${OVERLAP}px` : 0 }}>
+                    <Poster title={title} width={cover} shadow />
                 </Box>
-                {next && set && (
+                <Box
+                    sx={{
+                        minWidth: 0,
+                        // Beside the part of the cover that's below the trailer
+                        minHeight: cover * 1.5 - (over ? OVERLAP : 0),
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        gap: over ? 0.5 : 1,
+                    }}>
                     <Box
-                        component="button"
-                        type="button"
-                        onClick={() => set(tapEpisode(item.progress, next.season, next.episode))}
+                        component="h2"
                         sx={{
-                            ...plainButtonSx,
-                            flexShrink: 0,
-                            height: 44,
-                            paddingX: 1.75,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.75,
-                            fontSize: 14,
-                            fontWeight: 700,
-                            ...hardShadow,
-                            borderRadius: '4px',
-                            backgroundColor: colors.primaryYellow,
-                            ...pressShadowSx,
+                            margin: 0,
+                            // Long names step down instead of running past the cover
+                            fontSize: title.title.length > 32 ? 20 : title.title.length > 18 ? 24 : 28,
+                            fontWeight: 900,
+                            lineHeight: 1.05,
+                            overflowWrap: 'anywhere',
                         }}>
-                        <IconCheck size={17} stroke={2.4} />
-                        Watched
+                        {title.title}
                     </Box>
-                )}
-            </Box>
-            <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <SectionHead title="Episodes" right={`${watchedCount(seasons, item.progress)} of ${total} watched`} />
-                <Box sx={flatListSx}>
-                    {seasons.map((s) => (
-                        <SeasonRow
-                            key={s.number}
-                            season={s}
-                            progress={item.progress}
-                            upNext={next?.season === s.number ? next.episode : null}
-                            open={isOpen(s.number)}
-                            onToggle={() => setOpen(s.number, !isOpen(s.number))}
-                            onSeason={set && (() => set(tapSeason(item.progress, s)))}
-                            onEpisode={
-                                set &&
-                                ((n) => {
-                                    setOpen(s.number, true)
-                                    set(tapEpisode(item.progress, s.number, n))
-                                })
-                            }
-                            onFill={set && (() => set(fillSkipped(item.progress)))}
-                        />
-                    ))}
+                    {facts && <Box sx={{ fontSize: 14, lineHeight: 1.4 }}>{facts}</Box>}
+                    {title.genres.length > 0 && (
+                        <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{title.genres.join(', ')}</Box>
+                    )}
                 </Box>
             </Box>
         </>
     )
 }
 
-function Links({ title }: { title: MediaTitle }) {
-    if (!title.providers.length && !title.trailerKey) return null
+const SHORT = 105
+
+/** The first two lines or so; a tap shows the rest. */
+function Overview({ text }: { text: string }) {
+    const [all, setAll] = useState(false)
+    const textSx = { fontSize: 14, lineHeight: 1.5 } as const
+    if (text.length <= SHORT * 1.3) return <Box sx={textSx}>{text}</Box>
+    const short = text.slice(0, text.lastIndexOf(' ', SHORT)).replace(/[\s,.;:–—-]+$/, '')
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, minHeight: 40 }}>
-            <Box sx={{ minWidth: 0, fontSize: 14, lineHeight: 1.4 }}>
-                {title.providers.length > 0 && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        Streaming on
-                        {title.providers.slice(0, 3).map((name) => (
-                            <ProviderLogo key={name} name={name} size={30} />
-                        ))}
-                    </Box>
-                )}
+        <AnimatedHeight>
+            <Box
+                component="button"
+                type="button"
+                aria-expanded={all}
+                onClick={() => setAll(!all)}
+                sx={{ ...plainButtonSx, ...pressTextSx, ...textSx, display: 'block', width: '100%', textAlign: 'left' }}>
+                {all ? text : `${short}… `}
+                {!all && <Box component="b" sx={{ fontSize: 13, textDecoration: 'underline', textUnderlineOffset: '3px' }}>More</Box>}
             </Box>
-            {title.trailerKey && (
-                <Box
-                    component="a"
-                    href={`https://www.youtube.com/watch?v=${encodeURIComponent(title.trailerKey)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    sx={{ ...actionButtonSx, flex: 'none', height: 40, paddingX: 1.5, color: 'inherit', textDecoration: 'none' }}>
-                    <IconPlayerPlay size={17} fill={colors.primaryYellow} />
-                    Trailer
+        </AnimatedHeight>
+    )
+}
+
+/** How much of the next season shows past the one you're in. */
+const PEEK = 30
+
+/** Every season as a button, scrolling sideways when they don't fit. */
+function SeasonPicker({ seasons, progress, value, onPick }: {
+    seasons: Season[]
+    progress: Progress
+    value: number
+    onPick: (season: number) => void
+}) {
+    const rowRef = useRef<HTMLDivElement>(null)
+    // The one you're in may be out of sight in a long show, or have its neighbor
+    // cut off so exactly that nothing says there are more
+    useEffect(() => {
+        const row = rowRef.current
+        const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+        if (!row || !on) return
+        const left = on.offsetLeft - row.offsetLeft
+        if (left - PEEK < row.scrollLeft || left + on.offsetWidth + PEEK > row.scrollLeft + row.clientWidth) {
+            row.scrollLeft = left - (row.clientWidth - on.offsetWidth) / 2
+        }
+    }, [value])
+    return (
+        <Box
+            ref={rowRef}
+            role="group"
+            aria-label="Season"
+            sx={{
+                'display': 'flex',
+                'gap': 0.75,
+                'marginX': -2,
+                'paddingX': 2,
+                'overflowX': 'auto',
+                'overscrollBehaviorX': 'contain',
+                'scrollbarWidth': 'none',
+                '&::-webkit-scrollbar': { display: 'none' },
+            }}>
+            {seasons.map((s) => {
+                const on = s.number === value
+                const done = s.episodes > 0 && watchedInSeason(s, progress) === s.episodes
+                return (
+                    <Box
+                        key={s.number}
+                        component="button"
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={`Season ${s.number}${done ? ', watched' : ''}`}
+                        onClick={() => onPick(s.number)}
+                        sx={{
+                            ...plainButtonSx,
+                            'flex': '1 0 54px',
+                            'height': 40,
+                            'boxSizing': 'border-box',
+                            'display': 'flex',
+                            'alignItems': 'center',
+                            'justifyContent': 'center',
+                            'gap': 0.5,
+                            'fontSize': 14,
+                            'fontWeight': on ? 700 : 500,
+                            'border': HAIRLINE,
+                            'borderRadius': '4px',
+                            'backgroundColor': on ? colors.primaryYellow : colors.primaryWhite,
+                            'transition': 'transform 0.1s',
+                            '&:active': { transform: 'scale(0.96)' },
+                        }}>
+                        {done && <IconCheck size={14} stroke={2.6} />}S{s.number}
+                    </Box>
+                )
+            })}
+        </Box>
+    )
+}
+
+/** A season's box: tap to mark all of it, or none. */
+function SeasonBox({ season, seen, onClick }: { season: Season; seen: number; onClick?: () => void }) {
+    const all = seen === season.episodes
+    return (
+        <Box
+            component="button"
+            type="button"
+            role="checkbox"
+            disabled={!onClick}
+            aria-checked={all ? true : seen > 0 ? 'mixed' : false}
+            aria-label={`All of season ${season.number} watched`}
+            onClick={onClick}
+            sx={{
+                ...plainButtonSx, ...pressIconSx,
+                'width': 44, 'height': 44, 'marginLeft': '-9px', 'display': 'flex', 'alignItems': 'center', 'justifyContent': 'center',
+                '&:disabled': { cursor: 'default', color: 'inherit' },
+            }}>
+            <CheckBox state={all ? 'on' : seen > 0 ? 'some' : 'off'} />
+        </Box>
+    )
+}
+
+function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: WatchState) => void }) {
+    const today = useToday()
+    const { title: { seasons }, progress } = item
+    const next = nextEpisode(seasons, progress)
+    // Follows what's up next until you pick or mark something
+    const [picked, setPicked] = useState<number | null>(null)
+    const season = seasons.find((s) => s.number === (picked ?? next?.season ?? progress?.season)) ?? seasons[0]
+    const seen = watchedInSeason(season, progress)
+    const gap = skippedBefore(progress)
+    const total = totalEpisodes(seasons)
+    const set = onChange && ((p: Progress) => onChange(withProgress(item, p, today)))
+
+    return (
+        <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+            <SectionHead title="Episodes" right={progress ? `${watchedCount(seasons, progress)} of ${total} watched` : `${total}`} />
+            {/* Not started, Watched up top is the one to tap */}
+            {progress && next && (
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                    <Box>
+                        <Box sx={{ fontSize: 13 }}>Up next</Box>
+                        <Box sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.25 }}>Season {next.season}, episode {next.episode}</Box>
+                    </Box>
+                    {set && (
+                        <Box
+                            component="button"
+                            type="button"
+                            aria-label={`Watched season ${next.season}, episode ${next.episode}`}
+                            onClick={() => {
+                                setPicked(null)
+                                set(tapEpisode(progress, next.season, next.episode))
+                            }}
+                            sx={{
+                                ...plainButtonSx,
+                                ...hardShadow,
+                                ...pressShadowSx,
+                                flexShrink: 0,
+                                height: 40,
+                                boxSizing: 'border-box',
+                                marginRight: '2px',
+                                paddingX: 1.75,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.75,
+                                fontSize: 13,
+                                fontWeight: 700,
+                                borderRadius: '20px',
+                                backgroundColor: colors.primaryYellow,
+                            }}>
+                            <IconCheck size={17} stroke={2.4} />
+                            Watched
+                        </Box>
+                    )}
                 </Box>
             )}
+            {seasons.length > 1 && <SeasonPicker seasons={seasons} progress={progress} value={season.number} onPick={setPicked} />}
+            <Box sx={{ display: 'flex', alignItems: 'center', marginY: -0.5 }}>
+                <SeasonBox
+                    season={season}
+                    seen={seen}
+                    onClick={
+                        set &&
+                        (() => {
+                            setPicked(season.number)
+                            set(tapSeason(progress, season))
+                        })
+                    }
+                />
+                <Box sx={{ flex: 1, paddingLeft: 0.25, fontSize: 14 }}>
+                    <b>Season {season.number}</b>
+                    {season.year && <Box component="span" sx={{ marginLeft: 1, fontSize: 12, color: colors.primaryBrown }}>{season.year}</Box>}
+                </Box>
+                <Box sx={{ fontSize: 13, fontWeight: 500 }}>{seen} of {season.episodes}</Box>
+            </Box>
+            <AnimatedHeight>
+                {/* Room for the shadow under the one up next */}
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 0.75, padding: '0 2px 2px 0' }}>
+                    {Array.from({ length: season.episodes }, (_, i) => i + 1).map((n) => {
+                        const done = isEpisodeSeen(progress, season.number, n)
+                        const current = next?.season === season.number && next.episode === n
+                        return (
+                            <Box
+                                key={n}
+                                component="button"
+                                type="button"
+                                aria-label={`Episode ${n}${current ? ', up next' : ''}`}
+                                aria-pressed={done}
+                                disabled={!set}
+                                onClick={() => {
+                                    setPicked(season.number)
+                                    set?.(tapEpisode(progress, season.number, n))
+                                }}
+                                sx={{
+                                    ...plainButtonSx,
+                                    'height': 44,
+                                    'fontSize': 15,
+                                    'fontWeight': done || current ? 700 : 400,
+                                    'border': HAIRLINE,
+                                    'borderRadius': '4px',
+                                    'backgroundColor': done ? colors.primaryYellow : colors.primaryWhite,
+                                    'boxShadow': current ? `2px 2px 0px ${colors.primaryBlack}` : 'none',
+                                    'transition': 'transform 0.1s',
+                                    '&:active': { transform: 'scale(0.94)' },
+                                    '&:disabled': { cursor: 'default', transform: 'none', color: 'inherit' },
+                                }}>
+                                {n}
+                            </Box>
+                        )
+                    })}
+                    {set && gap?.season === season.number && (
+                        <Box
+                            component="button"
+                            type="button"
+                            onClick={() => set(fillSkipped(progress))}
+                            sx={{
+                                ...plainButtonSx, ...pressTextSx,
+                                gridColumn: '1 / -1', justifySelf: 'start', height: 40, fontSize: 13, fontWeight: 700,
+                                textDecoration: 'underline', textUnderlineOffset: '3px',
+                            }}>
+                            {gap.from === gap.to ? `Mark ${gap.to} watched too` : `Mark ${gap.from}–${gap.to} watched too`}
+                        </Box>
+                    )}
+                </Box>
+            </AnimatedHeight>
         </Box>
     )
 }
@@ -515,6 +382,7 @@ function Facts({ title }: { title: MediaTitle }) {
         [title.mediaType === 'movie' ? 'Director' : 'Created by', title.creators],
         ['Cast', title.cast],
     ] as const
+    if (!title.creators.length && !title.cast.length) return null
     return (
         <Box
             component="dl"
@@ -539,84 +407,20 @@ function Facts({ title }: { title: MediaTitle }) {
     )
 }
 
-/** The lists you can add to: where it already is, and Add where it isn't. */
-function YourLists({ lists, entries, onAdd }: { lists: WatchList[]; entries: WatchEntry[]; onAdd: (list: WatchList) => void }) {
-    return (
-        <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <SectionHead title="Your lists" />
-            <Box sx={flatListSx}>
-                {lists.map((l) => {
-                    const entry = entries.find((e) => e.listId === l.id)
-                    return (
-                        <Box key={l.id} sx={{ minHeight: 56, boxSizing: 'border-box', padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
-                            <Box sx={{ minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>{listName(l)}</Box>
-                            {entry ? (
-                                <Box sx={{ flexShrink: 0 }}>
-                                    <SavedTag {...stateTag(entry)} />
-                                </Box>
-                            ) : (
-                                <Box
-                                    component="button"
-                                    type="button"
-                                    aria-label={`Add to ${listName(l)}`}
-                                    onClick={() => onAdd(l)}
-                                    sx={{ ...actionButtonSx, flex: 'none', height: 40, paddingX: 1.5, fontSize: 13, gap: 0.5 }}>
-                                    <IconPlus size={15} stroke={2.4} />
-                                    Add
-                                </Box>
-                            )}
-                        </Box>
-                    )
-                })}
-            </Box>
-        </Box>
-    )
-}
-
-export function TitleDetail({ item, saved, me, people, canEdit, isMember, addTo, entries, onChange, onRate, onAddTo }: {
-    /** Not on this list → a blank to-watch item around the title. */
-    item: WatchItem
-    saved: boolean
-    /** The signed-in person; null while loading. */
-    me: Person | null
-    /** Everyone else on this list. */
-    people: WatchPerson[]
-    /** Whether you can change titles on this list. */
-    canEdit: boolean
-    isMember: boolean
-    /** Your lists to offer; [] hides the section. */
-    addTo: WatchList[]
-    /** Where the title is on your lists. */
-    entries: WatchEntry[]
-    /** Adds the title to this list too, when it isn't there. */
-    onChange: (state: WatchState) => void
-    onRate: (rating: WatchRating | null) => void
-    onAddTo: (list: WatchList) => void
-}) {
+/** `item`: not on this list → a blank To watch item around the title. */
+export function TitleDetail({ isMember, ...props }: ComponentProps<typeof TitleActions> & { isMember: boolean }) {
+    const { item, canEdit, onChange, onRate } = props
     const { title, rating } = item
-    // Movies are never "watching" (see isWatching)
-    const status = item.status === 'watching' && title.mediaType === 'movie' ? 'to_watch' : item.status
-    const statusRow = <Status item={item} saved={saved} canEdit={canEdit} onChange={onChange} onRate={onRate} />
-    const followsEpisodes = saved && title.mediaType === 'tv' && status !== 'watched'
+    const providers = title.providers.slice(0, 3)
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', maxWidth: 450, padding: 2, boxSizing: 'border-box' }}>
-            <Hero title={title}>
-                {saved && status !== 'to_watch' && (
-                    <Ratings
-                        me={me}
-                        value={rating}
-                        people={people}
-                        ratings={item.ratings}
-                        onRate={isMember || rating ? onRate : undefined}
-                    />
-                )}
-            </Hero>
-            {!followsEpisodes && statusRow}
+            <Hero title={title} />
+            <TitleActions {...props} onRate={isMember || rating ? onRate : undefined} />
+            <RatingsLine title={title}>
+                {providers.length > 0 && providers.map((name) => <ProviderLogo key={name} name={name} size={30} />)}
+            </RatingsLine>
+            {title.overview && <Overview text={title.overview} />}
             {title.seasons.length > 0 && <Episodes item={item} onChange={canEdit ? onChange : undefined} />}
-            {followsEpisodes && statusRow}
-            {addTo.length > 0 && <YourLists lists={addTo} entries={entries} onAdd={onAddTo} />}
-            <Links title={title} />
-            {title.overview && <Box sx={{ fontSize: 14, lineHeight: 1.5 }}>{title.overview}</Box>}
             <Facts title={title} />
         </Box>
     )
