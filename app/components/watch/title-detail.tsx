@@ -21,8 +21,8 @@ import { TitleActions } from './title-actions'
 import { CheckBox, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, SectionHead } from './watch-bits'
 import { ProviderLink } from './watch-logos'
 
-/** How far the cover reaches up, over the seats and a bit of the trailer. */
-const OVERLAP = 66
+/** How far the cover reaches up: over the seats, clear of the trailer. */
+const OVERLAP = 52
 const COVER = 100
 
 /** The trailer's own picture; YouTube has the large one for most videos and

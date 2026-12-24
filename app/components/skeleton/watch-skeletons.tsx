@@ -76,14 +76,14 @@ export function WatchListSkeleton() {
 export function TitleDetailSkeleton() {
     return (
         <Box sx={{ ...columnSx, maxWidth: 450 }}>
-            {/* The trailer, with the cover over its edge */}
+            {/* The trailer, with the cover over the seats below it */}
             <TheaterScreen>
                 <Box sx={{ backgroundColor: colors.primaryWhite }}>
                     <Bone width="auto" height="auto" sx={{ aspectRatio: '2 / 1', borderRadius: 0 }} />
                 </Box>
             </TheaterScreen>
             <Box sx={{ display: 'flex', gap: 2 }}>
-                <ChromeBox width={100} height={150} sx={{ position: 'relative', flexShrink: 0, boxSizing: 'border-box', marginTop: '-66px' }} />
+                <ChromeBox width={100} height={150} sx={{ position: 'relative', flexShrink: 0, boxSizing: 'border-box', marginTop: '-52px' }} />
                 <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
                     <TextBone fontSize={28} lineHeight={1.05} width="80%" />
                     <TextBone fontSize={14} width="50%" />
