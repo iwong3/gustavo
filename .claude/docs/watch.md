@@ -17,6 +17,8 @@ Games, so pages and data don't depend on it.
   seasons, cast, trailer, US streaming. **OMDb** (`lib/watch/omdb.ts`,
   `OMDB_API_KEY`): IMDb + Rotten Tomatoes scores by IMDb id. OMDb never blocks
   anything: no key, limit reached or unknown title just means no scores.
+- **Wikidata** (`lib/watch/wikidata.ts`, free, no key): where the title is on each
+  streaming service (`servicePaths`), fetched with the scores and as optional.
 - **Refresh** (`lib/watch/titles.ts`): opening a title shows what's saved, always
   fetches it again, and updates the page and its rows. Lists never refresh
   (OMDb allows 1,000 lookups a day), except on opening Watch
@@ -144,6 +146,10 @@ Games, so pages and data don't depend on it.
   streaming services. Services' come from TMDB's list of all of them
   (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name. One per
   service (`oneOfEach`): TMDB also lists price tiers and channels sold through Amazon.
+- **A title page's streaming logos open the app** (`ProviderLink`, `serviceLink`): the title there if
+  Wikidata knows it, else the service. Tried on a phone: Netflix only opens from its own link
+  (`nflx://`); Hulu and Apple TV only from the web link; Prime Video opens but never at the title
+  (`aiv://`). Peacock's title links need an id Wikidata lacks. Logos elsewhere aren't links: the row or poster is.
 - **List color** (list form, `LIST_COLORS`): the holes of the film strip its
   covers sit on (Lists page; swipe it sideways for the rest of the titles), the header chip, progress. Set once with `listTintSx`, used as `LIST_TINT`.
 

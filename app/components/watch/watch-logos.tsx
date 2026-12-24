@@ -5,9 +5,12 @@ import { Box } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { colors, watchColors } from '@/lib/colors'
+import { colors, pressIconSx, watchColors } from '@/lib/colors'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
+import { serviceLink } from '@/lib/watch/services'
+import type { MediaTitle } from '@/lib/watch/types'
 import { fetchProviderLogos } from 'utils/api'
+import { openApp } from 'utils/open-app'
 
 /** Letters from Simple Icons (CC0), on IMDb's yellow. */
 export function ImdbLogo({ height = 15 }: { height?: number }) {
@@ -68,5 +71,31 @@ export function ProviderLogo({ name, size = 20, onCover = false }: {
             onError={() => setFailed(true)}
             style={{ display: 'block', flexShrink: 0, borderRadius: size > 24 ? 6 : 4 }}
         />
+    )
+}
+
+/** The logo, opening the title on that service, or just the service. */
+export function ProviderLink({ name, title, size }: { name: string; title: MediaTitle; size: number }) {
+    const link = serviceLink(name, title.servicePaths)
+    const logo = <ProviderLogo name={name} size={size} />
+    if (!link) return logo
+    const { service, web, app } = link
+    return (
+        <Box
+            component="a"
+            href={web}
+            target="_blank"
+            rel="noopener"
+            aria-label={`Open ${service}`}
+            onClick={(e) => {
+                // Computers have no app to open
+                if (!app || !window.matchMedia('(pointer: coarse)').matches) return
+                e.preventDefault()
+                openApp(app, web)
+            }}
+            // A bigger tap area that takes no more room
+            sx={{ ...pressIconSx, display: 'block', padding: '7px 3.5px', margin: '-7px -3.5px', color: 'inherit', textDecoration: 'none' }}>
+            {logo}
+        </Box>
     )
 }

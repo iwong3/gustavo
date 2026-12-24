@@ -34,6 +34,9 @@ export type TitleSearchResult = {
     posterPath: string | null
 }
 
+/** Where a title's page is on each service, as a path on its site. */
+export type ServicePaths = Partial<Record<'netflix' | 'hulu' | 'disney' | 'hbo' | 'apple', string>>
+
 /** Everything we keep about a movie or show (media_titles). */
 export type MediaTitle = TitleSearchResult & {
     imdbId: string | null
@@ -45,6 +48,8 @@ export type MediaTitle = TitleSearchResult & {
     cast: string[]
     trailerKey: string | null
     providers: string[]
+    /** Null = not known (yet); titles saved on the device before Dec 2026 lack it. */
+    servicePaths?: ServicePaths | null
     imdbRating: number | null
     rtScore: number | null
 }

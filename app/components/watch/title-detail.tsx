@@ -19,7 +19,7 @@ import { useToday } from 'hooks/use-today'
 import { TheaterScreen } from './marquee'
 import { TitleActions } from './title-actions'
 import { CheckBox, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, SectionHead } from './watch-bits'
-import { ProviderLogo } from './watch-logos'
+import { ProviderLink } from './watch-logos'
 
 /** How far the cover reaches up, over the seats and a bit of the trailer. */
 const OVERLAP = 66
@@ -424,7 +424,7 @@ export function TitleDetail({ isMember, ...props }: ComponentProps<typeof TitleA
             <Hero title={title} />
             <TitleActions {...props} onRate={isMember || rating ? onRate : undefined} />
             <RatingsLine title={title}>
-                {providers.length > 0 && providers.map((name) => <ProviderLogo key={name} name={name} size={30} />)}
+                {providers.length > 0 && providers.map((name) => <ProviderLink key={name} name={name} title={title} size={30} />)}
             </RatingsLine>
             {title.overview && <Overview text={title.overview} />}
             {title.seasons.length > 0 && <Episodes item={item} onChange={canEdit ? onChange : undefined} />}
