@@ -110,7 +110,8 @@ export const watchColors = {
     lampRay: '255 214 138',
     /** Lettering on a sign that isn't lit. */
     unlit: '#9a8f80',
-    /** The far row of theater seats; the near one is `sign`. */
+    /** The far row of theater seats (the near one is `sign`), and the channel
+     *  Now showing's bulbs sit in. */
     farSeat: '#4c0b07',
     film: '#2b1d12',
     /** Between the sign's rows. */
