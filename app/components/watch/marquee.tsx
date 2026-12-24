@@ -1,7 +1,6 @@
 'use client'
 
-/** Watch's theater look: signs with bulbs, posters under picture lamps, and
- *  a trailer on the screen of a dark theater. */
+/** Watch's theater look: signs with bulbs, and posters under picture lamps. */
 import { Box } from '@mui/material'
 import type { ReactNode } from 'react'
 
@@ -86,24 +85,6 @@ export function Marquee({ title, kind, children }: {
                 {children}
                 <Bulbs last />
             </Box>
-        </Box>
-    )
-}
-
-const seat = (x: number, y: number, fill: string) =>
-    `<path d='M${x - 18} 60V${y + 8}q0-8 8-8h20q8 0 8 8V60z' fill='${fill}' stroke='${colors.primaryBlack}'/>`
-/** Two rows seen from behind, the near one between the seats of the far one. */
-const SEATS = svgUrl(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='42' height='48'>${seat(0, 12, watchColors.farSeat)}${seat(42, 12, watchColors.farSeat)}${seat(21, 27, watchColors.sign)}</svg>`
-)
-
-/** A screen in a dark theater, from the back rows; edge to edge at the top of
- *  a page. */
-export function TheaterScreen({ children }: { children: ReactNode }) {
-    return (
-        <Box sx={{ margin: '-16px -16px 0', padding: '14px 24px 0', borderBottom: HAIRLINE, backgroundColor: watchColors.night }}>
-            <Box sx={{ border: `2px solid ${watchColors.lamplight}` }}>{children}</Box>
-            <Box aria-hidden sx={{ height: 48, marginX: '-24px', backgroundImage: SEATS, backgroundRepeat: 'repeat-x', backgroundPosition: 'center top' }} />
         </Box>
     )
 }

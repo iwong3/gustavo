@@ -6,7 +6,8 @@ import { usePathname } from 'next/navigation'
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
 import { colors, watchColors } from '@/lib/colors'
-import { LitFrame, Marquee, TheaterScreen } from 'components/watch/marquee'
+import { LitFrame, Marquee } from 'components/watch/marquee'
+import { TheaterScreen } from 'components/watch/theater'
 import { littleSignSx, STUD_LINE_PADDING, studLineSx, ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
@@ -83,7 +84,7 @@ export function TitleDetailSkeleton() {
                 </Box>
             </TheaterScreen>
             <Box sx={{ display: 'flex', gap: 2 }}>
-                <ChromeBox width={100} height={150} sx={{ position: 'relative', flexShrink: 0, boxSizing: 'border-box', marginTop: '-52px' }} />
+                <ChromeBox width={100} height={150} sx={{ position: 'relative', flexShrink: 0, boxSizing: 'border-box', marginTop: '-52px', marginLeft: '14px' }} />
                 <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
                     <TextBone fontSize={28} lineHeight={1.05} width="80%" />
                     <TextBone fontSize={14} width="50%" />

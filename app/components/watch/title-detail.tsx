@@ -16,7 +16,7 @@ import type { MediaTitle, Progress, Season, WatchItem, WatchState } from '@/lib/
 import { AnimatedHeight } from 'components/animated-height'
 import { useToday } from 'hooks/use-today'
 
-import { TheaterScreen } from './marquee'
+import { TheaterScreen } from './theater'
 import { TitleActions } from './title-actions'
 import { CheckBox, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, SectionHead } from './watch-bits'
 import { ProviderLink } from './watch-logos'
@@ -100,7 +100,7 @@ function Hero({ title }: { title: MediaTitle }) {
                 </TheaterScreen>
             )}
             <Box component="section" sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
-                <Box sx={{ position: 'relative', flexShrink: 0, marginTop: over ? `-${OVERLAP}px` : 0 }}>
+                <Box sx={{ position: 'relative', flexShrink: 0, ...(over && { marginTop: `-${OVERLAP}px`, marginLeft: '14px' }) }}>
                     <Poster title={title} width={cover} look="raised" />
                 </Box>
                 <Box

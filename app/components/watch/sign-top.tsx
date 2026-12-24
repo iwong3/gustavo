@@ -8,10 +8,10 @@ import { useId } from 'react'
 import { colors, watchColors } from '@/lib/colors'
 
 /** A step of the top: half its width, and how far down it starts. */
-type Step = [halfWidth: number, y: number]
+export type Step = [halfWidth: number, y: number]
 
 /** Wide enough to run off both sides on any screen. */
-const SHOULDER = 3000
+export const SHOULDER = 3000
 
 export const SIGN_TOPS = {
     /** Now showing: a tall peak with Gustavo at the top of it. */
@@ -38,12 +38,12 @@ export const SIGN_TOPS = {
 export type SignKind = keyof typeof SIGN_TOPS
 
 /** The brass lines, in from the edge: how far, and how thick. */
-const INLAYS = [[3.5, 2], [7.5, 1]] as const
-const SHADE = '#2c0503'
+export const INLAYS = [[3.5, 2], [7.5, 1]] as const
+export const SHADE = '#2c0503'
 const INK = '#35100a'
 
 /** The top's outline around x = 0, or a line `inset` inside it. */
-function outline(steps: readonly Step[], height: number, inset = 0) {
+export function outline(steps: readonly Step[], height: number, inset = 0) {
     const s = steps.map(([w, y]) => [w - inset, y + inset])
     const out = [`M${-s[s.length - 1][0]} ${height}`]
     for (let i = s.length - 1; i >= 0; i--) out.push(`V${s[i][1]}H${i ? -s[i - 1][0] : s[0][0]}`)
