@@ -9,7 +9,7 @@ import { Box } from '@mui/material'
 import { IconBookmark, IconCheck, IconChecks, IconList, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
-import { colors, pressIconSx, watchColors } from '@/lib/colors'
+import { colors, watchColors } from '@/lib/colors'
 import { canEditTitles, listName } from '@/lib/watch/data'
 import { dayText, kindText } from '@/lib/watch/list'
 import { titleSlug } from '@/lib/watch/state'
@@ -22,7 +22,7 @@ import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
 import { ListChecks } from './list-checks'
-import { HAIRLINE, plainButtonSx, RatingCells, roundSx, Ticket, ticketListSx } from './watch-bits'
+import { HAIRLINE, plainButtonSx, pressRoundSx, RatingCells, roundSx, Ticket, ticketListSx } from './watch-bits'
 import { WhenWatched } from './when-watched'
 
 /** Adding to Watched, from the results. */
@@ -98,7 +98,7 @@ function AddButton({ label, on, Icon, text, expanded, onClick }: {
             onClick={onClick}
             sx={{
                 ...plainButtonSx,
-                ...pressIconSx,
+                ...pressRoundSx,
                 width: 68,
                 flexShrink: 0,
                 display: 'flex',
@@ -110,7 +110,7 @@ function AddButton({ label, on, Icon, text, expanded, onClick }: {
                 {on ? <Icon size={21} stroke={2.2} /> : <IconPlus size={21} stroke={1.9} />}
             </Box>
             <Reveal open={!!text}>
-                <Box sx={{ paddingTop: '3px', fontSize: 12, fontWeight: 700, lineHeight: '15px', textAlign: 'center' }}>{text}</Box>
+                <Box sx={{ paddingTop: '5px', fontSize: 12, fontWeight: 700, lineHeight: '15px', textAlign: 'center' }}>{text}</Box>
             </Reveal>
         </Box>
     )

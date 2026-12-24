@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
 import { colors, watchColors } from '@/lib/colors'
-import { Marquee } from 'components/watch/marquee'
+import { Marquee, TheaterScreen } from 'components/watch/marquee'
 import { ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
@@ -83,7 +83,11 @@ export function TitleDetailSkeleton() {
     return (
         <Box sx={{ ...columnSx, maxWidth: 450 }}>
             {/* The trailer, with the cover over its edge */}
-            <Bone width="auto" height="auto" sx={{ aspectRatio: '2 / 1', margin: '-16px -16px 0', borderRadius: 0 }} />
+            <TheaterScreen>
+                <Box sx={{ backgroundColor: colors.primaryWhite }}>
+                    <Bone width="auto" height="auto" sx={{ aspectRatio: '2 / 1', borderRadius: 0 }} />
+                </Box>
+            </TheaterScreen>
             <Box sx={{ display: 'flex', gap: 2 }}>
                 <ChromeBox width={100} height={150} sx={{ position: 'relative', flexShrink: 0, boxSizing: 'border-box', marginTop: '-66px' }} />
                 <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
@@ -94,8 +98,8 @@ export function TitleDetailSkeleton() {
             </Box>
             <Box sx={{ display: 'flex', gap: 1.75 }}>
                 {[0, 1].map((i) => (
-                    <Box key={i} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
-                        <ChromeBox width={44} height={44} sx={{ boxShadow: 'none', boxSizing: 'border-box', borderRadius: '50%' }} />
+                    <Box key={i} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '7px' }}>
+                        <ChromeBox width={44} height={44} sx={{ boxSizing: 'border-box', borderRadius: '50%' }} />
                         <TextBone fontSize={12} width={50} />
                     </Box>
                 ))}

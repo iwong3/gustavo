@@ -7,7 +7,7 @@ import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'
 import Link from 'next/link'
 import { memo, useEffect, useState } from 'react'
 
-import { colors, pressIconSx, pressRowSx, watchColors } from '@/lib/colors'
+import { colors, pressRowSx, watchColors } from '@/lib/colors'
 import { filterToWatch, genresOf, isToWatch, isWatching, resumeText, runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
 import { nextEpisode, seasonUnderway, tapEpisode, watchedInSeason, withProgress } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
@@ -18,7 +18,7 @@ import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
 import { LitFrame, Marquee } from './marquee'
-import { Chip, EmptyNote, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, Scores } from './watch-bits'
+import { Chip, EmptyNote, HAIRLINE, LIST_TINT, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
 import { ProviderLogo } from './watch-logos'
 import { useWatchViewStore } from './watch-view-store'
 
@@ -46,7 +46,7 @@ function SeenButton({ label, onClick }: { label: string; onClick: () => void }) 
             }}
             sx={{
                 ...plainButtonSx,
-                ...pressIconSx,
+                ...pressRoundSx,
                 alignSelf: 'stretch',
                 width: 58,
                 flexShrink: 0,
@@ -54,19 +54,7 @@ function SeenButton({ label, onClick }: { label: string; onClick: () => void }) 
                 alignItems: 'center',
                 justifyContent: 'center',
             }}>
-            <Box
-                sx={{
-                    width: 38,
-                    height: 38,
-                    boxSizing: 'border-box',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    border: HAIRLINE,
-                    borderRadius: '50%',
-                    backgroundColor: lit ? colors.primaryYellow : colors.primaryWhite,
-                    transition: 'background-color 0.15s',
-                }}>
+            <Box sx={{ ...roundSx(lit), width: 38, height: 38 }}>
                 <IconCheck size={19} stroke={2} />
             </Box>
         </Box>

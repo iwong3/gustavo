@@ -6,7 +6,7 @@ import { Box } from '@mui/material'
 import { IconCheck, IconPlayerPlay } from '@tabler/icons-react'
 import { type ComponentProps, useEffect, useRef, useState } from 'react'
 
-import { colors, hardShadow, pressIconSx, pressShadowSx, pressTextSx } from '@/lib/colors'
+import { colors, hardShadow, pressShadowSx, pressTextSx } from '@/lib/colors'
 import { runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
 import {
     fillSkipped, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes, watchedCount, watchedInSeason,
@@ -16,11 +16,12 @@ import type { MediaTitle, Progress, Season, WatchItem, WatchState } from '@/lib/
 import { AnimatedHeight } from 'components/animated-height'
 import { useToday } from 'hooks/use-today'
 
+import { TheaterScreen } from './marquee'
 import { TitleActions } from './title-actions'
 import { CheckBox, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, SectionHead } from './watch-bits'
 import { ProviderLogo } from './watch-logos'
 
-/** How far the cover reaches up over the trailer. */
+/** How far the cover reaches up, over the seats and a bit of the trailer. */
 const OVERLAP = 66
 const COVER = 100
 
@@ -40,8 +41,6 @@ function TrailerStill({ videoKey }: { videoKey: string }) {
                 'position': 'relative',
                 'display': 'block',
                 'aspectRatio': '2 / 1',
-                'margin': '-16px -16px 0',
-                'borderBottom': HAIRLINE,
                 'backgroundColor': LIST_TINT,
                 'color': colors.primaryBlack,
                 'overflow': 'hidden',
@@ -95,7 +94,11 @@ function Hero({ title }: { title: MediaTitle }) {
     const cover = over ? COVER : 124
     return (
         <>
-            {title.trailerKey && <TrailerStill key={title.trailerKey} videoKey={title.trailerKey} />}
+            {title.trailerKey && (
+                <TheaterScreen>
+                    <TrailerStill key={title.trailerKey} videoKey={title.trailerKey} />
+                </TheaterScreen>
+            )}
             <Box component="section" sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
                 <Box sx={{ position: 'relative', flexShrink: 0, marginTop: over ? `-${OVERLAP}px` : 0 }}>
                     <Poster title={title} width={cover} shadow />
@@ -186,7 +189,9 @@ function SeasonPicker({ seasons, progress, value, onPick }: {
                 'display': 'flex',
                 'gap': 0.75,
                 'marginX': -2,
-                'paddingX': 2,
+                // Room for the shadows, which scrolling would cut off
+                'marginBottom': '-2px',
+                'padding': '0 18px 2px 16px',
                 'overflowX': 'auto',
                 'overscrollBehaviorX': 'contain',
                 'scrollbarWidth': 'none',
@@ -205,6 +210,8 @@ function SeasonPicker({ seasons, progress, value, onPick }: {
                         onClick={() => onPick(s.number)}
                         sx={{
                             ...plainButtonSx,
+                            ...hardShadow,
+                            ...pressShadowSx,
                             'flex': '1 0 54px',
                             'height': 40,
                             'boxSizing': 'border-box',
@@ -214,11 +221,8 @@ function SeasonPicker({ seasons, progress, value, onPick }: {
                             'gap': 0.5,
                             'fontSize': 14,
                             'fontWeight': on ? 700 : 500,
-                            'border': HAIRLINE,
                             'borderRadius': '4px',
                             'backgroundColor': on ? colors.primaryYellow : colors.primaryWhite,
-                            'transition': 'transform 0.1s',
-                            '&:active': { transform: 'scale(0.96)' },
                         }}>
                         {done && <IconCheck size={14} stroke={2.6} />}S{s.number}
                     </Box>
@@ -241,8 +245,12 @@ function SeasonBox({ season, seen, onClick }: { season: Season; seen: number; on
             aria-label={`All of season ${season.number} watched`}
             onClick={onClick}
             sx={{
-                ...plainButtonSx, ...pressIconSx,
+                ...plainButtonSx,
                 'width': 44, 'height': 44, 'marginLeft': '-9px', 'display': 'flex', 'alignItems': 'center', 'justifyContent': 'center',
+                ...(onClick && {
+                    '& > div': { ...hardShadow, transition: pressShadowSx.transition },
+                    '&:active > div': pressShadowSx['&:active'],
+                }),
                 '&:disabled': { cursor: 'default', color: 'inherit' },
             }}>
             <CheckBox state={all ? 'on' : seen > 0 ? 'some' : 'off'} />
@@ -324,7 +332,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                 <Box sx={{ fontSize: 13, fontWeight: 500 }}>{seen} of {season.episodes}</Box>
             </Box>
             <AnimatedHeight>
-                {/* Room for the shadow under the one up next */}
+                {/* Room for the shadows at the edges */}
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 0.75, padding: '0 2px 2px 0' }}>
                     {Array.from({ length: season.episodes }, (_, i) => i + 1).map((n) => {
                         const done = isEpisodeSeen(progress, season.number, n)
@@ -349,10 +357,9 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                                     'border': HAIRLINE,
                                     'borderRadius': '4px',
                                     'backgroundColor': done ? colors.primaryYellow : colors.primaryWhite,
-                                    'boxShadow': current ? `2px 2px 0px ${colors.primaryBlack}` : 'none',
-                                    'transition': 'transform 0.1s',
-                                    '&:active': { transform: 'scale(0.94)' },
-                                    '&:disabled': { cursor: 'default', transform: 'none', color: 'inherit' },
+                                    // Just looking, there's nothing to press
+                                    ...(set && { ...hardShadow, ...pressShadowSx }),
+                                    '&:disabled': { cursor: 'default', color: 'inherit' },
                                 }}>
                                 {n}
                             </Box>
