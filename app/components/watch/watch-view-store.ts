@@ -11,7 +11,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 
 import { type SortDir, sortStart, type ToWatchPicks, type ToWatchSort, type WatchedPicks, type WatchedSort } from '@/lib/watch/list'
-import type { MediaTitle, WatchEntry } from '@/lib/watch/types'
+import type { MediaTitle, MediaType, WatchEntry } from '@/lib/watch/types'
 import { type SidePagerState, sidePagerSlice } from 'components/side-pager/side-pager-store'
 
 export type WatchSide = 'to_watch' | 'watched'
@@ -22,7 +22,8 @@ export type WatchSide = 'to_watch' | 'watched'
 export type Asking = { slug: string; title: MediaTitle; before: WatchEntry[]; season?: number }
 
 type ToWatchFilters = ToWatchPicks & { sort: ToWatchSort; dir: SortDir }
-type WatchedFilters = WatchedPicks & { sort: WatchedSort; dir: SortDir }
+/** `kind`: null until one's picked (`watchedKind`). */
+type WatchedFilters = Omit<WatchedPicks, 'kind'> & { kind: MediaType | null; sort: WatchedSort; dir: SortDir }
 
 type WatchViewStore = SidePagerState<WatchSide> & {
     toWatch: ToWatchFilters
@@ -32,7 +33,7 @@ type WatchViewStore = SidePagerState<WatchSide> & {
     /** Picking the one it's sorted by flips its direction. */
     pickToWatchSort: (sort: ToWatchSort) => void
     pickWatchedSort: (sort: WatchedSort) => void
-    /** No filters, and the usual order. */
+    /** No filters, and the usual order. Watched stays on movies or TV. */
     resetToWatch: () => void
     resetWatched: () => void
     /** The side's filter/sort menu is up, in its place. */
@@ -56,7 +57,7 @@ type WatchViewStore = SidePagerState<WatchSide> & {
 
 const NO_FILTERS = {
     toWatch: { kinds: [], genres: [], services: [], sort: 'added', dir: 'desc' },
-    watched: { kinds: [], ratings: [], sort: 'date', dir: 'desc' },
+    watched: { kind: null, ratings: [], sort: 'date', dir: 'desc' },
 } satisfies Pick<WatchViewStore, 'toWatch' | 'watched'>
 
 /** What picking `sort` does to the way it's sorted now. */
@@ -75,7 +76,7 @@ export const useWatchViewStore = create<WatchViewStore>((set) => ({
     pickToWatchSort: (sort) => set((s) => ({ toWatch: { ...s.toWatch, ...picked(s.toWatch, sort) } })),
     pickWatchedSort: (sort) => set((s) => ({ watched: { ...s.watched, ...picked(s.watched, sort) } })),
     resetToWatch: () => set({ toWatch: NO_FILTERS.toWatch }),
-    resetWatched: () => set({ watched: NO_FILTERS.watched }),
+    resetWatched: () => set((s) => ({ watched: { ...NO_FILTERS.watched, kind: s.watched.kind } })),
     refining: false,
     setRefining: (refining) => set({ refining }),
     search: '',
@@ -108,7 +109,7 @@ export function useResetWatchSide(pathname: string) {
 export const useRefineCount = (side: WatchSide) =>
     useWatchViewStore(({ toWatch, watched }) => {
         const { sort, dir } = side === 'watched' ? watched : toWatch
-        const picks = side === 'watched' ? [watched.kinds, watched.ratings] : [toWatch.kinds, toWatch.genres, toWatch.services]
+        const picks = side === 'watched' ? [watched.ratings] : [toWatch.kinds, toWatch.genres, toWatch.services]
         const usual = NO_FILTERS[side === 'watched' ? 'watched' : 'toWatch']
         return picks.reduce((n, p) => n + p.length, 0) + (sort === usual.sort && dir === usual.dir ? 0 : 1)
     })

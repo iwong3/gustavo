@@ -9,7 +9,7 @@ import { type ReactNode, useState } from 'react'
 
 import { limelight } from '@/fonts/watch'
 import { colors, watchColors } from '@/lib/colors'
-import { filterToWatch, filterWatched, genresOf, isToWatch, servicesOf, type SortDir, TO_WATCH_SORTS, type ToWatchSort, WATCHED_SORTS, type WatchedSort } from '@/lib/watch/list'
+import { filterToWatch, filterWatched, genresOf, isToWatch, servicesOf, type SortDir, TO_WATCH_SORTS, type ToWatchSort, WATCHED_SORTS, type WatchedSort, watchedKind } from '@/lib/watch/list'
 import type { MediaType, WatchItem, WatchRating } from '@/lib/watch/types'
 import { AnimatedHeight } from 'components/animated-height'
 import { FilterLine, type FilterPart, OptionCard, OptionRow, RefineButton, type RefineLook, RefineLookContext, RefineSection, RefineShell, SortSection } from 'components/menu/refine-parts'
@@ -220,10 +220,11 @@ export function ToWatchRefinePanel({ items }: { items: WatchItem[] }) {
 }
 
 export function WatchedRefinePanel({ items }: { items: WatchItem[] }) {
-    const { kinds, ratings, sort, dir } = useWatchViewStore((s) => s.watched)
+    const { ratings, sort, dir, ...picks } = useWatchViewStore((s) => s.watched)
     const setWatched = useWatchViewStore((s) => s.setWatched)
     const pickSort = useWatchViewStore((s) => s.pickWatchedSort)
     const watched = items.filter((i) => i.status === 'watched')
+    const kind = watchedKind(watched, picks.kind)
     return (
         <RefineLookContext value={LOOK}>
             <RefineShell>
@@ -236,21 +237,13 @@ export function WatchedRefinePanel({ items }: { items: WatchItem[] }) {
                     onPick={pickSort}
                 />
                 <Picks
-                    label="Type"
-                    options={KINDS}
-                    picked={kinds}
-                    nameOf={(k) => KIND_LABELS[k]}
-                    countOf={(k) => filterWatched(watched, { kinds: [k], ratings }).length}
-                    onPick={(picked) => setWatched({ kinds: picked })}
-                />
-                <Picks
                     label="Rating"
                     options={RATINGS}
                     picked={ratings}
                     nameOf={(r) => RATING_LABELS[r]}
                     // As wide as the two thumbs, so the names line up
                     leadOf={(r) => <Box sx={{ width: 23, display: 'flex', justifyContent: 'center' }}><RatingIcon rating={r} size={16} /></Box>}
-                    countOf={(r) => filterWatched(watched, { kinds, ratings: [r] }).length}
+                    countOf={(r) => filterWatched(watched, { kind, ratings: [r] }).length}
                     onPick={(picked) => setWatched({ ratings: picked })}
                 />
             </RefineShell>
@@ -309,16 +302,15 @@ export function ToWatchFilterLine({ count, saved }: { count: number; saved: Watc
     )
 }
 
-/** Above the watched list. */
+/** Above the watched list. `total`: all the movies, or all the shows. */
 export function WatchedFilterLine({ count, total }: { count: number; total: number }) {
-    const { kinds, ratings, sort, dir } = useWatchViewStore((s) => s.watched)
+    const { ratings, sort, dir } = useWatchViewStore((s) => s.watched)
     const resetWatched = useWatchViewStore((s) => s.resetWatched)
     return (
         <WhatsOn
             look={LOOK}
             parts={[
                 ...sortPart(sort, dir, 'date'),
-                ...partOf('kind', kinds.map((k) => KIND_LABELS[k])),
                 ...partOf('rating', ratings.map((r) => RATING_LABELS[r])),
             ]}
             padding="0 0 12px"

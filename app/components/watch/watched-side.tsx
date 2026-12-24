@@ -1,11 +1,11 @@
 'use client'
 
-/** The Watched side: by month, or in one list when sorted another way. */
+/** The Watched side: movies or TV, by month, or in one list when sorted another way. */
 import { Box } from '@mui/material'
 import { memo } from 'react'
 
 import { colors } from '@/lib/colors'
-import { dayText, filterWatched, groupByMonth, kindText, partSeenText, seasonsText, sortWatched, yearsText } from '@/lib/watch/list'
+import { dayText, filterWatched, groupByMonth, kindText, partSeenText, seasonsText, sortWatched, watchedKind, yearsText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
@@ -15,6 +15,7 @@ import { localDateString } from 'utils/time'
 import { EmptyNote, PeopleStickers, RATING_LABELS, RatingIcon, RatingsLine, SectionHead, Ticket, ticketListSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 import { WatchedFilterLine } from './watch-refine'
+import { WatchedKindSwitch } from './watched-kind-switch'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -61,9 +62,12 @@ const WatchedRow = memo(function WatchedRow({ item, people, inMonth }: {
 export function WatchedSide({ items, people }: { items: WatchItem[]; people: WatchPerson[] | null }) {
     const titleHref = useTitleHref()
     const filters = useWatchViewStore((s) => s.watched)
-    const { sort, dir } = filters
+    const setWatched = useWatchViewStore((s) => s.setWatched)
+    const { sort, dir, ratings } = filters
     const watched = items.filter((i) => i.status === 'watched')
-    const shown = filterWatched(watched, filters)
+    const kind = watchedKind(watched, filters.kind)
+    const total = filterWatched(watched, { kind, ratings: [] }).length
+    const shown = filterWatched(watched, { kind, ratings })
     // Months only make sense by date; anything else is one list
     const groups = sort === 'date' ? groupByMonth(shown, dir) : [{ key: null, items: sortWatched(shown, sort, dir) }]
     const limit = useProgressiveCount(shown.length)
@@ -74,9 +78,14 @@ export function WatchedSide({ items, people }: { items: WatchItem[]; people: Wat
 
     return (
         <Box>
-            <WatchedFilterLine count={shown.length} total={watched.length} />
+            <Box sx={{ marginBottom: 2 }}>
+                <WatchedKindSwitch kind={kind} onPick={(picked) => setWatched({ kind: picked })} />
+            </Box>
+            <WatchedFilterLine count={shown.length} total={total} />
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {shown.length === 0 && <EmptyNote>Nothing matches these filters</EmptyNote>}
+                {shown.length === 0 && (
+                    <EmptyNote>{total > 0 ? 'Nothing matches these filters' : `No ${kind === 'tv' ? 'shows' : 'movies'} watched yet`}</EmptyNote>
+                )}
                 {groups.map((g, i) => {
                     // `limit` counts rows across months
                     const before = groups.slice(0, i).reduce((n, x) => n + x.items.length, 0)
