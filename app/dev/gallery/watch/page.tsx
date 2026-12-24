@@ -15,6 +15,7 @@ import { RatePromptBar } from 'components/watch/rate-prompt'
 import { SearchResults } from 'components/watch/search-results'
 import { TitleDetail } from 'components/watch/title-detail'
 import { ToWatchSide } from 'components/watch/to-watch-side'
+import { WatchSearchField } from 'components/watch/watch-search'
 import { WatchedSide } from 'components/watch/watched-side'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
@@ -135,6 +136,9 @@ export default function WatchGallery() {
                     </Specimen>
                 </SpecimenGroup>
                 <SpecimenGroup title="Search and rating">
+                    <Specimen label="Field — tap it for where to search">
+                        <Page><WatchSearchField canAdd several /></Page>
+                    </Specimen>
                     <Specimen label="Results from To watch — Add is one tap">
                         <Page><SearchResults {...search} askWhen={false} onAdd={() => {}} /></Page>
                     </Specimen>

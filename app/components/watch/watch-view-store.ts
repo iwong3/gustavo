@@ -10,7 +10,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 
-import type { ToWatchFilters } from '@/lib/watch/list'
+import type { ToWatchFilters, WatchedSort } from '@/lib/watch/list'
 import type { MediaTitle, MediaType, WatchEntry, WatchRating } from '@/lib/watch/types'
 import { type SidePagerState, sidePagerSlice } from 'components/side-pager/side-pager-store'
 
@@ -21,7 +21,7 @@ export type WatchSide = 'to_watch' | 'watched'
  *  `season`: only that one was finished. */
 export type Asking = { slug: string; title: MediaTitle; listId: string; before: WatchEntry[]; season?: number }
 
-type WatchedFilters = { kind: MediaType | null; rating: WatchRating | null }
+type WatchedFilters = { kind: MediaType | null; rating: WatchRating | null; sort: WatchedSort }
 
 type WatchViewStore = SidePagerState<WatchSide> & {
     toWatch: ToWatchFilters
@@ -31,6 +31,9 @@ type WatchViewStore = SidePagerState<WatchSide> & {
     /** What's typed in the page's search field; '' = the lists show. */
     search: string
     setSearch: (search: string) => void
+    /** Search only your lists, not everything there is. */
+    onlyMine: boolean
+    setOnlyMine: (onlyMine: boolean) => void
     /** Just added: its row lights up for a moment. */
     fresh: string | null
     setFresh: (slug: string | null) => void
@@ -43,7 +46,7 @@ type WatchViewStore = SidePagerState<WatchSide> & {
 
 const NO_FILTERS = {
     toWatch: { kind: null, minImdb: 0, genre: null },
-    watched: { kind: null, rating: null },
+    watched: { kind: null, rating: null, sort: 'date' },
 } satisfies Pick<WatchViewStore, 'toWatch' | 'watched'>
 
 export const useWatchViewStore = create<WatchViewStore>((set) => ({
@@ -55,13 +58,15 @@ export const useWatchViewStore = create<WatchViewStore>((set) => ({
     setWatched: (filters) => set((s) => ({ watched: { ...s.watched, ...filters } })),
     search: '',
     setSearch: (search) => set({ search }),
+    onlyMine: false,
+    setOnlyMine: (onlyMine) => set({ onlyMine }),
     fresh: null,
     setFresh: (fresh) => set({ fresh }),
     asking: null,
     setAsking: (asking) => set({ asking }),
     listId: null,
     openList: (listId) =>
-        set((s) => (s.listId === listId ? s : { listId, ...(s.listId && { ...NO_FILTERS, search: '', fresh: null }) })),
+        set((s) => (s.listId === listId ? s : { listId, ...(s.listId && { ...NO_FILTERS, search: '', onlyMine: false, fresh: null }) })),
 }))
 
 /** A list, or a title opened from one: where the side you're on is kept. */

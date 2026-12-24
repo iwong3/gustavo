@@ -60,11 +60,32 @@ export function genresOf(items: WatchItem[]): string[] {
         .map(([g]) => g)
 }
 
-/** Watched items by month, newest first. key = YYYY-MM ('' = no date). */
-export function groupByMonth(items: WatchItem[]): { key: string; items: WatchItem[] }[] {
-    const sorted = [...items].sort(
+export const WATCHED_SORTS = ['date', 'title', 'imdb', 'rt', 'year'] as const
+export type WatchedSort = (typeof WATCHED_SORTS)[number]
+
+const SORT_NUMBERS = {
+    imdb: (t) => t.imdbRating,
+    rt: (t) => t.rtScore,
+    year: (t) => t.year,
+} satisfies Partial<Record<WatchedSort, (t: MediaTitle) => number | null>>
+
+/** Titles A–Z, everything else highest or newest first; what has no score,
+ *  year or date goes last. Ties: latest watched first. */
+export function sortWatched(items: WatchItem[], sort: WatchedSort): WatchItem[] {
+    const byDate = [...items].sort(
         (a, b) => (b.watchedOn ?? '').localeCompare(a.watchedOn ?? '') || Number(b.id) - Number(a.id)
     )
+    if (sort === 'date') return byDate
+    if (sort === 'title') {
+        return byDate.sort((a, b) => a.title.title.localeCompare(b.title.title, 'en', { sensitivity: 'base', numeric: true }))
+    }
+    const value = SORT_NUMBERS[sort]
+    return byDate.sort((a, b) => (value(b.title) ?? -1) - (value(a.title) ?? -1))
+}
+
+/** Watched items by month, newest first. key = YYYY-MM ('' = no date). */
+export function groupByMonth(items: WatchItem[]): { key: string; items: WatchItem[] }[] {
+    const sorted = sortWatched(items, 'date')
     const groups: { key: string; items: WatchItem[] }[] = []
     for (const item of sorted) {
         const key = item.watchedOn?.slice(0, 7) ?? ''

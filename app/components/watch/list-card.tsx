@@ -1,12 +1,12 @@
 'use client'
 
-/** One list on the Lists page: its covers, name and counts, its people, and
- *  the pin that makes Watch open on it. */
+/** One list on the Lists page: its covers on a strip of film, name and counts,
+ *  its people, and the pin that makes Watch open on it. */
 import { Box } from '@mui/material'
 import { IconPencil, IconPin } from '@tabler/icons-react'
 import Link from 'next/link'
 
-import { cardSx, colors, pressIconSx, pressRowSx } from '@/lib/colors'
+import { cardSx, colors, pressIconSx, pressRowSx, watchColors } from '@/lib/colors'
 import { canEditTitles, canManageList, listName } from '@/lib/watch/data'
 import type { WatchItem, WatchList } from '@/lib/watch/types'
 
@@ -14,6 +14,12 @@ import { Faces, HAIRLINE, LIST_TINT, listTintSx, plainButtonSx, Poster } from '.
 
 const COVERS = 8
 const COVER_WIDTH = 50
+
+const HOLES = `url("data:image/svg+xml,${encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='15' height='7'><rect x='4' width='7' height='7' rx='2'/></svg>"
+)}")`
+/** The film's holes, in the list's colour. `round` fits whole ones to any width. */
+const holesSx = { height: 7, backgroundColor: LIST_TINT, maskImage: HOLES, maskRepeat: 'round no-repeat', maskSize: '15px 7px' } as const
 
 const iconButtonSx = {
     ...plainButtonSx,
@@ -51,24 +57,33 @@ export function ListCard({ list, items, href, pinned, onPin }: {
                 prefetch={false}
                 data-href={href}
                 aria-label={name}
-                sx={{ ...pressRowSx, display: 'block', color: 'inherit', textDecoration: 'none' }}>
+                sx={{
+                    'display': 'block',
+                    'paddingY': '5px',
+                    'color': 'inherit',
+                    'textDecoration': 'none',
+                    'backgroundColor': watchColors.film,
+                    'borderBottom': HAIRLINE,
+                    'transition': 'opacity 0.1s',
+                    '&:active': { opacity: 0.85 },
+                }}>
+                <Box aria-hidden sx={holesSx} />
                 <Box
                     sx={{
-                        height: COVER_WIDTH * 1.5 + 16,
+                        height: COVER_WIDTH * 1.5 + 10,
                         boxSizing: 'border-box',
-                        padding: 1,
+                        paddingX: 1,
                         display: 'flex',
                         alignItems: 'center',
                         gap: 0.75,
                         overflow: 'hidden',
-                        backgroundColor: LIST_TINT,
-                        borderBottom: HAIRLINE,
                     }}>
                     {covers.slice(0, COVERS).map((i) => (
                         <Poster key={i.slug} title={i.title} width={COVER_WIDTH} />
                     ))}
-                    {covers.length === 0 && <Box sx={{ flex: 1, textAlign: 'center', fontSize: 13 }}>Nothing saved yet</Box>}
+                    {covers.length === 0 && <Box sx={{ flex: 1, textAlign: 'center', fontSize: 13, color: watchColors.nightText }}>Nothing saved yet</Box>}
                 </Box>
+                <Box aria-hidden sx={holesSx} />
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', paddingRight: 0.5 }}>
                 <Box
@@ -77,7 +92,7 @@ export function ListCard({ list, items, href, pinned, onPin }: {
                     prefetch={false}
                     data-href={href}
                     tabIndex={-1}
-                    sx={{ flex: 1, minWidth: 0, padding: '10px 8px 10px 12px', color: 'inherit', textDecoration: 'none' }}>
+                    sx={{ ...pressRowSx, flex: 1, minWidth: 0, padding: '10px 8px 10px 12px', color: 'inherit', textDecoration: 'none' }}>
                     <Box sx={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{name}</Box>
                     <Box sx={{ marginTop: 0.5, fontSize: 12, color: colors.primaryBrown }}>{counts.filter(Boolean).join(' · ')}</Box>
                 </Box>

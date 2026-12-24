@@ -69,6 +69,7 @@ export function WatchListView({ listId }: {
     const side = useWatchViewStore((s) => s.side) ?? 'to_watch'
     const searching = useWatchViewStore((s) => s.search.trim() !== '')
     const setSearch = useWatchViewStore((s) => s.setSearch)
+    const setOnlyMine = useWatchViewStore((s) => s.setOnlyMine)
     const fresh = useWatchViewStore((s) => s.fresh)
     const setFresh = useWatchViewStore((s) => s.setFresh)
     const fieldRef = useRef<HTMLInputElement>(null)
@@ -89,10 +90,12 @@ export function WatchListView({ listId }: {
             // Opening a title keeps the search for coming back; leaving Watch
             // ends it. The URL has changed only after this commit.
             setTimeout(() => {
-                if (!window.location.pathname.startsWith('/gustavo/watch')) setSearch('')
+                if (window.location.pathname.startsWith('/gustavo/watch')) return
+                setSearch('')
+                setOnlyMine(false)
             }, 0)
         },
-        [setAsking, setSearch]
+        [setAsking, setSearch, setOnlyMine]
     )
     useEffect(() => {
         if (!fresh) return
@@ -194,6 +197,8 @@ export function WatchListView({ listId }: {
         [list]
     )
 
+    const several = lists.filter((l) => l.role !== null).length > 1
+
     // A Watchlist you run together: no room for names here, so "Watch" + faces
     const together = list ? sharedWith(list) : []
     const header = (
@@ -229,11 +234,12 @@ export function WatchListView({ listId }: {
             {header}
             <PullToRefresh onRefresh={onRefresh} sx={{ minHeight: '100%', width: '100%' }}>
                 <Box sx={{ ...listTintSx(list.color), width: '100%', boxSizing: 'border-box', paddingX: PAD_X, paddingTop: `${PAD_TOP}px`, paddingBottom: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <WatchSearchField inputRef={fieldRef} canAdd={canEdit} />
+                    <WatchSearchField inputRef={fieldRef} canAdd={canEdit} several={several} />
                     {searching ? (
                         <WatchSearchResults
                             items={items}
                             yourItems={yourItems}
+                            several={several}
                             listId={list.id}
                             yours={yours}
                             lists={lists}

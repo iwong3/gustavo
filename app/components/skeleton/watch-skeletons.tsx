@@ -53,19 +53,12 @@ export function WatchListSkeleton() {
             <Box sx={columnSx}>
                 <FieldBone />
                 <Chips widths={[45, 50, 43, 43]} />
-                <TextBone fontSize={16} lineHeight={1.2} width={110} />
-                <Box sx={ticketListSx}>
-                    {[0, 1, 2, 3, 4, 5].map((i) => (
-                        <ChromeBox key={i} sx={{ display: 'flex', overflow: 'hidden' }}>
-                            <Box sx={{ width: 77, flexShrink: 0, backgroundColor: watchColors.film }} />
-                            <Box sx={{ flex: 1, height: 77, boxSizing: 'border-box', padding: '9px 12px' }}>
-                                <TextBone fontSize={15} width="55%" />
-                                <TextBone fontSize={12} width="35%" />
-                                <TextBone fontSize={12} width="45%" />
-                            </Box>
-                        </ChromeBox>
-                    ))}
+                <Box sx={{ height: 36, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <TextBone fontSize={13} width={70} />
+                    <Chips widths={[130]} />
                 </Box>
+                <TextBone fontSize={16} lineHeight={1.2} width={110} />
+                <SearchSkeleton />
             </Box>
         )
     }
@@ -107,7 +100,7 @@ export function TitleDetailSkeleton() {
     )
 }
 
-/** Under the search field, while the first results load. */
+/** Title cards: watched ones, and the first search results. */
 export function SearchSkeleton() {
     return (
         <Box sx={ticketListSx}>
@@ -126,7 +119,7 @@ export function WatchListsSkeleton() {
             <TextBone fontSize={16} lineHeight={1.2} width={80} />
             {[0, 1].map((i) => (
                 <ChromeBox key={i}>
-                    <Box sx={{ height: 91, boxSizing: 'border-box', display: 'flex', gap: 0.75, padding: 1, overflow: 'hidden' }}>
+                    <Box sx={{ height: 110, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 0.75, paddingX: 1, overflow: 'hidden', backgroundColor: watchColors.film }}>
                         {[0, 1, 2, 3, 4, 5].map((n) => (
                             <Bone key={n} width={50} height={75} />
                         ))}

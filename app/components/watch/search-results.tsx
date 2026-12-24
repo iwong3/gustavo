@@ -24,18 +24,22 @@ export type OnAddTitle = (title: TitleSearchResult, watched: { on: string | null
 
 type Tag = { Icon: typeof IconCheck; text: string }
 
+/** "Dec 3", or "Dec 3, 2025" for another year. */
+export function dayText(date: string): string {
+    const thisYear = date.slice(0, 4) === localDateString().slice(0, 4)
+    return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        ...(thisYear ? {} : { year: 'numeric' }),
+    })
+}
+
 export function stateTag(item: Pick<WatchEntry, 'slug' | 'status' | 'watchedOn'>): Tag {
     // Movies are never "watching" (see isWatching)
     if (item.status === 'watching' && item.slug.startsWith('tv-')) return { Icon: IconPlayerPlay, text: 'Watching' }
     if (item.status !== 'watched') return { Icon: IconBookmark, text: 'To watch' }
     if (!item.watchedOn) return { Icon: IconChecks, text: 'Watched' }
-    const thisYear = item.watchedOn.slice(0, 4) === localDateString().slice(0, 4)
-    const day = new Date(`${item.watchedOn}T12:00:00`).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        ...(thisYear ? {} : { year: 'numeric' }),
-    })
-    return { Icon: IconChecks, text: `Watched ${day}` }
+    return { Icon: IconChecks, text: `Watched ${dayText(item.watchedOn)}` }
 }
 
 /** Not here, but on another list of yours: which, and whether you've seen it. */

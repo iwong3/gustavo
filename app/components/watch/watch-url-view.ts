@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
+import { WATCHED_SORTS } from '@/lib/watch/list'
 import { WATCH_RATINGS } from '@/lib/watch/types'
 import { TYPING_DELAY, useUrlView, writeUrl } from 'hooks/use-url-view'
 import { oneOf, withViewParams } from 'utils/view-params'
@@ -18,6 +19,7 @@ export function useWatchUrlView(listId: string | undefined) {
     const toWatch = useWatchViewStore((s) => s.toWatch)
     const watched = useWatchViewStore((s) => s.watched)
     const search = useWatchViewStore((s) => s.search)
+    const onlyMine = useWatchViewStore((s) => s.onlyMine)
     // Opening another list clears the filters, so read the URL after that
     const ready = useWatchViewStore((s) => !!listId && s.listId === listId)
 
@@ -32,6 +34,7 @@ export function useWatchUrlView(listId: string | undefined) {
             'genre': toWatch.genre,
             'watched-type': watched.kind,
             'rating': watched.rating,
+            'sort': watched.sort === 'date' ? null : watched.sort,
         },
         (params) => {
             const { setToWatch, setWatched } = useWatchViewStore.getState()
@@ -44,15 +47,21 @@ export function useWatchUrlView(listId: string | undefined) {
             setWatched({
                 kind: oneOf(params.get('watched-type'), KINDS, null),
                 rating: oneOf(params.get('rating'), WATCH_RATINGS, null),
+                sort: oneOf(params.get('sort'), WATCHED_SORTS, 'date'),
             })
         },
         { ready }
     )
     // After the side: setting that ends a search
-    useUrlView({ q: search.trim() || null }, (params) => useWatchViewStore.getState().setSearch(params.get('q') ?? ''), {
-        ready,
-        delay: TYPING_DELAY,
-    })
+    useUrlView(
+        { q: search.trim() || null, in: onlyMine ? 'yours' : null },
+        (params) => {
+            const { setSearch, setOnlyMine } = useWatchViewStore.getState()
+            setSearch(params.get('q') ?? '')
+            setOnlyMine(params.get('in') === 'yours')
+        },
+        { ready, delay: TYPING_DELAY }
+    )
 }
 
 let pageLoaded = false

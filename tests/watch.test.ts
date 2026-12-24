@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, yearsText } from '../lib/watch/list'
+import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, sortWatched, yearsText } from '../lib/watch/list'
 import { fetchScores, mapScores } from '../lib/watch/omdb'
 import {
     everyEpisode, fillSkipped, keepNames, nextEpisode, seasonToName, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount,
@@ -173,6 +173,21 @@ describe('lists', () => {
             ['2026-12', ['2026-12-19', '2026-12-03']],
             ['2026-11', ['2026-11-08']],
         ])
+    })
+
+    it('sorts watched titles; ones with no score go last, ties by latest watched', () => {
+        const watched = (id: string, name: string, imdbRating: number | null, watchedOn: string | null) =>
+            item({ id, watchedOn, title: title({ title: name, imdbRating }) })
+        const items = [
+            watched('1', 'dune', null, '2026-12-03'),
+            watched('2', 'Élite', 8, null),
+            watched('3', 'Andor', 8, '2026-11-08'),
+            watched('4', 'Fargo', 9.1, '2025-01-01'),
+        ]
+        const ids = (sort: Parameters<typeof sortWatched>[1]) => sortWatched(items, sort).map((i) => i.id)
+        expect(ids('date')).toEqual(['1', '3', '4', '2'])
+        expect(ids('title')).toEqual(['3', '1', '2', '4'])
+        expect(ids('imdb')).toEqual(['4', '3', '2', '1'])
     })
 
     it('finds saved titles by any words, accents aside, names starting with it first', () => {
