@@ -16,8 +16,8 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { GrandMarquee, LitFrame, LitWord, Marquee } from './marquee'
-import { EmptyNote, HAIRLINE, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
+import { LitFrame, LitWord, Marquee } from './marquee'
+import { EmptyNote, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
 import { ImdbLogo, ProviderLogo } from './watch-logos'
 import { useWatchViewStore } from './watch-view-store'
 
@@ -60,6 +60,9 @@ function SeenButton({ label, onClick }: { label: string; onClick: () => void }) 
     )
 }
 
+const ROW_POSTER = 64
+const ROW_GAP = 12
+
 /** One you're watching: the episode you're on, and a one-tap "seen it". */
 function ShowingRow({ item, onUpdate }: {
     item: WatchItem
@@ -81,24 +84,24 @@ function ShowingRow({ item, onUpdate }: {
                 href={href}
                 prefetch={false}
                 data-href={href}
-                sx={{ ...pressRowSx, flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '11px', padding: '8px 9px', color: 'inherit', textDecoration: 'none' }}>
-                <Poster title={title} width={64} shadow />
-                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                sx={{ ...pressRowSx, flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: `${ROW_GAP}px`, padding: `10px 9px 10px ${ROW_GAP}px`, color: 'inherit', textDecoration: 'none' }}>
+                <Poster title={title} width={ROW_POSTER} look="soft" />
+                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <Box sx={{ fontSize: 17, fontWeight: 900, lineHeight: '20px', overflowWrap: 'anywhere' }}>{title.title}</Box>
                     {season && next && (
                         <>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 13, lineHeight: '18px', color: colors.primaryBrown, whiteSpace: 'nowrap' }}>
-                                <Box component="b" sx={{ flexShrink: 0, padding: '0 5px', border: HAIRLINE, borderRadius: '3px', backgroundColor: colors.primaryYellow, fontSize: 12, lineHeight: '16px', color: colors.primaryBlack }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 13, lineHeight: '20px', color: colors.primaryBrown, whiteSpace: 'nowrap' }}>
+                                <Box component="b" sx={{ flexShrink: 0, padding: '0 6px', borderRadius: '5px', backgroundColor: colors.primaryYellow, fontSize: 12, lineHeight: '20px', color: colors.primaryBlack }}>
                                     S{next.season} E{next.episode}
                                 </Box>
                                 <Box sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || 'Up next'}</Box>
                             </Box>
                             {/* A set width for the count, so every row's bar is the same */}
                             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 34px', gap: '8px', alignItems: 'center', lineHeight: '14px', color: colors.primaryBrown }}>
-                                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.primaryWhite }}>
+                                <Box sx={{ height: 5, borderRadius: '3px', overflow: 'hidden', backgroundColor: 'rgb(9 4 1 / 0.1)' }}>
                                     <Box
                                         style={{ width: `${(seen / season.episodes) * 100}%` }}
-                                        sx={{ height: '100%', boxSizing: 'border-box', borderRight: seen ? HAIRLINE : 'none', backgroundColor: colors.primaryYellow, transition: 'width 0.25s ease-out' }}
+                                        sx={{ height: '100%', borderRadius: '3px', background: `linear-gradient(90deg, #e09a2e, ${colors.primaryYellow})`, transition: 'width 0.25s ease-out' }}
                                     />
                                 </Box>
                                 <Box sx={{ whiteSpace: 'nowrap', fontSize: count.length > 5 ? 9 : 11 }}>{count}</Box>
@@ -147,7 +150,7 @@ const PosterCell = memo(function PosterCell({ item, fresh }: {
                 '&:active': { transform: 'scale(0.97)' },
             }}>
             <LitFrame glow={fresh} corner={provider && <ProviderLogo name={provider} size={22} onCover />}>
-                <Poster title={title} width="fill" />
+                <Poster title={title} width="fill" look="bare" />
             </LitFrame>
             <Box
                 sx={{
@@ -243,28 +246,28 @@ export function ToWatchSide({ items, onUpdate }: {
     return (
         <>
             {watching.length > 0 && (
-                <GrandMarquee title="Now showing" color={watchColors.sign}>
+                <Marquee title="Now showing" kind="grand">
                     <Box
                         sx={{
-                            'borderTop': HAIRLINE,
-                            'borderBottom': HAIRLINE,
                             'backgroundColor': colors.primaryWhite,
-                            '& > * + *': { borderTop: `2px solid ${watchColors.rail}` },
+                            '& > * + *': { position: 'relative' },
+                            // Starts after the covers
+                            '& > * + *::before': { content: '""', position: 'absolute', top: 0, left: ROW_POSTER + ROW_GAP * 2, right: 0, height: '1px', backgroundColor: 'rgb(9 4 1 / 0.13)' },
                         }}>
                         {watching.map((item) => <ShowingRow key={item.slug} item={item} onUpdate={onUpdate} />)}
                     </Box>
-                </GrandMarquee>
+                </Marquee>
             )}
             {saved.length > 0 && (
-                <Marquee title="Coming soon" color={watchColors.night}>
+                <Marquee title="Coming soon" kind="low">
                     <SignFilters genres={genres} />
-                    <Box sx={{ padding: '0 10px 12px', color: colors.primaryWhite }}>
+                    <Box sx={{ padding: '0 12px 14px', color: colors.primaryWhite }}>
                         {shown.length === 0 ? (
                             <Box sx={{ padding: '28px 0 16px', textAlign: 'center', fontSize: 14, color: watchColors.nightText }}>Nothing matches</Box>
                         ) : (
                             <Box
                                 onPointerDown={onPointerDown}
-                                sx={{ marginTop: 1, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '16px 10px' }}>
+                                sx={{ marginTop: 1, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '18px 12px' }}>
                                 {visible.map((item) => <PosterCell key={item.slug} item={item} fresh={fresh === item.slug} />)}
                             </Box>
                         )}

@@ -89,12 +89,16 @@ Games, so pages and data don't depend on it.
 - **List screen** — SidePager: Watchlist | Watched (header `WatchSideRail`).
   Opens on Watchlist; a trip to a title's page and back keeps the side
   (`useResetWatchSide`, in the app shell), as does a URL with `?side=`.
-  Watchlist is two theater signs with glowing bulbs (`marquee.tsx`): **Now showing** (red; shows
-  mid-season, on its own stepped sign, `GrandMarquee`; every
+  Watchlist is two art deco theater signs (`Marquee`, in `marquee.tsx`): small
+  hot bulbs that light what's around them, and stepped brass tops drawn as SVG
+  (`sign-top.tsx`: the middle keeps its size, only the shoulders stretch). Names
+  are in Limelight (`app/fonts/watch.ts`), used nowhere else. **Now showing** (`grand`,
+  red, a brass Gustavo with searchlights at its peak; shows mid-season; every
   bar the same width; the row names the next episode, so the
   check beside it reads as "seen that one", and a toast can undo it) and
-  **Coming soon** (black; posters under lamps, three across, the light falling
-  down each cover: `LitFrame`). Its filters are lettering on the sign, lit when on
+  **Coming soon** (`low`, black, the quieter one; posters in notched brass frames
+  under lamps, three across, the light falling down each cover: `LitFrame`).
+  Its filters are lettering on the sign, lit when on
   (`LitWord`): type, then a line you swipe with an IMDb 8+ switch and the genres
   that type has. Posters have no
   check: marking a movie watched is on its page. Watched is a list by month,

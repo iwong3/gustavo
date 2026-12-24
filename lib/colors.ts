@@ -108,14 +108,16 @@ export const watchColors = {
     lamplight: '#c2a052',
     /** The same light where it falls on something, as "r g b" to fade. */
     lampRay: '255 214 138',
+    /** The signs behind their bulbs, where their tops fade to. */
+    signBody: '#5f0f0a',
+    nightBody: '#1b1613',
+    /** A sign's name, lit. */
+    signName: '#ffe9bd',
     /** Lettering on a sign that isn't lit. */
     unlit: '#9a8f80',
-    /** The far row of theater seats (the near one is `sign`), and the channel
-     *  Now showing's bulbs sit in. */
+    /** The far row of theater seats (the near one is `sign`). */
     farSeat: '#4c0b07',
     film: '#2b1d12',
-    /** Between the sign's rows. */
-    rail: '#cfc6b2',
 } as const
 
 /** Colours a watch list can have. All light: black text goes on them. */
