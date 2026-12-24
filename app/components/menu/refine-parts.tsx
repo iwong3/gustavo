@@ -42,6 +42,8 @@ export type RefineLook = {
     /** Its ✓ is drawn only without a look. */
     check: (checked: boolean) => PartSx
     clear: PartSx
+    /** The line's words, on a dark page. */
+    ink?: { strong: string; quiet: string }
 }
 
 export const RefineLookContext = createContext<RefineLook | null>(null)
@@ -527,7 +529,7 @@ export function OptionRow({ label, lead, selected, count, amount, tall = false, 
                 borderBottom: last ? 'none' : HAIRLINE,
                 // No background-color transition: the ✓ lands instantly, so a
                 // 150ms yellow fade trailing it read as the tap lagging.
-                ...(!unavailable && look?.row(selected)),
+                ...look?.row(selected),
             }}>
             <Checkbox checked={selected} />
             {lead && (
@@ -627,6 +629,7 @@ export function FilterLine({ parts, count, total, onOpen, onClear }: {
     onClear: () => void
 }) {
     const look = useContext(RefineLookContext)
+    const { strong, quiet } = look?.ink ?? { strong: colors.primaryBlack, quiet: colors.primaryBrown }
     return (
         <Box
             onClick={onOpen}
@@ -643,7 +646,7 @@ export function FilterLine({ parts, count, total, onOpen, onClear }: {
             <Typography
                 sx={{
                     fontSize: 11.5,
-                    color: colors.primaryBrown,
+                    color: quiet,
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -657,7 +660,7 @@ export function FilterLine({ parts, count, total, onOpen, onClear }: {
                             component="span"
                             sx={{
                                 fontWeight: 700,
-                                color: colors.primaryBlack,
+                                color: strong,
                             }}>
                             {part.label}
                         </Box>
@@ -672,7 +675,7 @@ export function FilterLine({ parts, count, total, onOpen, onClear }: {
                 sx={{
                     flex: 1,
                     minWidth: 8,
-                    borderTop: `1px dashed ${colors.primaryBlack}4d`,
+                    borderTop: `1px dashed ${strong}4d`,
                 }}
             />
             <Typography
@@ -682,7 +685,7 @@ export function FilterLine({ parts, count, total, onOpen, onClear }: {
                     fontWeight: 700,
                     letterSpacing: '0.06em',
                     textTransform: 'uppercase',
-                    color: colors.primaryBrown,
+                    color: quiet,
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                     fontVariantNumeric: 'tabular-nums',

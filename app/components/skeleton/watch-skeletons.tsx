@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
 import { colors, watchColors } from '@/lib/colors'
-import { LitFrame, LitWord, Marquee, TheaterScreen } from 'components/watch/marquee'
+import { LitFrame, Marquee, TheaterScreen } from 'components/watch/marquee'
 import { littleSignSx, STUD_LINE_PADDING, studLineSx, ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
@@ -36,17 +36,20 @@ function RowBones({ poster, lines }: { poster: number; lines: number[] }) {
     )
 }
 
-const FieldBone = () => <ChromeBox height={44} sx={{ ...littleSignSx, boxSizing: 'border-box' }} />
+/** The search field, and its filter button. */
+const FieldBones = () => (
+    <Box sx={{ display: 'flex', gap: 1 }}>
+        <ChromeBox height={44} sx={{ ...littleSignSx, boxSizing: 'border-box', flex: 1 }} />
+        <ChromeBox width={44} height={44} sx={{ ...littleSignSx, boxSizing: 'border-box' }} />
+    </Box>
+)
 
 export function WatchListSkeleton() {
     const watched = useWatchViewStore((s) => s.side === 'watched')
     if (watched) {
         return (
             <Box sx={columnSx}>
-                <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Box sx={{ flex: 1 }}><FieldBone /></Box>
-                    <ChromeBox width={44} height={44} sx={{ ...littleSignSx, boxSizing: 'border-box' }} />
-                </Box>
+                <FieldBones />
                 <TextBone fontSize={16} lineHeight={1.2} width={110} />
                 <SearchSkeleton />
             </Box>
@@ -54,14 +57,9 @@ export function WatchListSkeleton() {
     }
     return (
         <Box sx={columnSx}>
-            <FieldBone />
+            <FieldBones />
             <Marquee title="Coming soon" kind="low">
-                <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
-                    <LitWord big on>All</LitWord>
-                    <LitWord big on={false}>Movies</LitWord>
-                    <LitWord big on={false}>TV</LitWord>
-                </Box>
-                <Box sx={{ padding: '48px 12px 14px' }}>
+                <Box sx={{ padding: '14px 12px' }}>
                     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '73px 12px', paddingBottom: '55px' }}>
                         {[0, 1, 2, 3, 4, 5].map((i) => (
                             <LitFrame key={i} glow={false}>

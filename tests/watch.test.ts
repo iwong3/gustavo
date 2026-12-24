@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { filterToWatch, filterWatched, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, sortWatched, yearsText } from '../lib/watch/list'
+import { filterToWatch, filterWatched, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, servicesOf, sortToWatch, sortWatched, yearsText } from '../lib/watch/list'
 import { fetchScores, mapScores } from '../lib/watch/omdb'
 import {
     everyEpisode, fillSkipped, keepNames, nextEpisode, seasonToName, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount,
@@ -160,10 +160,29 @@ describe('status changes', () => {
 })
 
 describe('lists', () => {
-    it('a minimum rating hides unscored titles; Any keeps them', () => {
-        const items = [item(), item({ id: '2', title: title({ imdbRating: null }) })]
-        expect(filterToWatch(items, { kind: null, minImdb: 7, genre: null })).toHaveLength(1)
-        expect(filterToWatch(items, { kind: null, minImdb: 0, genre: null })).toHaveLength(2)
+    it('filters titles to watch by any of the picked types, genres and services', () => {
+        const items = [
+            item({ title: title({ genres: ['Drama', 'Crime'], providers: ['Paramount+ Amazon Channel'] }) }),
+            item({ id: '2', title: title({ mediaType: 'movie', genres: ['Comedy'], providers: ['Hulu', 'Paramount Plus'] }) }),
+            item({ id: '3', title: title({ mediaType: 'movie', genres: [] }) }),
+        ]
+        const ids = (over: Partial<Parameters<typeof filterToWatch>[1]>) =>
+            filterToWatch(items, { kinds: [], genres: [], services: [], ...over }).map((i) => i.id)
+        expect(ids({})).toEqual(['1', '2', '3'])
+        expect(ids({ genres: ['Crime', 'Comedy'] })).toEqual(['1', '2'])
+        expect(ids({ kinds: ['movie'], genres: ['Drama'] })).toEqual([])
+        // One service, however each title names it
+        expect(servicesOf(items)).toEqual([{ key: 'paramount plus', name: 'Paramount Plus' }, { key: 'hulu', name: 'Hulu' }])
+        expect(ids({ services: ['paramount plus'] })).toEqual(['1', '2'])
+    })
+
+    it('sorts titles to watch, newest added first; no score goes last either way', () => {
+        const items = [9, null, 7].map((imdbRating, i) => item({ id: String(i), title: title({ imdbRating }) }))
+        const ids = (...by: [Parameters<typeof sortToWatch>[1], ('asc' | 'desc')?]) => sortToWatch(items, ...by).map((i) => i.id)
+        expect(ids('added')).toEqual(['0', '1', '2'])
+        expect(ids('added', 'asc')).toEqual(['2', '1', '0'])
+        expect(ids('imdb')).toEqual(['0', '2', '1'])
+        expect(ids('imdb', 'asc')).toEqual(['2', '0', '1'])
     })
 
     it('groups watched titles by month, newest first', () => {

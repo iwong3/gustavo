@@ -76,7 +76,6 @@ Games, so pages and data don't depend on it.
 - Marking a whole show watched fills in every episode, unless you were caught up
   with some skipped.
 - Ratings are Netflix-style: `down` / `up` / `two_up`, always optional.
-- A minimum-IMDb filter hides titles with no score.
 - Every update sends the item's whole state; client mutations run one at a
   time in tap order (`hooks/use-watchlist.ts`, React Query `scope`).
 
@@ -92,26 +91,26 @@ Games, so pages and data don't depend on it.
   Watchlist is two art deco theater signs (`Marquee`, in `marquee.tsx`): small
   hot bulbs that light what's around them, and stepped brass tops drawn as SVG
   (`sign-top.tsx`: the middle keeps its size, only the shoulders stretch). Names
-  are in Limelight (`app/fonts/watch.ts`), used otherwise only in Watched's menu. **Now showing** (`grand`,
+  are in Limelight (`app/fonts/watch.ts`), used otherwise only in the filter/sort menus. **Now showing** (`grand`,
   red, a brass Gustavo with searchlights at its peak; shows mid-season; every
   bar the same width; the row names the next episode, so the
   check beside it reads as "seen that one", and a toast can undo it) and
   **Coming soon** (`low`, black, the quieter one; posters in notched brass frames
   under lamps, three across, the light falling down each cover: `LitFrame`).
-  Its filters are lettering on the sign, lit when on
-  (`LitWord`): type, then a line you swipe with an IMDb 8+ switch and the genres
-  that type has. Posters have no
+  Posters have no
   check: marking a movie watched is on its page. Watched is a list by month,
   each title the same card as a search result, with the day beside its name.
-  Its filters and sort are the Expenses menu (`watched-refine.tsx`, from
+  Both sides filter and sort with the Expenses menu (`watch-refine.tsx`, from
   `components/menu/refine-parts.tsx`): the button beside the search field swaps
-  the list for the panel, with Reset and Done in the tab bar's place; the line
-  above the list says what's on. It's dressed for Watch (`LOOK`): the button and
-  the sort in use are little signs, the lists have the tickets' red line, each
-  pick is a stud. Any number of types and ratings. Sorting
-  (`sortWatched`: date, title, IMDb, Rotten Tomatoes, release year; tap again to
-  flip) by anything but date drops the months for one list with full dates; no
-  score or year goes last either way. The button is away while search results
+  the side for its panel, with Reset and Done in the tab bar's place; a line on
+  Coming soon's sign, or above the watched list, says what's on. It's dressed
+  for Watch (`LOOK`): the button and the sort in use are little signs, the lists
+  have the tickets' red line, each pick is a stud. Pick any number of each.
+  Watchlist: type, genre, streaming service (one filter however TMDB names it,
+  `serviceKey`); it touches only Coming soon. Watched: type, rating. There's no
+  minimum score: IMDb is a sort. Tap a sort again to flip it (`sortToWatch`,
+  `sortWatched`); no score or year goes last either way. Sorting Watched by
+  anything but date drops the months for one list with full dates. The button is away while search results
   show, since it doesn't touch them.
   After something's marked watched here, `RatePrompt` shows for 6s.
 - **One search field** on top (`watch-search.tsx`), a little theater sign
@@ -119,7 +118,7 @@ Games, so pages and data don't depend on it.
   TMDB: results take the lists' place, best match first, each saying where you
   have it, other lists included. On Watched, "On your lists" narrows it (local,
   instant); that choice shows as soon as you're in the field, before typing. The
-  Watchlist side has no such choice: its posters have filters. With one
+  Watchlist side has no such choice. With one
   list, adding returns to it with the new title lit up. With several, it adds to
   this list, stays on the results and opens a checkbox for each list
   (`ListChecks`, the title page's too); titles already here get the same button.

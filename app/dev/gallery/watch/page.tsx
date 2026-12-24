@@ -18,7 +18,7 @@ import { TitleDetail } from 'components/watch/title-detail'
 import { ToWatchSide } from 'components/watch/to-watch-side'
 import { WatchSearchField } from 'components/watch/watch-search'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
-import { WatchedRefineButton, WatchedRefinePanel } from 'components/watch/watched-refine'
+import { ToWatchRefinePanel, WatchedRefinePanel, WatchRefineButton } from 'components/watch/watch-refine'
 import { WatchedSide } from 'components/watch/watched-side'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
@@ -35,8 +35,18 @@ function WatchedPage({ items }: { items: WatchItem[] }) {
     const refining = useWatchViewStore((s) => s.refining)
     return (
         <Page>
-            <WatchSearchField canAdd several choose beside={<WatchedRefineButton shown />} />
+            <WatchSearchField canAdd several choose beside={<WatchRefineButton side="watched" shown />} />
             {refining ? <WatchedRefinePanel items={items} /> : <WatchedSide items={items} people={null} />}
+        </Page>
+    )
+}
+
+function ToWatchPage({ items, onUpdate }: { items: WatchItem[]; onUpdate: (item: WatchItem, state: WatchState) => void }) {
+    const refining = useWatchViewStore((s) => s.refining)
+    return (
+        <Page>
+            <WatchSearchField canAdd several beside={<WatchRefineButton side="to_watch" shown />} />
+            {refining ? <ToWatchRefinePanel items={items} /> : <ToWatchSide items={items} onUpdate={onUpdate} />}
         </Page>
     )
 }
@@ -49,7 +59,7 @@ function Lists() {
     return (
         <>
             <Specimen label="To watch">
-                <Page><ToWatchSide items={items} onUpdate={onUpdate} /></Page>
+                <ToWatchPage items={items} onUpdate={onUpdate} />
             </Specimen>
             <Specimen label="Watched">
                 <WatchedPage items={items} />

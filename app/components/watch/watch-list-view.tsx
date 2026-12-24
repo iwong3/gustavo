@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { watchColors } from '@/lib/colors'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, draftId, listName, sameState, sharedWith, titlesOnYourLists } from '@/lib/watch/data'
+import { isToWatch } from '@/lib/watch/list'
 import { isAllSeen, withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
 import type { TitleSearchResult, WatchEntry, WatchItem, WatchList, WatchRating, WatchState } from '@/lib/watch/types'
@@ -29,8 +30,8 @@ import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
 import { Faces, listTintSx } from './watch-bits'
 import { useHomeListUrl, useWatchUrlView } from './watch-url-view'
-import { useWatchedRefineCount, useWatchViewStore, type WatchSide } from './watch-view-store'
-import { WatchedRefineButton, WatchedRefinePanel } from './watched-refine'
+import { ToWatchRefinePanel, WatchedRefinePanel, WatchRefineButton } from './watch-refine'
+import { useRefineCount, useWatchViewStore, type WatchSide } from './watch-view-store'
 import { WatchedSide } from './watched-side'
 
 export const LISTS_URL = '/gustavo/watch/lists'
@@ -77,7 +78,8 @@ export function WatchListView({ listId }: {
     const refining = useWatchViewStore((s) => s.refining)
     const setRefining = useWatchViewStore((s) => s.setRefining)
     const resetWatched = useWatchViewStore((s) => s.resetWatched)
-    const refineCount = useWatchedRefineCount()
+    const resetToWatch = useWatchViewStore((s) => s.resetToWatch)
+    const refineCount = useRefineCount(side)
     const fieldRef = useRef<HTMLInputElement>(null)
     const asking = useWatchViewStore((s) => s.asking)
     const setAsking = useWatchViewStore((s) => s.setAsking)
@@ -128,7 +130,7 @@ export function WatchListView({ listId }: {
             // Back to the list, with nothing hiding the new title
             fieldRef.current?.blur()
             view.setSearch('')
-            view.setToWatch({ kind: null, minImdb: 0, genre: null })
+            view.resetToWatch()
             toTop()
             setFresh(slug)
             save({ listId: id, title: found, state: NEW_STATE })
@@ -293,9 +295,10 @@ export function WatchListView({ listId }: {
                         several={several}
                         choose={side === 'watched'}
                         beside={
-                            <WatchedRefineButton
+                            <WatchRefineButton
+                                side={side}
                                 // It doesn't touch search results
-                                shown={side === 'watched' && !searching && items.some((i) => i.status === 'watched')}
+                                shown={!searching && items.some(side === 'watched' ? (i) => i.status === 'watched' : isToWatch)}
                                 onOpen={closeAsking}
                             />
                         }
@@ -314,7 +317,7 @@ export function WatchListView({ listId }: {
                             log={canEdit && side === 'watched' ? log : undefined}
                         />
                     ) : refining ? (
-                        <WatchedRefinePanel items={items} />
+                        side === 'watched' ? <WatchedRefinePanel items={items} /> : <ToWatchRefinePanel items={items} />
                     ) : (
                         <SidePager
                             store={useWatchViewStore}
@@ -329,7 +332,7 @@ export function WatchListView({ listId }: {
                     )}
                 </Box>
             </PullToRefresh>
-            {refining && <RefineActions count={refineCount} onReset={resetWatched} onDone={() => setRefining(false)} />}
+            {refining && <RefineActions count={refineCount} onReset={side === 'watched' ? resetWatched : resetToWatch} onDone={() => setRefining(false)} />}
             {asking && (
                 <RatePrompt
                     askKey={asking.slug}
