@@ -46,6 +46,7 @@ function ContentFab() {
     if (!onClick) return null
     return (
         <Box
+            data-swipe-page=""
             sx={{
                 position: 'fixed',
                 top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
@@ -99,6 +100,7 @@ function MainScroll({ children }: { children: React.ReactNode }) {
     return (
         <Box
             id="main-scroll"
+            data-swipe-page="edge"
             sx={{
                 position: 'fixed',
                 top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
@@ -231,7 +233,7 @@ function HeaderCornerButton({ pathname }: { pathname: string }) {
     const isForm = /\/(?:new|edit)$/.test(pathname)
     return (
         <>
-        {!isForm && <SwipeBack onBack={() => exitTo(backHref)} />}
+        {!isForm && <SwipeBack pathname={pathname} onBack={() => exitTo(backHref)} />}
         <Box
             key="back"
             component={Link}
@@ -494,6 +496,7 @@ export default function AppShell({
                         }}>
                         {/* Header — paddingTop accounts for notch/status bar in PWA standalone mode */}
                         <Box
+                            data-swipe-page="edge"
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',

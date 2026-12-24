@@ -3,8 +3,11 @@
 /**
  * SwipeBack — swipe right anywhere on a page to do what the header's ← does.
  * Mounted by that arrow, so it's there exactly when the arrow is. The page
- * stays put; an arrow chip slides in from the left edge and turns yellow once
- * letting go would take you back.
+ * (header included; the dock stays) follows the finger and uncovers a stand-in
+ * for the page behind it: plain outlines, not the real one, which takes over
+ * once it has rendered.
+ *
+ * What slides is marked data-swipe-page in the app shell.
  *
  * It's the last gesture in line. It listens on the document, so everything on
  * the page has seen a move before it does, and it leaves alone:
@@ -18,11 +21,12 @@
  * See .claude/docs/code-guide.md § Touch Gesture Conventions.
  */
 import { Box } from '@mui/material'
-import { IconArrowLeft } from '@tabler/icons-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
-import { colors, hardShadow } from '@/lib/colors'
+import { DOCK_SPACE } from '@/lib/bottom-dock'
+import { colors } from '@/lib/colors'
+import { columnPaddingX } from '@/lib/layout'
 import { sidewaysScroller } from 'utils/sideways-scroller'
 
 /** The system's own back swipe starts within this of the left edge. */
@@ -32,18 +36,20 @@ const LOCK_PX = 10
 /** Sideways has to clearly beat vertical, or a sloppy scroll goes back. */
 const AXIS_RATIO = 1.5
 const REST_MS = 250
-/** Let go past this and you go back… */
-const COMMIT_PX = 90
+/** Let go past this share of the screen (at most this far) and you go back… */
+const COMMIT_SHARE = 0.35
+const COMMIT_MAX_PX = 180
 /** …or flick it: this fast (px/ms) and at least this far. */
 const FLICK_SPEED = 0.5
 const FLICK_MIN_PX = 40
-/** After going back, ignore touches while the page changes. */
-const COOLDOWN_MS = 500
-
-const CHIP = 44
-const CHIP_INSET = 12
-/** How far off screen it waits: its shadow has to be out of sight too. */
-const CHIP_HIDE = CHIP + 4
+/** The rest of the way, after letting go. */
+const SLIDE_MS = 220
+const SLIDE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+/** If going back changed nothing by then, the page comes back. */
+const GIVE_UP_MS = 2500
+/** The page behind trails the finger: it starts this far left, and dimmed. */
+const BEHIND_SHIFT = 0.25
+const BEHIND_DIM = 0.12
 
 /** Something under the finger takes sideways drags without the browser's help. */
 function handlesOwnTouch(from: Element, stop: Element) {
@@ -54,51 +60,111 @@ function handlesOwnTouch(from: Element, stop: Element) {
     return false
 }
 
-export function SwipeBack({ onBack }: { onBack: () => void }) {
-    const chipRef = useRef<HTMLDivElement>(null)
+/** A card on the page behind, too faint to be read as content. */
+const outlineSx = {
+    boxSizing: 'border-box',
+    borderRadius: '4px',
+    border: `1px solid ${colors.primaryBlack}40`,
+    backgroundColor: colors.primaryWhite,
+} as const
+
+export function SwipeBack({ pathname, onBack }: { pathname: string; onBack: () => void }) {
+    const behindRef = useRef<HTMLDivElement>(null)
+    const dimRef = useRef<HTMLDivElement>(null)
+    /** Puts the page back in place at once. */
+    const resetRef = useRef<() => void>(() => {})
     const onBackRef = useRef(onBack)
     useEffect(() => {
         onBackRef.current = onBack
     })
 
+    // The next page renders into the boxes that slid away: put them back in the
+    // same commit, before it paints (and before Gus's flight home measures them)
+    useLayoutEffect(() => () => resetRef.current(), [pathname])
+
     useEffect(() => {
         const area = document.getElementById('main-scroll')
-        const chip = chipRef.current
-        if (!area || !chip) return
+        const behind = behindRef.current
+        const dim = dimRef.current
+        if (!area || !behind || !dim) return
 
         let startX = 0
         let startY = 0
         let startT = 0
-        let phase: 'off' | 'undecided' | 'locked' | 'owned' = 'off'
+        // settling: sliding home after a drag that didn't go far enough
+        // leaving: sliding off, then waiting for the page before to render
+        let phase: 'off' | 'undecided' | 'locked' | 'owned' | 'settling' | 'leaving' = 'off'
         let dx = 0
         let lastX = 0
         let lastT = 0
         let velocity = 0
-        let armed = false
-        let wentAt = -Infinity
+        let width = 0
+        let page: HTMLElement[] = []
+        let timer = 0
 
-        const draw = () => {
-            const p = Math.min(1, Math.max(0, dx / COMMIT_PX))
-            chip.style.transition = 'background-color 120ms'
-            chip.style.transform = `translate3d(${p * (CHIP_HIDE + CHIP_INSET)}px, 0, 0)`
-            const now = dx >= COMMIT_PX
-            if (now !== armed) {
-                armed = now
-                chip.style.backgroundColor = armed ? colors.primaryYellow : colors.primaryWhite
-                if (armed) navigator.vibrate?.(8)
+        const draw = (x: number, ms = 0) => {
+            const p = x / width
+            const ease = (prop: string) => (ms ? `${prop} ${ms}ms ${SLIDE_EASE}` : 'none')
+            for (const el of page) {
+                el.style.transition = ease('transform')
+                el.style.transform = `translate3d(${x}px, 0, 0)`
             }
+            behind.style.transition = ease('transform')
+            behind.style.transform = `translate3d(${(p - 1) * BEHIND_SHIFT * width}px, 0, 0)`
+            dim.style.transition = ease('opacity')
+            dim.style.opacity = String((1 - p) * BEHIND_DIM)
         }
-        const stop = () => {
+        const lift = () => {
+            width = window.innerWidth
+            page = Array.from(document.querySelectorAll<HTMLElement>('[data-swipe-page]'))
+            for (const el of page) {
+                // Over the page behind, with a hard edge down its left side
+                if (el === area) el.style.zIndex = '3'
+                if (el.dataset.swipePage === 'edge')
+                    el.style.boxShadow = `-1px 0 0 ${colors.primaryBlack}`
+            }
+            behind.style.visibility = 'visible'
+        }
+        const reset = () => {
+            window.clearTimeout(timer)
+            for (const el of page) {
+                el.style.transition = ''
+                el.style.transform = ''
+                el.style.zIndex = ''
+                el.style.boxShadow = ''
+            }
+            page = []
+            behind.style.visibility = 'hidden'
             phase = 'off'
-            armed = false
-            chip.style.transition = 'transform 180ms ease-out, background-color 120ms'
-            chip.style.transform = ''
-            chip.style.backgroundColor = colors.primaryWhite
+        }
+        resetRef.current = reset
+
+        const slideMs = () =>
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SLIDE_MS
+        const settle = () => {
+            const ms = slideMs()
+            phase = 'settling'
+            draw(0, ms)
+            timer = window.setTimeout(reset, ms)
+        }
+        const leave = () => {
+            const ms = slideMs()
+            phase = 'leaving'
+            // The edge line has to clear the screen too
+            draw(width + 1, ms)
+            timer = window.setTimeout(() => {
+                timer = window.setTimeout(reset, GIVE_UP_MS)
+                onBackRef.current()
+            }, ms)
         }
 
         const onStart = (e: TouchEvent) => {
+            if (phase === 'leaving') return
             // A second finger ends it: that's a pinch
-            if (phase !== 'off') stop()
+            if (phase === 'owned') return settle()
+            // Caught on its way home: finish that first
+            if (phase === 'settling') reset()
+            phase = 'off'
             const target = e.target
             const t = e.touches[0]
             if (
@@ -107,7 +173,6 @@ export function SwipeBack({ onBack }: { onBack: () => void }) {
                 !(target instanceof Element) ||
                 !area.contains(target) ||
                 t.clientX < SYSTEM_EDGE_PX ||
-                e.timeStamp - wentAt < COOLDOWN_MS ||
                 // A drag in the field being typed in moves its cursor
                 (target === document.activeElement && target.matches('input, textarea')) ||
                 target.closest('input[type="range"], [contenteditable="true"]') ||
@@ -122,7 +187,7 @@ export function SwipeBack({ onBack }: { onBack: () => void }) {
         }
 
         const onMove = (e: TouchEvent) => {
-            if (phase === 'off') return
+            if (phase !== 'undecided' && phase !== 'locked' && phase !== 'owned') return
             const t = e.touches[0]
             if (phase !== 'owned') {
                 // Claimed inside, or the browser is already scrolling
@@ -140,38 +205,33 @@ export function SwipeBack({ onBack }: { onBack: () => void }) {
                     return
                 }
                 phase = 'owned'
-                // Measure from here, so the chip doesn't jump by the lock distance
+                // Measure from here, so the page doesn't jump by the lock distance
                 startX = lastX = t.clientX
                 lastT = e.timeStamp
                 velocity = 0
-                const box = area.getBoundingClientRect()
-                const top = Math.min(box.bottom - CHIP - 8, Math.max(box.top + 8, startY - CHIP / 2))
-                chip.style.top = `${top}px`
+                lift()
             }
             if (e.cancelable) e.preventDefault()
-            dx = t.clientX - startX
+            dx = Math.max(0, t.clientX - startX)
             if (e.timeStamp > lastT) {
                 velocity = (t.clientX - lastX) / (e.timeStamp - lastT)
                 lastX = t.clientX
                 lastT = e.timeStamp
             }
-            draw()
+            draw(dx)
         }
 
-        const onEnd = (e: TouchEvent) => {
-            if (phase !== 'owned') {
-                phase = 'off'
-                return
-            }
-            const go = dx >= COMMIT_PX || (dx > FLICK_MIN_PX && velocity > FLICK_SPEED)
-            stop()
-            if (!go) return
-            wentAt = e.timeStamp
-            onBackRef.current()
+        const onEnd = () => {
+            if (phase === 'owned') {
+                const far = dx >= Math.min(width * COMMIT_SHARE, COMMIT_MAX_PX)
+                if (far || (dx > FLICK_MIN_PX && velocity > FLICK_SPEED)) leave()
+                else settle()
+            } else if (phase === 'undecided' || phase === 'locked') phase = 'off'
         }
         // The system took the touch over (its own back swipe, a call): not ours
         const onCancel = () => {
-            if (phase !== 'off') stop()
+            if (phase === 'owned') settle()
+            else if (phase === 'undecided' || phase === 'locked') phase = 'off'
         }
 
         // Tells SidePager that a right swipe on its first side has a use
@@ -181,6 +241,7 @@ export function SwipeBack({ onBack }: { onBack: () => void }) {
         document.addEventListener('touchend', onEnd, { passive: true })
         document.addEventListener('touchcancel', onCancel, { passive: true })
         return () => {
+            reset()
             delete area.dataset.swipeBack
             document.removeEventListener('touchstart', onStart)
             document.removeEventListener('touchmove', onMove)
@@ -191,26 +252,36 @@ export function SwipeBack({ onBack }: { onBack: () => void }) {
 
     return createPortal(
         <Box
-            ref={chipRef}
+            ref={behindRef}
             aria-hidden
             sx={{
                 position: 'fixed',
                 top: 0,
-                left: -CHIP_HIDE,
-                width: CHIP,
-                height: CHIP,
-                zIndex: 20,
+                bottom: DOCK_SPACE,
+                left: 0,
+                right: 0,
+                // Over the shell's status-bar strip, under the lifted page
+                zIndex: 2,
+                visibility: 'hidden',
                 boxSizing: 'border-box',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                pointerEvents: 'none',
-                color: colors.primaryBlack,
-                backgroundColor: colors.primaryWhite,
-                borderRadius: '4px',
-                ...hardShadow,
+                overflow: 'hidden',
+                paddingTop: 'env(safe-area-inset-top, 0px)',
+                paddingX: columnPaddingX(16),
+                backgroundColor: colors.secondaryYellow,
             }}>
-            <IconArrowLeft size={22} stroke={2} />
+            <Box sx={{ height: 56, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Box sx={{ ...outlineSx, width: 34, height: 34 }} />
+                <Box sx={{ ...outlineSx, width: 130, height: 20 }} />
+            </Box>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, paddingTop: 1 }}>
+                {Array.from({ length: 12 }, (_, i) => (
+                    <Box key={i} sx={{ ...outlineSx, flexShrink: 0, height: 88 }} />
+                ))}
+            </Box>
+            <Box
+                ref={dimRef}
+                sx={{ position: 'absolute', inset: 0, backgroundColor: colors.primaryBlack, opacity: 0 }}
+            />
         </Box>,
         document.body
     )

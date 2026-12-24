@@ -762,6 +762,10 @@ later than the move after its axis lock) or setting `touch-action: none`. It als
 ignores sideways scrollers, a finger that rested first (long-press) and the
 24px left edge (the system's own back swipe). SidePager hands it a right swipe
 on its first side.
+The page follows the finger over a stand-in for the page behind it (plain
+outlines, not the real page). What slides is marked `data-swipe-page` in
+`app-shell.tsx`: header, `#main-scroll` and FAB; the dock stays. New fixed UI that
+belongs to the page needs the mark too, or it hangs in place mid-swipe.
 
 Pinch/pan zoom (the trip map) → `hooks/use-pan-zoom.ts` + `lib/pan-zoom.ts`:
 native-map behavior (1:1 pinch anchored at the fingers' midpoint, midpoint
