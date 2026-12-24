@@ -66,7 +66,7 @@ const lineInside = (color: string) => ({
     },
 } as const)
 
-/** A watched card's, in red. Goes on the card. */
+/** A ticket's, in red. */
 export const studLineSx = lineInside(watchColors.sign)
 
 /** The search bar: a little theater sign, its line in brass. */
@@ -83,7 +83,7 @@ export const STUD_LINE_PADDING = '12px 14px'
 
 /** A title as a ticket: cover and text open it, `action` acts on it. Every
  *  search result and watched title is one. */
-export function Ticket({ href, title, aside, action, below, studded = false, children }: {
+export function Ticket({ href, title, aside, action, below, children }: {
     href: string
     title: Pick<MediaTitle, 'title' | 'posterPath'>
     /** Beside the name, at the right. */
@@ -92,14 +92,13 @@ export function Ticket({ href, title, aside, action, below, studded = false, chi
     action?: ReactNode
     /** Opens under the ticket, inside its border. */
     below?: ReactNode
-    /** With `studLineSx`: already watched. */
-    studded?: boolean
     children: ReactNode
 }) {
     return (
         <Box
-            sx={{ ...cardSx, overflow: 'hidden', ...(studded && studLineSx) }}>
-            <Box sx={{ display: 'flex' }}>
+            sx={{ ...cardSx, overflow: 'hidden' }}>
+            {/* The line stops above `below`, whose dividers run edge to edge */}
+            <Box sx={{ ...studLineSx, display: 'flex' }}>
                 <Box
                     component={Link}
                     href={href}
@@ -112,7 +111,7 @@ export function Ticket({ href, title, aside, action, below, studded = false, chi
                         display: 'flex',
                         alignItems: 'center',
                         gap: 1.5,
-                        padding: studded ? STUD_LINE_PADDING : 1.25,
+                        padding: STUD_LINE_PADDING,
                         color: 'inherit',
                         textDecoration: 'none',
                     }}>

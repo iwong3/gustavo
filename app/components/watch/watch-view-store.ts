@@ -10,8 +10,8 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 
-import type { ToWatchFilters, WatchedSort } from '@/lib/watch/list'
-import type { MediaTitle, MediaType, WatchEntry, WatchRating } from '@/lib/watch/types'
+import { type SortDir, sortStart, type ToWatchFilters, type WatchedPicks, type WatchedSort } from '@/lib/watch/list'
+import type { MediaTitle, WatchEntry } from '@/lib/watch/types'
 import { type SidePagerState, sidePagerSlice } from 'components/side-pager/side-pager-store'
 
 export type WatchSide = 'to_watch' | 'watched'
@@ -21,13 +21,20 @@ export type WatchSide = 'to_watch' | 'watched'
  *  `season`: only that one was finished. */
 export type Asking = { slug: string; title: MediaTitle; before: WatchEntry[]; season?: number }
 
-type WatchedFilters = { kind: MediaType | null; rating: WatchRating | null; sort: WatchedSort }
+type WatchedFilters = WatchedPicks & { sort: WatchedSort; dir: SortDir }
 
 type WatchViewStore = SidePagerState<WatchSide> & {
     toWatch: ToWatchFilters
     setToWatch: (filters: Partial<ToWatchFilters>) => void
     watched: WatchedFilters
     setWatched: (filters: Partial<WatchedFilters>) => void
+    /** Picking the one it's sorted by flips its direction. */
+    pickSort: (sort: WatchedSort) => void
+    /** No filters, sorted by date. */
+    resetWatched: () => void
+    /** Watched's filter/sort menu is up, in the list's place. */
+    refining: boolean
+    setRefining: (refining: boolean) => void
     /** What's typed in the page's search field; '' = the lists show. */
     search: string
     setSearch: (search: string) => void
@@ -46,18 +53,27 @@ type WatchViewStore = SidePagerState<WatchSide> & {
 
 const NO_FILTERS = {
     toWatch: { kind: null, minImdb: 0, genre: null },
-    watched: { kind: null, rating: null, sort: 'date' },
+    watched: { kinds: [], ratings: [], sort: 'date', dir: 'desc' },
 } satisfies Pick<WatchViewStore, 'toWatch' | 'watched'>
 
 export const useWatchViewStore = create<WatchViewStore>((set) => ({
     ...sidePagerSlice<WatchSide>(set),
     // Switching sides mid-search means you want to see that side
-    setSide: (side) => set((s) => (s.side === side ? s : { side, search: '' })),
+    setSide: (side) => set((s) => (s.side === side ? s : { side, search: '', refining: false })),
     ...NO_FILTERS,
     setToWatch: (filters) => set((s) => ({ toWatch: { ...s.toWatch, ...filters } })),
     setWatched: (filters) => set((s) => ({ watched: { ...s.watched, ...filters } })),
+    pickSort: (sort) =>
+        set((s) => {
+            const { sort: now, dir } = s.watched
+            return { watched: { ...s.watched, sort, dir: sort !== now ? sortStart(sort) : dir === 'asc' ? 'desc' : 'asc' } }
+        }),
+    resetWatched: () => set({ watched: NO_FILTERS.watched }),
+    refining: false,
+    setRefining: (refining) => set({ refining }),
     search: '',
-    setSearch: (search) => set({ search }),
+    // Results take the menu's place too
+    setSearch: (search) => set(search.trim() ? { search, refining: false } : { search }),
     onlyMine: false,
     setOnlyMine: (onlyMine) => set({ onlyMine }),
     fresh: null,
@@ -66,7 +82,7 @@ export const useWatchViewStore = create<WatchViewStore>((set) => ({
     setAsking: (asking) => set({ asking }),
     listId: null,
     openList: (listId) =>
-        set((s) => (s.listId === listId ? s : { listId, ...(s.listId && { ...NO_FILTERS, search: '', onlyMine: false, fresh: null }) })),
+        set((s) => (s.listId === listId ? s : { listId, ...(s.listId && { ...NO_FILTERS, search: '', onlyMine: false, fresh: null, refining: false }) })),
 }))
 
 /** A list, or a title opened from one: where the side you're on is kept. */
@@ -80,3 +96,7 @@ export function useResetWatchSide(pathname: string) {
         if (!keep) useWatchViewStore.setState({ side: null, progress: 0, dragging: false })
     }, [keep])
 }
+
+/** How many filters are on for Watched, and one more when it's sorted another way. */
+export const useWatchedRefineCount = () =>
+    useWatchViewStore(({ watched: { kinds, ratings, sort, dir } }) => kinds.length + ratings.length + (sort === 'date' && dir === 'desc' ? 0 : 1))

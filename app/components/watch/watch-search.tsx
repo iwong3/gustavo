@@ -5,7 +5,7 @@
 import { Box, InputAdornment, TextField } from '@mui/material'
 import { IconSearch, IconX } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
 import { pressIconSx, watchColors } from '@/lib/colors'
 import { fieldSx } from '@/lib/form-styles'
@@ -40,13 +40,15 @@ const signInputSx = {
 } as const
 
 /** The field, and from the moment you're in it, where to search. */
-export function WatchSearchField({ inputRef, canAdd, several, choose = false }: {
+export function WatchSearchField({ inputRef, canAdd, several, choose = false, beside }: {
     inputRef?: RefObject<HTMLInputElement | null>
     canAdd: boolean
     /** You're on more than one list. */
     several: boolean
     /** Offers your own lists, to look back through what you've seen (Watched). */
     choose?: boolean
+    /** A button at the end of its row. */
+    beside?: ReactNode
 }) {
     const search = useWatchViewStore((s) => s.search)
     const setSearch = useWatchViewStore((s) => s.setSearch)
@@ -101,12 +103,14 @@ export function WatchSearchField({ inputRef, canAdd, several, choose = false }: 
             }}
         />
     )
-    if (!canAdd || !choose) return field
     return (
         <Box onFocus={onFocus} onBlur={onBlur}>
-            {field}
+            <Box sx={{ display: 'flex' }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>{field}</Box>
+                {beside}
+            </Box>
             <AnimatedHeight>
-                {(open || search.trim() !== '') && (
+                {canAdd && choose && (open || search.trim() !== '') && (
                     <Box role="group" aria-label="Where to search" onMouseDown={keepFocus} sx={{ paddingTop: 1.5, display: 'flex', gap: 0.75 }}>
                         <Chip on={!onlyMine} onClick={() => setOnlyMine(false)}>All titles</Chip>
                         <Chip on={onlyMine} onClick={() => setOnlyMine(true)}>{several ? 'On your lists' : 'On your list'}</Chip>

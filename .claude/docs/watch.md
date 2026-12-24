@@ -92,7 +92,7 @@ Games, so pages and data don't depend on it.
   Watchlist is two art deco theater signs (`Marquee`, in `marquee.tsx`): small
   hot bulbs that light what's around them, and stepped brass tops drawn as SVG
   (`sign-top.tsx`: the middle keeps its size, only the shoulders stretch). Names
-  are in Limelight (`app/fonts/watch.ts`), used nowhere else. **Now showing** (`grand`,
+  are in Limelight (`app/fonts/watch.ts`), used otherwise only in Watched's menu. **Now showing** (`grand`,
   red, a brass Gustavo with searchlights at its peak; shows mid-season; every
   bar the same width; the row names the next episode, so the
   check beside it reads as "seen that one", and a toast can undo it) and
@@ -102,10 +102,17 @@ Games, so pages and data don't depend on it.
   (`LitWord`): type, then a line you swipe with an IMDb 8+ switch and the genres
   that type has. Posters have no
   check: marking a movie watched is on its page. Watched is a list by month,
-  each title the same card as a search result, with the day beside its name and
-  a thin red line inside its edge, studs at the corners (`studLineSx`).
-  Its sort (`sortWatched`: date, title, IMDb, Rotten Tomatoes, release year)
-  drops the months for one list with full dates; no score or year goes last.
+  each title the same card as a search result, with the day beside its name.
+  Its filters and sort are the Expenses menu (`watched-refine.tsx`, from
+  `components/menu/refine-parts.tsx`): the button beside the search field swaps
+  the list for the panel, with Reset and Done in the tab bar's place; the line
+  above the list says what's on. It's dressed for Watch (`LOOK`): the button and
+  the sort in use are little signs, the lists have the tickets' red line, each
+  pick is a stud. Any number of types and ratings. Sorting
+  (`sortWatched`: date, title, IMDb, Rotten Tomatoes, release year; tap again to
+  flip) by anything but date drops the months for one list with full dates; no
+  score or year goes last either way. The button is away while search results
+  show, since it doesn't touch them.
   After something's marked watched here, `RatePrompt` shows for 6s.
 - **One search field** on top (`watch-search.tsx`), a little theater sign
   (`littleSignSx`, its brass line lit while you type), covers both your list and
@@ -144,7 +151,8 @@ Games, so pages and data don't depend on it.
   lists to choose from, it opens a checkbox for each (`ListChecks`).
 - **The date strip** is `WhenWatched`: `FormDateField` with `noDate`: the week
   shown (arrows move it a week), "No date" and the calendar over the days. Search uses it too (`flush`).
-- **Search results are tickets** (`Ticket` in `watch-bits.tsx`, Watched's rows too): the round button at the
+- **Search results are tickets** (`Ticket` in `watch-bits.tsx`, Watched's rows too), with a thin red line
+  inside the edge and studs at the corners (`studLineSx`): the round button at the
   end adds, looking like the ones on a title's page (`roundSx`). **Rows** have three lines: title, details, `RatingsLine` (scores,
   then people's ratings or the streaming service). Rows stay as tall as the
   cover. No "Movie"/"TV" once anything else is known; shows give their run

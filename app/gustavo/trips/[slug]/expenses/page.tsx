@@ -1,20 +1,18 @@
 'use client'
 
 import { Box } from '@mui/material'
-import { IconCheck, IconRestore } from '@tabler/icons-react'
 import { startTransition, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
-import { colors } from '@/lib/colors'
 import { TripToolbar } from 'components/menu/trip-toolbar'
-import { REFINE_EXIT_MS, RefinePanel } from 'components/menu/refine-panel'
+import { RefinePanel } from 'components/menu/refine-panel'
+import { REFINE_EXIT_MS, RefineActions } from 'components/menu/refine-parts'
 import {
     resetRefine,
     useRefineCount,
     useRefineStore,
 } from 'components/menu/refine-store'
-import { PageActionBar, PageActionButton } from 'components/page-action-bar'
 import { PullToRefresh } from 'components/pull-to-refresh'
 import { ReceiptsList } from 'components/receipts/receipts-list'
 import { useRegisterFab } from 'providers/fab-provider'
@@ -160,28 +158,9 @@ export default function ExpensesPage() {
                 )}
             </Box>
 
-            {/* While refining, the panel's actions take over the tab bar's slot —
-                the same trade expense detail and the forms make. Reset dims
-                rather than disappears: a two-slot bar that reflows would move
-                Done out from under your thumb. Gated on refineOpen (not
-                panelShown) so the tab bar is back the instant Done is tapped
-                rather than after the exit fade. */}
-            {refineOpen && (
-                <PageActionBar>
-                    <PageActionButton
-                        onClick={resetRefine}
-                        icon={<IconRestore size={22} />}
-                        label="Reset"
-                        disabled={refineCount === 0}
-                    />
-                    <PageActionButton
-                        onClick={closeRefine}
-                        icon={<IconCheck size={22} />}
-                        label="Done"
-                        color={colors.primaryBlack}
-                    />
-                </PageActionBar>
-            )}
+            {/* Gated on refineOpen (not panelShown) so the tab bar is back the
+                instant Done is tapped rather than after the exit fade. */}
+            {refineOpen && <RefineActions count={refineCount} onReset={resetRefine} onDone={closeRefine} />}
         </Box>
     )
 }

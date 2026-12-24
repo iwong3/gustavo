@@ -23,9 +23,9 @@ const columnSx = {
 } as const
 
 /** A row's cover and text lines. */
-function RowBones({ poster, lines, padding = 1.25 }: { poster: number; lines: number[]; padding?: number | string }) {
+function RowBones({ poster, lines }: { poster: number; lines: number[] }) {
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding: STUD_LINE_PADDING }}>
             <Bone width={poster} height={poster * 1.5} />
             <Box sx={{ flex: 1 }}>
                 {lines.map((w, i) => (
@@ -36,14 +36,6 @@ function RowBones({ poster, lines, padding = 1.25 }: { poster: number; lines: nu
     )
 }
 
-const Chips = ({ widths }: { widths: number[] }) => (
-    <Box sx={{ display: 'flex', gap: 0.75 }}>
-        {widths.map((w, i) => (
-            <ChromeBox key={i} width={w} height={36} sx={{ boxShadow: 'none', boxSizing: 'border-box' }} />
-        ))}
-    </Box>
-)
-
 const FieldBone = () => <ChromeBox height={44} sx={{ ...littleSignSx, boxSizing: 'border-box' }} />
 
 export function WatchListSkeleton() {
@@ -51,14 +43,12 @@ export function WatchListSkeleton() {
     if (watched) {
         return (
             <Box sx={columnSx}>
-                <FieldBone />
-                <Chips widths={[45, 50, 43, 43]} />
-                <Box sx={{ height: 36, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <TextBone fontSize={13} width={70} />
-                    <Chips widths={[130]} />
+                <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Box sx={{ flex: 1 }}><FieldBone /></Box>
+                    <ChromeBox width={44} height={44} sx={{ ...littleSignSx, boxSizing: 'border-box' }} />
                 </Box>
                 <TextBone fontSize={16} lineHeight={1.2} width={110} />
-                <SearchSkeleton studded />
+                <SearchSkeleton />
             </Box>
         )
     }
@@ -120,12 +110,12 @@ export function TitleDetailSkeleton() {
 }
 
 /** Title cards: watched ones, and the first search results. */
-export function SearchSkeleton({ studded = false }: { studded?: boolean }) {
+export function SearchSkeleton() {
     return (
         <Box sx={ticketListSx}>
             {[0, 1, 2, 3, 4].map((i) => (
-                <ChromeBox key={i} sx={studded ? studLineSx : undefined}>
-                    <RowBones poster={46} lines={[45, 30, 40]} padding={studded ? STUD_LINE_PADDING : undefined} />
+                <ChromeBox key={i} sx={studLineSx}>
+                    <RowBones poster={46} lines={[45, 30, 40]} />
                 </ChromeBox>
             ))}
         </Box>
