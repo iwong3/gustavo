@@ -113,6 +113,10 @@ describe('status changes', () => {
         expect(withProgress(done, tapSeason(latest, seasons[0]), '2026-12-30')).toEqual({ status: 'watched', watchedOn: TODAY, progress: ALL })
     })
 
+    it('a whole season marked at once is watched on no date', () => {
+        expect(withProgress(item(), tapSeason(null, seasons[0]), null)).toMatchObject({ status: 'watched', watchedOn: null })
+    })
+
     it('un-marking the last episode of a watched show moves it back to Watching', () => {
         const watched = item({ status: 'watched', watchedOn: '2026-01-01', progress: ALL })
         expect(withProgress(watched, tapEpisode(ALL, 2, 2), TODAY)).toMatchObject({

@@ -66,7 +66,9 @@ Games, so pages and data don't depend on it.
   marking a whole earlier season doesn't (that's catching the list up).
 - **A show is "watching" only in the middle of a season** (`seasonUnderway`: the
   season up next is in has something seen). Finishing any season makes it
-  watched, today; marking an episode of another brings it back. A new season
+  watched: today by its last episode, on no date by the season's box (that's
+  catching the list up; a date already there stays). Marking an episode of
+  another brings it back. A new season
   coming out doesn't. Older saves are read by this rule too (`settled`), as
   watched on no known date; nothing was migrated.
 - **Stopping mid-season**: "Maybe later" = back to To watch, "Not for me" =

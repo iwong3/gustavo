@@ -268,7 +268,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
     const seen = watchedInSeason(season, progress)
     const gap = skippedBefore(progress)
     const total = totalEpisodes(seasons)
-    const set = onChange && ((p: Progress) => onChange(withProgress(item, p, today)))
+    const set = onChange && ((p: Progress, finishedOn: string | null = today) => onChange(withProgress(item, p, finishedOn)))
 
     return (
         <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
@@ -321,7 +321,8 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                         set &&
                         (() => {
                             setPicked(season.number)
-                            set(tapSeason(progress, season))
+                            // A whole season at once is catching the list up, not finishing it today
+                            set(tapSeason(progress, season), null)
                         })
                     }
                 />
