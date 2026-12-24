@@ -1,16 +1,17 @@
 'use client'
 
 import { Box } from '@mui/material'
-import { useMemo, useState } from 'react'
+import { type ComponentProps, useMemo, useState } from 'react'
 
 import { yourEntries } from '@/lib/watch/data'
 
 import { colors } from '@/lib/colors'
+import { withStatus } from '@/lib/watch/progress'
+import { titleSlug } from '@/lib/watch/state'
 import type { WatchEntry, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
 import { ClientOnly } from 'components/client-only'
 import { TitleDetailSkeleton, WatchListSkeleton, WatchListsSkeleton } from 'components/skeleton/watch-skeletons'
 import { ListCard } from 'components/watch/list-card'
-import { RatingPicker } from 'components/watch/rating-picker'
 import { RatePromptBar } from 'components/watch/rate-prompt'
 import { SearchResults } from 'components/watch/search-results'
 import { TitleDetail } from 'components/watch/title-detail'
@@ -18,7 +19,7 @@ import { ToWatchSide } from 'components/watch/to-watch-side'
 import { WatchedSide } from 'components/watch/watched-side'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
-import { andor, horrorStory, ivan, jenny, parasite, searchResults, watchItems, watchLists } from '../watch-fixtures'
+import { andor, horrorStory, ivan, jenny, lee, parasite, sam, searchResults, watchItems, watchLists } from '../watch-fixtures'
 
 const Page = ({ children }: { children: React.ReactNode }) => (
     <Box sx={{ backgroundColor: colors.secondaryYellow, padding: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -55,23 +56,13 @@ function Lists() {
     )
 }
 
-function Ratings() {
-    const [first, setFirst] = useState<WatchRating | null>('two_up')
-    const [second, setSecond] = useState<WatchRating | null>('up')
-    const [none, setNone] = useState<WatchRating | null>(null)
-    return (
-        <Page>
-            <RatingPicker value={first} onChange={setFirst} />
-            <RatingPicker value={second} onChange={setSecond} />
-            <RatingPicker value={none} onChange={setNone} />
-        </Page>
+type DetailProps = { start: WatchItem; saved?: boolean; shared?: boolean; crowd?: boolean; canEdit?: boolean; lists?: boolean }
+
+function Detail({ start, saved = true, shared = false, crowd = false, canEdit = true, lists = false }: DetailProps) {
+    const [item, setItem] = useState(
+        crowd ? { ...start, ratings: ['2', '3', '4'].map((userId, i) => ({ userId, rating: (['up', 'down', 'two_up'] as const)[i] })) }
+        : shared ? { ...start, ratings: [{ userId: '2', rating: 'up' as const }] } : start
     )
-}
-
-type DetailProps = { start: WatchItem; saved?: boolean; shared?: boolean; canEdit?: boolean; lists?: boolean }
-
-function Detail({ start, saved = true, shared = false, canEdit = true, lists = false }: DetailProps) {
-    const [item, setItem] = useState(shared ? { ...start, ratings: [{ userId: '2', rating: 'up' as const }] } : start)
     const [entries, setEntries] = useState<WatchEntry[]>([{ ...start, listId: '1' }])
     const [isSaved, setSaved] = useState(saved)
     return (
@@ -80,11 +71,17 @@ function Detail({ start, saved = true, shared = false, canEdit = true, lists = f
                 item={item}
                 saved={isSaved}
                 me={ivan}
-                people={shared ? [jenny] : []}
+                people={crowd ? [jenny, sam, lee] : shared ? [jenny] : []}
                 canEdit={canEdit}
                 isMember={canEdit}
                 addTo={lists ? [watchLists[0], watchLists[4]] : []}
                 entries={entries}
+                onList="Watchlist"
+                onUnwatch={() => setItem((i) => ({ ...i, ...withStatus(i, 'to_watch', null) }))}
+                onRemove={(l) => {
+                    if (!l || l.id === '1') setSaved(false)
+                    setEntries((e) => e.filter((x) => x.listId !== (l?.id ?? '1')))
+                }}
                 onRate={(rating) => setItem((i) => ({ ...i, rating }))}
                 onAddTo={(l) => setEntries((e) => [...e, { ...start, listId: l.id }])}
                 onChange={(state) => {
@@ -93,6 +90,30 @@ function Detail({ start, saved = true, shared = false, canEdit = true, lists = f
                 }}
             />
         </Box>
+    )
+}
+
+function LogResults({ yours, ...search }: Omit<ComponentProps<typeof SearchResults>, 'log' | 'onAdd'>) {
+    const [mine, setMine] = useState(yours)
+    const [ratings, setRatings] = useState(new Map<string, WatchRating | null>())
+    const put = (slug: string, entries: WatchEntry[]) => setMine((m) => new Map(m).set(slug, entries))
+    return (
+        <Page>
+            <SearchResults
+                {...search}
+                yours={mine}
+                log={{
+                    ratings,
+                    onRate: (t, rating) => setRatings((r) => new Map(r).set(titleSlug(t), rating)),
+                    onTakeBack: (t, before) => put(titleSlug(t), before),
+                    onWatched: (t, watchedOn) => {
+                        const slug = titleSlug(t)
+                        const others = (mine.get(slug) ?? []).filter((e) => e.listId !== search.listId)
+                        put(slug, [...others, { id: slug, slug, listId: search.listId, createdAt: '', status: 'watched', watchedOn, progress: null }])
+                    },
+                }}
+            />
+        </Page>
     )
 }
 
@@ -127,21 +148,22 @@ export default function WatchGallery() {
                     <Specimen label="Show, some seasons seen"><Detail start={horrorStory} /></Specimen>
                     <Specimen label="Movie, watched"><Detail start={parasite} /></Specimen>
                     <Specimen label="Shared list, two ratings, two lists"><Detail start={parasite} shared lists /></Specimen>
+                    <Specimen label="Shared list, four ratings"><Detail start={parasite} crowd /></Specimen>
                     <Specimen label="Shared list, not rated yet"><Detail start={{ ...parasite, rating: null }} shared /></Specimen>
                     <Specimen label="Jenny's list, just looking"><Detail start={{ ...andor, rating: null }} shared canEdit={false} lists /></Specimen>
-                    <Specimen label="Movie, to watch"><Detail start={watchItems[2]} /></Specimen>
+                    <Specimen label="Movie, to watch"><Detail start={{ ...parasite, status: 'to_watch', watchedOn: null, rating: null }} /></Specimen>
+                    <Specimen label="Show, partway, set aside"><Detail start={watchItems[2]} /></Specimen>
                     <Specimen label="Not saved, long name, little data">
                         <Detail start={watchItems[4]} saved={false} />
                     </Specimen>
                 </SpecimenGroup>
                 <SpecimenGroup title="Search and rating">
                     <Specimen label="Results from To watch — Add is one tap">
-                        <Page><SearchResults {...search} askWhen={false} onAdd={() => {}} /></Page>
+                        <Page><SearchResults {...search} onAdd={() => {}} /></Page>
                     </Specimen>
-                    <Specimen label="Results from Watched — Add asks when">
-                        <Page><SearchResults {...search} askWhen onAdd={() => {}} /></Page>
+                    <Specimen label="Results from Watched — Add opens rating and day">
+                        <LogResults {...search} />
                     </Specimen>
-                    <Specimen label="Rating — loved, liked, not rated"><Ratings /></Specimen>
                     <Specimen label="Rating bar">
                         <Page><RatePromptBar title="Past Lives" onRate={() => {}} onUndo={() => {}} /><RatePromptBar title="Severance" season={1} onRate={() => {}} onUndo={() => {}} /></Page>
                     </Specimen>

@@ -13,7 +13,7 @@ import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { cardSx, colors, pressTextSx } from '@/lib/colors'
 import type { WatchRating } from '@/lib/watch/types'
 
-import { plainButtonSx, RatingButtons } from './watch-bits'
+import { plainButtonSx, RatingCells } from './watch-bits'
 
 const DURATION_MS = 6000
 
@@ -30,10 +30,10 @@ export function RatePromptBar({ title, season, onRate, onUndo }: {
             sx={{
                 ...cardSx,
                 'boxShadow': `3px 3px 0px ${colors.primaryBlack}`,
-                'padding': '8px 12px 12px',
+                'padding': '8px 12px',
                 'display': 'flex',
                 'flexDirection': 'column',
-                'gap': 0.75,
+                'gap': 0.25,
                 'animation': 'rateIn 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                 '@keyframes rateIn': {
                     from: { opacity: 0, transform: 'translateY(12px)' },
@@ -53,7 +53,9 @@ export function RatePromptBar({ title, season, onRate, onUndo }: {
                     Undo
                 </Box>
             </Box>
-            <RatingButtons value={null} onChange={(r) => r && onRate(r)} />
+            <Box role="group" aria-label="Your rating" sx={{ display: 'flex', justifyContent: 'center', gap: 1.5 }}>
+                <RatingCells value={null} onChange={(r) => r && onRate(r)} />
+            </Box>
         </Box>
     )
 }

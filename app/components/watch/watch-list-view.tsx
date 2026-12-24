@@ -10,7 +10,7 @@ import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, draftId, listName, sameState, sharedWith, titlesOnYourLists } from '@/lib/watch/data'
 import { isAllSeen, withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
-import type { WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
+import type { TitleSearchResult, WatchEntry, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
 import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
 import { PullToRefresh } from 'components/pull-to-refresh'
@@ -23,7 +23,7 @@ import { useRegisterFab } from 'providers/fab-provider'
 import { fetchTitle } from 'utils/api'
 
 import { RatePrompt } from './rate-prompt'
-import type { OnAddTitle } from './search-results'
+import type { LogWatched } from './search-results'
 import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
 import { Faces, listTintSx } from './watch-bits'
@@ -106,8 +106,12 @@ export function WatchListView({ listId }: {
             (yours.get(slug) ?? []).filter((e) => canEditTitles(lists.find((l) => l.id === e.listId)?.role ?? null)),
         [yours, lists]
     )
-    const onAdd = useCallback<OnAddTitle>(
-        async (found, watched) => {
+    const latestEditable = useRef(editable)
+    useEffect(() => {
+        latestEditable.current = editable
+    }, [editable])
+    const onAdd = useCallback(
+        (found: TitleSearchResult) => {
             if (!id) return
             const slug = titleSlug(found)
             const view = useWatchViewStore.getState()
@@ -115,28 +119,55 @@ export function WatchListView({ listId }: {
             fieldRef.current?.blur()
             view.setSearch('')
             view.setToWatch({ kind: null, minImdb: 0, genre: null })
-            view.setWatched({ kind: null, rating: null })
             toTop()
-            if (!watched) {
-                setFresh(slug)
-                save({ listId: id, title: found, state: NEW_STATE })
-                const added = { id: draftId(id, slug), listId: id, slug }
-                showToast(`Added ${found.title}`, 'success', { label: 'Undo', onClick: () => remove(added) })
-                return
-            }
-            // A watched show has every episode seen, and search results don't
-            // know the seasons
-            const title =
-                found.mediaType === 'tv'
-                    ? await queryClient
-                          .fetchQuery({ queryKey: queryKeys.watch.title(slug), queryFn: () => fetchTitle(slug), staleTime: staleTimes.long })
-                          .catch(() => asTitle(found))
-                    : asTitle(found)
-            setAsking({ slug, title, listId: id, before: editable(slug) })
-            save({ listId: id, title, state: withStatus({ status: 'to_watch', watchedOn: null, progress: null, title }, 'watched', watched.on) })
+            setFresh(slug)
+            save({ listId: id, title: found, state: NEW_STATE })
+            const added = { id: draftId(id, slug), listId: id, slug }
+            showToast(`Added ${found.title}`, 'success', { label: 'Undo', onClick: () => remove(added) })
         },
-        [editable, id, queryClient, remove, save, setAsking, setFresh]
+        [id, remove, save, setFresh]
     )
+    /** Each list back to how it had a title; gone from `addedTo` if it wasn't there. */
+    const putBack = useCallback(
+        (slug: string, before: WatchEntry[], addedTo: string | undefined) => {
+            for (const now of latestEditable.current(slug)) {
+                const old = before.find((e) => e.listId === now.listId)
+                if (old && !sameState(old, now)) {
+                    const { status, watchedOn, progress } = old
+                    update({ entry: now, state: { status, watchedOn, progress }, onlyHere: true })
+                } else if (!old && now.listId === addedTo) remove(now)
+            }
+        },
+        [remove, update]
+    )
+    // Adding to Watched stays on the results, for the next one. Everything about
+    // a title waits for its seasons, so it all lands in the order it was tapped.
+    const log = useMemo<Omit<LogWatched, 'ratings'>>(() => {
+        // A watched show has every episode seen, and search results don't know
+        // the seasons
+        const full = (found: TitleSearchResult) =>
+            found.mediaType === 'movie'
+                ? Promise.resolve(asTitle(found))
+                : queryClient
+                      .fetchQuery({ queryKey: queryKeys.watch.title(titleSlug(found)), queryFn: () => fetchTitle(titleSlug(found)), staleTime: staleTimes.long })
+                      .catch(() => asTitle(found))
+        return {
+            onWatched: async (found, on) => {
+                fieldRef.current?.blur()
+                const title = await full(found)
+                if (!id) return
+                const entry = latestEditable.current(titleSlug(found)).find((e) => e.listId === id)
+                const state = withStatus({ status: 'to_watch', watchedOn: null, progress: null, title }, 'watched', on)
+                if (entry) update({ entry, state })
+                else save({ listId: id, title, state })
+            },
+            onTakeBack: async (found, before) => {
+                await full(found)
+                putBack(titleSlug(found), before, id)
+            },
+            onRate: async (found, rating) => rate({ title: await full(found), rating }),
+        }
+    }, [id, putBack, queryClient, rate, save, update])
 
     const onUpdate = useCallback(
         (item: WatchItem, state: WatchState) => {
@@ -144,7 +175,7 @@ export function WatchListView({ listId }: {
                 const season = isAllSeen({ title: item.title, progress: state.progress }) ? undefined : state.progress?.season
                 // Both sit above the dock
                 useToastStore.getState().dismiss()
-                setAsking({ slug: item.slug, title: item.title, listId: item.listId, before: editable(item.slug), season })
+                setAsking({ slug: item.slug, title: item.title, before: editable(item.slug), season })
             } else if (state.progress) {
                 setAsking(null)
                 const { season, episode } = state.progress
@@ -172,15 +203,8 @@ export function WatchListView({ listId }: {
         if (asking) rate({ title: asking.title, rating })
         setAsking(null)
     }
-    // Back to how each list had it; gone from the one it was just added to
     const onUndo = () => {
-        for (const now of asking ? editable(asking.slug) : []) {
-            const before = asking?.before.find((e) => e.listId === now.listId)
-            if (before && !sameState(before, now)) {
-                const { status, watchedOn, progress } = before
-                update({ entry: now, state: { status, watchedOn, progress }, onlyHere: true })
-            } else if (!before && now.listId === asking?.listId) remove(now)
-        }
+        if (asking) putBack(asking.slug, asking.before, undefined)
         setAsking(null)
     }
 
@@ -237,8 +261,8 @@ export function WatchListView({ listId }: {
                             listId={list.id}
                             yours={yours}
                             lists={lists}
-                            askWhen={side === 'watched'}
                             onAdd={canEdit ? onAdd : undefined}
+                            log={canEdit && side === 'watched' ? log : undefined}
                         />
                     ) : (
                         <SidePager

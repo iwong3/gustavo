@@ -5,17 +5,17 @@
 import { Box, InputAdornment, TextField } from '@mui/material'
 import { IconSearch, IconX } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { type RefObject, useEffect, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useState } from 'react'
 
 import { colors, pressIconSx } from '@/lib/colors'
 import { fieldSx } from '@/lib/form-styles'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { searchItems } from '@/lib/watch/list'
-import type { WatchEntry, WatchItem, WatchList } from '@/lib/watch/types'
+import type { TitleSearchResult, WatchEntry, WatchItem, WatchList } from '@/lib/watch/types'
 import { SearchSkeleton } from 'components/skeleton/watch-skeletons'
 import { searchTitles } from 'utils/api'
 
-import { type OnAddTitle, SearchResults } from './search-results'
+import { type LogWatched, SearchResults } from './search-results'
 import { Chip, EmptyNote, plainButtonSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
@@ -64,7 +64,7 @@ export function WatchSearchField({ inputRef, canAdd }: { inputRef?: RefObject<HT
 }
 
 /** Takes the lists' place while there's something typed. */
-export function WatchSearchResults({ items, yourItems, askWhen, onAdd, ...where }: {
+export function WatchSearchResults({ items, yourItems, onAdd, log, ...where }: {
     /** This list's. */
     items: WatchItem[]
     /** Everything on lists you're on, each title once. */
@@ -72,11 +72,13 @@ export function WatchSearchResults({ items, yourItems, askWhen, onAdd, ...where 
     listId: string
     yours: Map<string, WatchEntry[]>
     lists: WatchList[]
-    askWhen: boolean
     /** Missing = just looking at this list. */
-    onAdd?: OnAddTitle
+    onAdd?: (title: TitleSearchResult) => void
+    /** On the Watched side: adding goes there. */
+    log?: Omit<LogWatched, 'ratings'>
 }) {
     const canAdd = !!onAdd
+    const ratings = useMemo(() => new Map(yourItems.map((i) => [i.slug, i.rating])), [yourItems])
     const several = where.lists.filter((l) => l.role !== null).length > 1
     const text = useWatchViewStore((s) => s.search).trim()
     const [onlyMine, setMine] = useState(false)
@@ -111,7 +113,7 @@ export function WatchSearchResults({ items, yourItems, askWhen, onAdd, ...where 
             ) : !mine && isPending ? (
                 <SearchSkeleton />
             ) : results?.length ? (
-                <SearchResults results={results} askWhen={askWhen} onAdd={onAdd} {...where} />
+                <SearchResults results={results} onAdd={onAdd} log={log && { ...log, ratings }} {...where} />
             ) : mine ? (
                 <EmptyNote>{!canAdd ? 'Not on this list' : several ? 'Not on your lists' : 'Not on your list'}</EmptyNote>
             ) : (
