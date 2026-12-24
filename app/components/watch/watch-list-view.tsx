@@ -10,7 +10,7 @@ import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, draftId, listName, sameState, sharedWith, titlesOnYourLists } from '@/lib/watch/data'
 import { isAllSeen, withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
-import type { TitleSearchResult, WatchEntry, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
+import type { TitleSearchResult, WatchEntry, WatchItem, WatchList, WatchRating, WatchState } from '@/lib/watch/types'
 import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
 import { PullToRefresh } from 'components/pull-to-refresh'
@@ -129,6 +129,28 @@ export function WatchListView({ listId }: {
             showToast(`Added ${found.title}`, 'success', { label: 'Undo', onClick: () => remove(added) })
         },
         [id, remove, save, setFresh]
+    )
+    /** With several lists, picking them stays on the results. */
+    const onList = useCallback(
+        (found: TitleSearchResult, to: WatchList, on: boolean) => {
+            fieldRef.current?.blur()
+            const entries = yours.get(titleSlug(found)) ?? []
+            if (on) {
+                // Seen it on a list of yours? Then it's watched on this one too
+                const seen = entries.find((e) => e.status === 'watched')
+                const state = seen ? { status: seen.status, watchedOn: seen.watchedOn, progress: seen.progress } : NEW_STATE
+                return save({ listId: to.id, title: found, state })
+            }
+            const entry = entries.find((e) => e.listId === to.id)
+            if (!entry) return
+            remove(entry)
+            const { status, watchedOn, progress } = entry
+            showToast(`Removed from ${listName(to)}`, 'success', {
+                label: 'Undo',
+                onClick: () => save({ listId: to.id, title: found, state: { status, watchedOn, progress } }),
+            })
+        },
+        [remove, save, yours]
     )
     /** Each list back to how it had a title; gone from `addedTo` if it wasn't there. */
     const putBack = useCallback(
@@ -268,6 +290,7 @@ export function WatchListView({ listId }: {
                             yours={yours}
                             lists={lists}
                             onAdd={canEdit ? onAdd : undefined}
+                            onList={canEdit ? onList : undefined}
                             log={canEdit && side === 'watched' ? log : undefined}
                         />
                     ) : (

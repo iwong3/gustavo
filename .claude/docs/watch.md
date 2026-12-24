@@ -99,8 +99,11 @@ Games, so pages and data don't depend on it.
 - **One search field** on top (`watch-search.tsx`) covers both your list and
   TMDB: results take the lists' place, best match first, each saying where you
   have it, other lists included. "On your lists" narrows it (local, instant);
-  that choice shows as soon as you're in the field, before typing. Adding returns to the
-  list with the new title lit up. From Watched, Add works like the title page's
+  that choice shows as soon as you're in the field, before typing. With one
+  list, adding returns to it with the new title lit up. With several, it adds to
+  this list, stays on the results and opens a checkbox for each list
+  (`ListChecks`, the title page's too); titles already here get the same button.
+  From Watched, Add works like the title page's
   Watched button and stays on the results, for logging several: it saves today,
   the plus becomes a check with the date, and the ratings and week open in the
   ticket (`LogWatched`).
@@ -124,7 +127,7 @@ Games, so pages and data don't depend on it.
   Maybe later / Not for me in the week's place. "Up next" shows only once started.
   Movies are never "watching" (`isWatching`; older saves may still say so).
 - **Lists button**: adds or removes with one tap (Undo on removing); with several
-  lists to choose from, it opens a checkbox for each.
+  lists to choose from, it opens a checkbox for each (`ListChecks`).
 - **The date strip** is `WhenWatched`: `FormDateField` with `noDate`, one row
   with the calendar and "No date" at its end. Search uses it too (`flush`).
 - **Search results are tickets** (`Ticket` in `watch-bits.tsx`, Watched's rows too): the round button at the

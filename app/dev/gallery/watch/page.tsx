@@ -94,6 +94,12 @@ function Detail({ start, saved = true, shared = false, crowd = false, canEdit = 
     )
 }
 
+function toggleList(yours: Map<string, WatchEntry[]>, slug: string, listId: string, on: boolean) {
+    const others = (yours.get(slug) ?? []).filter((e) => e.listId !== listId)
+    const added: WatchEntry = { id: `${listId}:${slug}`, slug, listId, createdAt: '', status: 'to_watch', watchedOn: null, progress: null }
+    return new Map(yours).set(slug, on ? [...others, added] : others)
+}
+
 function LogResults({ yours, ...search }: Omit<ComponentProps<typeof SearchResults>, 'log' | 'onAdd'>) {
     const [mine, setMine] = useState(yours)
     const [ratings, setRatings] = useState(new Map<string, WatchRating | null>())
@@ -103,6 +109,7 @@ function LogResults({ yours, ...search }: Omit<ComponentProps<typeof SearchResul
             <SearchResults
                 {...search}
                 yours={mine}
+                onList={(t, list, on) => setMine((m) => toggleList(m, titleSlug(t), list.id, on))}
                 log={{
                     ratings,
                     onRate: (t, rating) => setRatings((r) => new Map(r).set(titleSlug(t), rating)),
@@ -113,6 +120,19 @@ function LogResults({ yours, ...search }: Omit<ComponentProps<typeof SearchResul
                         put(slug, [...others, { id: slug, slug, listId: search.listId, createdAt: '', status: 'watched', watchedOn, progress: null }])
                     },
                 }}
+            />
+        </Page>
+    )
+}
+
+function AddResults({ yours, ...search }: Omit<ComponentProps<typeof SearchResults>, 'log' | 'onList'>) {
+    const [mine, setMine] = useState(yours)
+    return (
+        <Page>
+            <SearchResults
+                {...search}
+                yours={mine}
+                onList={(t, list, on) => setMine((m) => toggleList(m, titleSlug(t), list.id, on))}
             />
         </Page>
     )
@@ -164,6 +184,9 @@ export default function WatchGallery() {
                     </Specimen>
                     <Specimen label="Results from To watch — Add is one tap">
                         <Page><SearchResults {...search} onAdd={() => {}} /></Page>
+                    </Specimen>
+                    <Specimen label="Results from To watch, several lists — Add opens them">
+                        <AddResults {...search} />
                     </Specimen>
                     <Specimen label="Results from Watched — Add opens rating and day">
                         <LogResults {...search} />

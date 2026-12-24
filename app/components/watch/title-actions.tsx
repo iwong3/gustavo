@@ -13,7 +13,6 @@ import { IconBookmark, IconCheck, IconChecks, IconDeviceTv, IconPlus } from '@ta
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 
 import { colors, pressIconSx, pressRowSx } from '@/lib/colors'
-import { listName } from '@/lib/watch/data'
 import { dayText, partSeenText } from '@/lib/watch/list'
 import { isAllSeen, isCaughtUp, seasonUnderway, withStatus, withStopped } from '@/lib/watch/progress'
 import type { WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState } from '@/lib/watch/types'
@@ -21,7 +20,8 @@ import { Reveal, REVEAL_EASE, REVEAL_MS } from 'components/reveal'
 import { useTapOutside } from 'hooks/use-tap-outside'
 import { useToday } from 'hooks/use-today'
 
-import { CheckBox, HAIRLINE, PeopleStickers, plainButtonSx, RATING_LABELS, RatingCells, RatingIcon, roundSx } from './watch-bits'
+import { ListChecks } from './list-checks'
+import { HAIRLINE, PeopleStickers, plainButtonSx, RATING_LABELS, RatingCells, RatingIcon, roundSx } from './watch-bits'
 import { WhenWatched } from './when-watched'
 
 const SIZE = 44
@@ -297,35 +297,7 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
                 {open === 'lists' && (
                     <Box sx={{ paddingTop: 1.5 }}>
                         <Box sx={panelSx}>
-                            {addTo.map((l, i) => {
-                                const on = entries.some((e) => e.listId === l.id)
-                                return (
-                                    <Box
-                                        key={l.id}
-                                        component="button"
-                                        type="button"
-                                        role="checkbox"
-                                        aria-checked={on}
-                                        onClick={() => (on ? onRemove(l) : onAddTo(l))}
-                                        sx={{
-                                            ...plainButtonSx,
-                                            ...pressRowSx,
-                                            width: '100%',
-                                            minHeight: 48,
-                                            boxSizing: 'border-box',
-                                            padding: '6px 11px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: 1.25,
-                                            borderTop: i ? '1px solid' : 'none',
-                                            borderColor: 'divider',
-                                            textAlign: 'left',
-                                        }}>
-                                        <CheckBox state={on ? 'on' : 'off'} />
-                                        <Box sx={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>{listName(l)}</Box>
-                                    </Box>
-                                )
-                            })}
+                            <ListChecks lists={addTo} entries={entries} onToggle={(l, on) => (on ? onAddTo(l) : onRemove(l))} />
                         </Box>
                     </Box>
                 )}
