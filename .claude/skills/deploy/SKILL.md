@@ -28,6 +28,11 @@ Jenny daily (health), friends/family during trips (expenses). Don't ship broken.
      If that folder already exists it's another session's: pick another name, don't delete it.
      Commit first (the worktree builds HEAD). Keep it on D: — a copy on C: borrowing
      D:'s node_modules fails to build.
+   - **Build fails in a file you did not change?** Check whether `main` is really broken
+     (Vercel status of its last commit) or it is this PC: a leftover top-level folder in
+     `node_modules` that pnpm did not put there (e.g. an old `@types/geojson`) makes types
+     stricter here. If it is only local, open a PR and use its Vercel build (a clean
+     install) as the gate: merge only once it passes.
    - `pnpm check:cycles` (circular imports crash on hard refresh, not in dev nav)
    - `pnpm lint` has pre-existing repo-wide errors (react-hooks rules) and is NOT a
      deploy gate — only treat new errors in files you touched as blockers.
