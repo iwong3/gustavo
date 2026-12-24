@@ -49,9 +49,41 @@ export const pressRoundSx = {
     '&:active > div:first-of-type': { boxShadow: 'none', transform: 'translate(2px, 2px)' },
 } as const
 
+const studLine = (color: string) => `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><g fill="${color}"><path d="M0 0h3v3H0zM27 0h3v3h-3zM0 27h3v3H0zM27 27h3v3h-3z"/><path d="M.5 5.500h5v-5h19v5h5v19h-5v5h-19v-5h-5z" fill="none" stroke="${color}"/></g></svg>`,
+)}") 10 / 10px stretch`
+
+/** A thin line just inside a box's edge: notched at the corners, a stud in each. */
+const lineInside = (color: string) => ({
+    'position': 'relative',
+    '&::before': {
+        content: '""',
+        position: 'absolute',
+        inset: '3px',
+        border: '10px solid transparent',
+        borderImage: studLine(color),
+        pointerEvents: 'none',
+    },
+} as const)
+
+/** A watched card's, in red. Goes on the card. */
+export const studLineSx = lineInside(watchColors.sign)
+
+/** The search bar: a little theater sign, its line in brass. */
+export const littleSignSx = {
+    ...lineInside(watchColors.brass),
+    background: `linear-gradient(${watchColors.signGlow}, ${watchColors.signBody})`,
+} as const
+
+/** Its line, lit while you're typing. */
+export const LIT_LINE = studLine(watchColors.signName)
+
+/** What's in it, clear of the line. */
+export const STUD_LINE_PADDING = '12px 14px'
+
 /** A title as a ticket: cover and text open it, `action` acts on it. Every
  *  search result and watched title is one. */
-export function Ticket({ href, title, aside, action, below, children }: {
+export function Ticket({ href, title, aside, action, below, studded = false, children }: {
     href: string
     title: Pick<MediaTitle, 'title' | 'posterPath'>
     /** Beside the name, at the right. */
@@ -60,11 +92,13 @@ export function Ticket({ href, title, aside, action, below, children }: {
     action?: ReactNode
     /** Opens under the ticket, inside its border. */
     below?: ReactNode
+    /** With `studLineSx`: already watched. */
+    studded?: boolean
     children: ReactNode
 }) {
     return (
         <Box
-            sx={{ ...cardSx, overflow: 'hidden' }}>
+            sx={{ ...cardSx, overflow: 'hidden', ...(studded && studLineSx) }}>
             <Box sx={{ display: 'flex' }}>
                 <Box
                     component={Link}
@@ -78,7 +112,7 @@ export function Ticket({ href, title, aside, action, below, children }: {
                         display: 'flex',
                         alignItems: 'center',
                         gap: 1.5,
-                        padding: 1.25,
+                        padding: studded ? STUD_LINE_PADDING : 1.25,
                         color: 'inherit',
                         textDecoration: 'none',
                     }}>

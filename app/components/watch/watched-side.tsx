@@ -51,7 +51,7 @@ const WatchedRow = memo(function WatchedRow({ item, people, inMonth }: {
     const meta = [yearsText(title), partSeenText(item) ?? seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
     const rated = people ? item.ratings.length > 0 : rating
     return (
-        <Ticket href={href} title={title} aside={watchedOn && (inMonth ? <MonthDay date={watchedOn} /> : dayText(watchedOn, localDateString()))}>
+        <Ticket studded href={href} title={title} aside={watchedOn && (inMonth ? <MonthDay date={watchedOn} /> : dayText(watchedOn, localDateString()))}>
             <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
             <RatingsLine title={title}>{rated && <Rated item={item} people={people} />}</RatingsLine>
         </Ticket>
