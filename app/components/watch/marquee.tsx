@@ -10,15 +10,60 @@ import { cardSx, colors, watchColors } from '@/lib/colors'
 import { HAIRLINE, plainButtonSx } from './watch-bits'
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-const bulb = (x: number, fill: string) => `<circle cx='${x}' cy='5' r='3.6' fill='${fill}' stroke='${colors.primaryBlack}'/>`
+const bulb = (x: number, fill: string) =>
+    `<circle cx='${x}' cy='10' r='9' fill='url(#g)'/><circle cx='${x}' cy='10' r='4.5' fill='${fill}' stroke='${colors.primaryBlack}'/>`
 const BULBS = svgUrl(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='36' height='10'>${bulb(9, colors.primaryYellow)}${bulb(27, colors.primaryWhite)}</svg>`
+    `<svg xmlns='http://www.w3.org/2000/svg' width='36' height='20'><defs><radialGradient id='g'><stop offset='.45' stop-color='${colors.primaryYellow}' stop-opacity='.85'/><stop offset='1' stop-color='${colors.primaryYellow}' stop-opacity='0'/></radialGradient></defs>${bulb(9, colors.primaryYellow)}${bulb(27, colors.primaryWhite)}</svg>`
+)
+/** Glowing bulbs in a dark channel. `round` fits whole bulbs to any width. */
+const Bulbs = ({ channel }: { channel: string }) => (
+    <Box aria-hidden sx={{ height: 20, backgroundColor: channel, backgroundImage: BULBS, backgroundRepeat: 'round no-repeat', backgroundPosition: 'left center', backgroundSize: '36px 20px' }} />
 )
 
-/** `round` fits whole bulbs to any width. */
-const Bulbs = () => (
-    <Box aria-hidden sx={{ height: 18, backgroundImage: BULBS, backgroundRepeat: 'round no-repeat', backgroundPosition: 'left center', backgroundSize: '36px 10px' }} />
-)
+const signNameSx = {
+    margin: 0,
+    textAlign: 'center',
+    fontSize: 20,
+    fontWeight: 900,
+    lineHeight: '26px',
+    letterSpacing: '3px',
+    textTransform: 'uppercase',
+    color: colors.primaryYellow,
+} as const
+
+/** How far each step of the grand sign's top rises, and how wide it is. */
+const STEP = 10
+const PLATE_WIDTH = 236
+const SHOULDER_WIDTH = 276
+
+/** The main sign: its name on a raised plate with stepped corners, like an old
+ *  movie house, and glowing bulbs. */
+export function GrandMarquee({ title, color, children }: {
+    title: string
+    color: string
+    children: ReactNode
+}) {
+    const centered = { position: 'absolute', left: 0, right: 0, marginX: 'auto', boxSizing: 'border-box' } as const
+    const stepSx = { ...centered, ...cardSx, height: STEP * 2, borderRadius: '4px 4px 0 0', backgroundColor: color } as const
+    // Hides the edge of the step below, where the one above stands on it
+    const seamSx = { ...centered, height: '1px', backgroundColor: color } as const
+    return (
+        <Box component="section" sx={{ position: 'relative', paddingTop: `${STEP * 2}px` }}>
+            <Box component="h2" sx={{ ...signNameSx, position: 'absolute', zIndex: 1, top: 9, left: 3, right: 0 }}>{title}</Box>
+            {/* Each step covers the shadow of the one above it */}
+            <Box aria-hidden sx={{ ...stepSx, top: 0, width: PLATE_WIDTH }} />
+            <Box aria-hidden sx={{ ...stepSx, top: STEP, width: SHOULDER_WIDTH }} />
+            <Box sx={{ ...cardSx, position: 'relative', overflow: 'hidden', backgroundColor: color }}>
+                <Box sx={{ height: 22, borderBottom: HAIRLINE }} />
+                <Bulbs channel={watchColors.farSeat} />
+                {children}
+                <Bulbs channel={watchColors.farSeat} />
+            </Box>
+            <Box aria-hidden sx={{ ...seamSx, top: STEP, width: PLATE_WIDTH - 2 }} />
+            <Box aria-hidden sx={{ ...seamSx, top: STEP * 2, width: SHOULDER_WIDTH - 2 }} />
+        </Box>
+    )
+}
 
 /** A lit sign: its name in lights, a row of bulbs, what's on, and bulbs again
  *  to close it. */
@@ -31,22 +76,12 @@ export function Marquee({ title, color, children }: {
         <Box component="section" sx={{ ...cardSx, overflow: 'hidden', backgroundColor: color }}>
             <Box
                 component="h2"
-                sx={{
-                    margin: 0,
-                    padding: '9px 8px 1px 11px',
-                    textAlign: 'center',
-                    fontSize: 20,
-                    fontWeight: 900,
-                    lineHeight: '26px',
-                    letterSpacing: '3px',
-                    textTransform: 'uppercase',
-                    color: colors.primaryYellow,
-                }}>
+                sx={{ ...signNameSx, padding: '9px 8px 7px 11px' }}>
                 {title}
             </Box>
-            <Bulbs />
+            <Bulbs channel={colors.primaryBlack} />
             {children}
-            <Bulbs />
+            <Bulbs channel={colors.primaryBlack} />
         </Box>
     )
 }

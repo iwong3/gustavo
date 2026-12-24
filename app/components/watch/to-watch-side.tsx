@@ -16,8 +16,8 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { LitFrame, LitWord, Marquee } from './marquee'
-import { EmptyNote, HAIRLINE, LIST_TINT, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
+import { GrandMarquee, LitFrame, LitWord, Marquee } from './marquee'
+import { EmptyNote, HAIRLINE, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
 import { ImdbLogo, ProviderLogo } from './watch-logos'
 import { useWatchViewStore } from './watch-view-store'
 
@@ -82,22 +82,23 @@ function ShowingRow({ item, onUpdate }: {
                 prefetch={false}
                 data-href={href}
                 sx={{ ...pressRowSx, flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '11px', padding: '8px 9px', color: 'inherit', textDecoration: 'none' }}>
-                <Poster title={title} width={46} />
+                <Poster title={title} width={64} shadow />
                 <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <Box sx={{ fontSize: 17, fontWeight: 900, lineHeight: '20px', textTransform: 'uppercase', letterSpacing: '0.3px', overflowWrap: 'anywhere' }}>{title.title}</Box>
+                    <Box sx={{ fontSize: 17, fontWeight: 900, lineHeight: '20px', overflowWrap: 'anywhere' }}>{title.title}</Box>
                     {season && next && (
                         <>
-                            <Box sx={{ fontSize: 13, lineHeight: '18px', color: colors.primaryBrown, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {!name && 'Up next: '}
-                                <Box component="b" sx={{ color: colors.primaryBlack }}>S{next.season} E{next.episode}</Box>
-                                {name && ` · ${name}`}
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 13, lineHeight: '18px', color: colors.primaryBrown, whiteSpace: 'nowrap' }}>
+                                <Box component="b" sx={{ flexShrink: 0, padding: '0 5px', border: HAIRLINE, borderRadius: '3px', backgroundColor: colors.primaryYellow, fontSize: 12, lineHeight: '16px', color: colors.primaryBlack }}>
+                                    S{next.season} E{next.episode}
+                                </Box>
+                                <Box sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || 'Up next'}</Box>
                             </Box>
                             {/* A set width for the count, so every row's bar is the same */}
                             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 34px', gap: '8px', alignItems: 'center', lineHeight: '14px', color: colors.primaryBrown }}>
-                                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.secondaryYellow }}>
+                                <Box sx={{ height: 7, boxSizing: 'border-box', border: HAIRLINE, backgroundColor: colors.primaryWhite }}>
                                     <Box
                                         style={{ width: `${(seen / season.episodes) * 100}%` }}
-                                        sx={{ height: '100%', backgroundColor: LIST_TINT, transition: 'width 0.25s ease-out' }}
+                                        sx={{ height: '100%', boxSizing: 'border-box', borderRight: seen ? HAIRLINE : 'none', backgroundColor: colors.primaryYellow, transition: 'width 0.25s ease-out' }}
                                     />
                                 </Box>
                                 <Box sx={{ whiteSpace: 'nowrap', fontSize: count.length > 5 ? 9 : 11 }}>{count}</Box>
@@ -242,7 +243,7 @@ export function ToWatchSide({ items, onUpdate }: {
     return (
         <>
             {watching.length > 0 && (
-                <Marquee title="Now showing" color={watchColors.sign}>
+                <GrandMarquee title="Now showing" color={watchColors.sign}>
                     <Box
                         sx={{
                             'borderTop': HAIRLINE,
@@ -252,7 +253,7 @@ export function ToWatchSide({ items, onUpdate }: {
                         }}>
                         {watching.map((item) => <ShowingRow key={item.slug} item={item} onUpdate={onUpdate} />)}
                     </Box>
-                </Marquee>
+                </GrandMarquee>
             )}
             {saved.length > 0 && (
                 <Marquee title="Coming soon" color={watchColors.night}>
