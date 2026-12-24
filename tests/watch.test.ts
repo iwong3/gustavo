@@ -6,10 +6,11 @@ import {
     everyEpisode, fillSkipped, keepNames, nextEpisode, seasonToName, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount,
     withProgress, withStatus, withStopped,
 } from '../lib/watch/progress'
-import { oneOfEach } from '../lib/watch/services'
+import { oneOfEach, serviceLink } from '../lib/watch/services'
 import { parseTitleSlug, parseWatchState } from '../lib/watch/state'
 import { fetchProviderLogos, mapDetails, mapEpisodeNames, mapSearch } from '../lib/watch/tmdb'
 import type { MediaTitle, Progress, WatchItem } from '../lib/watch/types'
+import { fetchServicePaths, mapServicePaths } from '../lib/watch/wikidata'
 
 const seasons = [
     { number: 1, year: 2022, episodes: 3 },
@@ -306,6 +307,33 @@ describe('TMDB and OMDb mapping', () => {
         expect(oneOfEach(['Netflix', 'Netflix Standard with Ads', 'Hulu'])).toEqual(['Netflix', 'Hulu'])
         // Only sold as a channel: still worth showing
         expect(oneOfEach(['Shudder Amazon Channel'])).toEqual(['Shudder Amazon Channel'])
+    })
+
+    it('opens the title where its page is known, else the service', () => {
+        const paths = { netflix: 'title/1', hulu: 'series/x' }
+        expect(serviceLink('Netflix', paths)).toEqual({ service: 'Netflix', web: 'https://www.netflix.com/title/1', app: 'nflx://www.netflix.com/title/1' })
+        expect(serviceLink('Hulu', paths)).toEqual({ service: 'Hulu', web: 'https://www.hulu.com/series/x' })
+        expect(serviceLink('Netflix', null)?.app).toBe('nflx://')
+        expect(serviceLink('Peacock Premium', undefined)?.service).toBe('Peacock')
+        // A channel plays in the app it's sold through
+        expect(serviceLink('HBO Max Amazon Channel', { hbo: 'show/x' })).toEqual(serviceLink('Amazon Prime Video', null))
+        expect(serviceLink('Shudder', paths)).toBeNull()
+    })
+
+    it("reads Wikidata's service ids, skipping ones the apps don't take", async () => {
+        const uuid = '05eb6a8e-90ed-4947-8c0b-e6536cbddd5f'
+        const raw = (rows: [string, string][]) => ({ results: { bindings: rows.map(([p, id]) => ({ p: { value: `http://www.wikidata.org/prop/direct/${p}` }, id: { value: id } })) } })
+        expect(mapServicePaths(raw([
+            ['P6467', `the-bear-${uuid}`], ['P6467', uuid], ['P1874', '80057281'], ['P1874', '2'],
+            ['P8298', 'series/urn:hbo:series:GWuk'], ['P7596', 'https://www.disneyplus.com/x'], ['P9751', 'umc.cmc.abc1'],
+        ]))).toEqual({ hulu: `series/${uuid}`, netflix: 'title/80057281', apple: 'show/umc.cmc.abc1' })
+        expect(mapServicePaths({})).toEqual({})
+
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        vi.stubGlobal('fetch', async () => new Response('busy', { status: 429 }))
+        expect(await fetchServicePaths('tv', 1, null)).toBeNull()
+        vi.unstubAllGlobals()
+        vi.restoreAllMocks()
     })
 
     it("collects services' logos from movies and shows, skipping any without one", async () => {

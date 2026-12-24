@@ -1,7 +1,7 @@
 // The shared title cache (media_titles). Server-only.
 //
-// Title data comes from TMDB, scores from OMDb. Opening a title always fetches
-// both again (getTitle). Lists show what's saved, except for what they can't
+// Title data comes from TMDB, scores from OMDb, its pages on streaming services
+// from Wikidata. Opening a title always fetches them all again (getTitle). Lists show what's saved, except for what they can't
 // wait for (refreshForLists): scores OMDb never answered for, and new episodes
 // and episode names of shows you're watching. OMDb allows 1,000 lookups a day, so never a whole
 // list. What's on a list lives in watchlist_items, untouched.
@@ -13,7 +13,8 @@ import { keepNames, seasonToName } from './progress'
 import { oneOfEach } from './services'
 import { titleSlug, type TitleRef } from './state'
 import { fetchEpisodeNames, fetchTmdbDetails, tmdbConfigured } from './tmdb'
-import type { MediaTitle, Progress, Season } from './types'
+import type { MediaTitle, Progress, Season, ServicePaths } from './types'
+import { fetchServicePaths } from './wikidata'
 
 // TMDB allows keeping its data about 6 months; titles nobody opens get there
 const MAX_AGE_DAYS = 150
@@ -25,7 +26,7 @@ const SCORES_BATCH = 40
 export const TITLE_COLUMNS = `
     t.media_type, t.tmdb_id, t.imdb_id, t.title, t.release_year, t.end_year,
     t.runtime_minutes, t.genres, t.overview, t.poster_path, t.seasons,
-    t.creators, t.top_cast, t.trailer_key, t.providers, t.imdb_rating, t.rt_score`
+    t.creators, t.top_cast, t.trailer_key, t.providers, t.service_ids, t.imdb_rating, t.rt_score`
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mapTitle(r: any): MediaTitle {
@@ -46,31 +47,36 @@ export function mapTitle(r: any): MediaTitle {
         trailerKey: r.trailer_key,
         // Older rows were saved with every version of a service
         providers: oneOfEach(r.providers),
+        servicePaths: r.service_ids,
         imdbRating: r.imdb_rating === null ? null : parseFloat(r.imdb_rating),
         rtScore: r.rt_score,
     }
 }
 
-type Fetched = { details: Awaited<ReturnType<typeof fetchTmdbDetails>>; scores: Scores | null }
+type Fetched = { details: Awaited<ReturnType<typeof fetchTmdbDetails>>; scores: Scores | null; servicePaths: ServicePaths | null }
 
 async function fetchTitle(ref: TitleRef): Promise<Fetched> {
     const details = await fetchTmdbDetails(ref.mediaType, ref.tmdbId)
-    return { details, scores: details.imdbId ? await fetchScores(details.imdbId) : null }
+    const [scores, servicePaths] = await Promise.all([
+        details.imdbId ? fetchScores(details.imdbId) : null,
+        fetchServicePaths(ref.mediaType, ref.tmdbId, details.imdbId),
+    ])
+    return { details, scores, servicePaths }
 }
 
-/** Insert or refresh the cached row; scores OMDb didn't return are kept, and
- *  so are episode names, which only the lists ask for. */
-async function storeTitle({ details: d, scores }: Fetched): Promise<string> {
+/** Insert or refresh the cached row; scores and service pages that didn't come
+ *  are kept, and so are episode names, which only the lists ask for. */
+async function storeTitle({ details: d, scores, servicePaths }: Fetched): Promise<string> {
     const old = await cachedTitle(d)
     const seasons = keepNames(d.seasons, old?.seasons ?? [])
     const res = await pool.query(
         `INSERT INTO media_titles (
             media_type, tmdb_id, imdb_id, title, release_year, end_year, runtime_minutes,
             genres, overview, poster_path, seasons, creators, top_cast, trailer_key, providers,
-            imdb_rating, rt_score, scores_fetched_at
+            imdb_rating, rt_score, scores_fetched_at, service_ids
          )
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-                 CASE WHEN $18::boolean THEN now() END)
+                 CASE WHEN $18::boolean THEN now() END, $19)
          ON CONFLICT (media_type, tmdb_id) DO UPDATE SET
             imdb_id = EXCLUDED.imdb_id,
             title = EXCLUDED.title,
@@ -88,13 +94,14 @@ async function storeTitle({ details: d, scores }: Fetched): Promise<string> {
             imdb_rating = CASE WHEN $18::boolean THEN EXCLUDED.imdb_rating ELSE media_titles.imdb_rating END,
             rt_score = CASE WHEN $18::boolean THEN EXCLUDED.rt_score ELSE media_titles.rt_score END,
             scores_fetched_at = COALESCE(EXCLUDED.scores_fetched_at, media_titles.scores_fetched_at),
+            service_ids = COALESCE(EXCLUDED.service_ids, media_titles.service_ids),
             fetched_at = now()
          RETURNING id`,
         [
             d.mediaType, d.tmdbId, d.imdbId, d.title, d.year, d.endYear, d.runtimeMinutes,
             d.genres, d.overview, d.posterPath, JSON.stringify(seasons), d.creators, d.cast,
             d.trailerKey, d.providers, scores?.imdbRating ?? null, scores?.rtScore ?? null,
-            scores !== null,
+            scores !== null, servicePaths && JSON.stringify(servicePaths),
         ]
     )
     return res.rows[0].id
@@ -120,6 +127,7 @@ export async function getTitle(ref: TitleRef): Promise<MediaTitle> {
         }
         return {
             ...fetched.details,
+            servicePaths: fetched.servicePaths,
             imdbRating: fetched.scores?.imdbRating ?? null,
             rtScore: fetched.scores?.rtScore ?? null,
         }
@@ -176,7 +184,7 @@ async function refreshWatching(r: WatchingRow): Promise<string | null> {
             console.error('Episode names failed:', err)
         }
     }
-    if (details) return storeTitle({ details: { ...details, seasons }, scores: null })
+    if (details) return storeTitle({ details: { ...details, seasons }, scores: null, servicePaths: null })
     if (!named) return null
     await pool.query('UPDATE media_titles SET seasons = $2 WHERE id = $1', [r.id, JSON.stringify(seasons)])
     return r.id

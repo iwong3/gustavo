@@ -1,6 +1,6 @@
 # Database Schema
 
-> Current through migration **00056**. When you add a migration, update this doc in the same change.
+> Current through migration **00057**. When you add a migration, update this doc in the same change.
 
 ## ER Diagram
 
@@ -355,6 +355,7 @@ media_titles (00053) -- shared cache of TMDB/OMDb data, like place_details: no a
   runtime_minutes INTEGER, genres TEXT[], overview TEXT, poster_path TEXT
   seasons JSONB -- [{number, year, episodes, names?}], no specials; names = episode names in order, '' unknown (watch.md)
   creators TEXT[], top_cast TEXT[], trailer_key TEXT, providers TEXT[]
+  service_ids JSONB (00057) -- {"netflix": "title/123", ...}: its page on each service, from Wikidata; NULL = never answered, {} = none
   imdb_rating NUMERIC(3,1), rt_score INTEGER
   fetched_at, scores_fetched_at -- refreshed after 30 days (watch.md)
 
