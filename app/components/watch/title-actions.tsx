@@ -42,7 +42,7 @@ const labelSx = {
     lineHeight: '16px',
 } as const
 
-/** A row of choices under the buttons, as tall as the week. */
+/** Choices under the buttons, where the week goes. */
 const panelSx = {
     border: HAIRLINE,
     borderRadius: '4px',

@@ -128,8 +128,8 @@ Games, so pages and data don't depend on it.
   Movies are never "watching" (`isWatching`; older saves may still say so).
 - **Lists button**: adds or removes with one tap (Undo on removing); with several
   lists to choose from, it opens a checkbox for each (`ListChecks`).
-- **The date strip** is `WhenWatched`: `FormDateField` with `noDate`, one row
-  with the calendar and "No date" at its end. Search uses it too (`flush`).
+- **The date strip** is `WhenWatched`: `FormDateField` with `noDate`: the week
+  shown (arrows move it a week), "No date" and the calendar over the days. Search uses it too (`flush`).
 - **Search results are tickets** (`Ticket` in `watch-bits.tsx`, Watched's rows too): the round button at the
   end adds, looking like the ones on a title's page (`roundSx`). **Rows** have three lines: title, details, `RatingsLine` (scores,
   then people's ratings or the streaming service). Rows stay as tall as the
