@@ -12,7 +12,7 @@ import { Box } from '@mui/material'
 import { IconBookmark, IconCheck, IconChecks, IconDeviceTv, IconPlus } from '@tabler/icons-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 
-import { colors, pressIconSx, pressRowSx } from '@/lib/colors'
+import { colors, hardShadow, pressRowSx, pressShadowSx } from '@/lib/colors'
 import { dayText, partSeenText } from '@/lib/watch/list'
 import { isAllSeen, isCaughtUp, seasonUnderway, withStatus, withStopped } from '@/lib/watch/progress'
 import type { WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState } from '@/lib/watch/types'
@@ -21,7 +21,7 @@ import { useTapOutside } from 'hooks/use-tap-outside'
 import { useToday } from 'hooks/use-today'
 
 import { ListChecks } from './list-checks'
-import { HAIRLINE, PeopleStickers, plainButtonSx, RATING_LABELS, RatingCells, RatingIcon, roundSx } from './watch-bits'
+import { HAIRLINE, PeopleStickers, plainButtonSx, pressRoundSx, RATING_LABELS, RatingCells, RatingIcon, roundSx } from './watch-bits'
 import { WhenWatched } from './when-watched'
 
 const SIZE = 44
@@ -171,7 +171,7 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
         <Box ref={rootRef} component="section">
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.75 }}>
                 {(canEdit || !idle) && (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '7px', flexShrink: 0 }}>
                         <Box
                             role="group"
                             aria-label="Watched and rating"
@@ -180,12 +180,11 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
                                 'height': SIZE,
                                 'boxSizing': 'border-box',
                                 'display': 'flex',
-                                'border': HAIRLINE,
+                                ...hardShadow,
                                 'borderRadius': `${SIZE / 2}px`,
                                 'backgroundColor': colors.primaryWhite,
                                 'overflow': 'hidden',
-                                'transition': 'opacity 0.1s',
-                                ...(!opened && canOpen && { '&:active': { opacity: 0.6 } }),
+                                ...(!opened && canOpen && pressShadowSx),
                             }}>
                             <Box
                                 component="button"
@@ -248,7 +247,7 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
                         aria-expanded={addTo.length ? open === 'lists' : undefined}
                         aria-label={listed && !addTo.length ? `Remove from ${onList}` : undefined}
                         onClick={onListTap}
-                        sx={{ ...plainButtonSx, ...pressIconSx, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
+                        sx={{ ...plainButtonSx, ...pressRoundSx, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '7px' }}>
                         <Box sx={roundSx(listed)}>
                             {listed ? <IconBookmark size={21} stroke={2.2} /> : <IconPlus size={21} stroke={1.9} />}
                         </Box>

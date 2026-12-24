@@ -106,6 +106,8 @@ export const watchColors = {
     night: '#1f1b18',
     nightText: '#cfc4b4',
     lamplight: '#c2a052',
+    /** The far row of theater seats; the near one is `sign`. */
+    farSeat: '#4c0b07',
     film: '#2b1d12',
     /** Between the sign's rows. */
     rail: '#cfc6b2',

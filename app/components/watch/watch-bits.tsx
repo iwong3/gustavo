@@ -6,7 +6,7 @@ import { IconCheck, IconMinus, IconThumbDown, IconThumbUp } from '@tabler/icons-
 import Link from 'next/link'
 import { type MouseEvent, type ReactNode, useState } from 'react'
 
-import { cardSx, colors, pressRowSx, watchColors } from '@/lib/colors'
+import { cardSx, colors, hardShadow, pressRowSx, watchColors } from '@/lib/colors'
 import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
 import { InitialsIcon } from 'utils/icons'
 
@@ -38,11 +38,16 @@ export const roundSx = (on: boolean) => ({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    border: HAIRLINE,
+    ...hardShadow,
     borderRadius: '50%',
     backgroundColor: on ? colors.primaryYellow : colors.primaryWhite,
-    transition: 'background-color 0.15s',
+    transition: 'background-color 0.15s, transform 0.1s, box-shadow 0.1s',
 } as const)
+
+/** On the button around it: the circle presses into its shadow. */
+export const pressRoundSx = {
+    '&:active > div:first-of-type': { boxShadow: 'none', transform: 'translate(2px, 2px)' },
+} as const
 
 /** A title as a ticket: cover and text open it, `action` acts on it. Every
  *  search result and watched title is one. */
