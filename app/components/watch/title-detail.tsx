@@ -101,7 +101,7 @@ function Hero({ title }: { title: MediaTitle }) {
             )}
             <Box component="section" sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
                 <Box sx={{ position: 'relative', flexShrink: 0, marginTop: over ? `-${OVERLAP}px` : 0 }}>
-                    <Poster title={title} width={cover} shadow />
+                    <Poster title={title} width={cover} look="raised" />
                 </Box>
                 <Box
                     sx={{

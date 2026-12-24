@@ -57,7 +57,7 @@ export function ProviderLogo({ name, size = 20, onCover = false }: {
     const path = useProviderLogos()?.[name]
     const [failed, setFailed] = useState(false)
     if (!path || failed) {
-        const labelSx = { display: 'block', padding: '1px 4px', fontSize: 10, border: `1px solid ${colors.primaryBlack}`, borderRadius: '3px', backgroundColor: colors.primaryWhite }
+        const labelSx = { display: 'block', padding: '0 5px', fontSize: 10, lineHeight: '16px', borderRadius: '2px', color: colors.primaryWhite, backgroundColor: 'rgb(9 4 1 / 0.78)' }
         return <Box component="span" sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap', ...(onCover && labelSx) }}>{name}</Box>
     }
     return (

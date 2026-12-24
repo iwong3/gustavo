@@ -103,11 +103,13 @@ export const ticketListSx = { display: 'flex', flexDirection: 'column', gap: 1.2
 
 /** A title's cover, straight from TMDB's image servers (not next/image: that
  *  would count against Vercel's image quota). No cover → its name. */
-export function Poster({ title, width, shadow }: {
+export function Poster({ title, width, look }: {
     title: Pick<MediaTitle, 'title' | 'posterPath'>
     /** 'fill' = as wide as what it's in. */
     width: number | 'fill'
-    shadow?: boolean
+    /** `raised` = hard shadow; `soft` = no outline, on a sign's row; `bare` =
+     *  in a frame of its own. */
+    look?: 'raised' | 'soft' | 'bare'
 }) {
     const [failed, setFailed] = useState<string | null>(null)
     const path = title.posterPath
@@ -122,7 +124,9 @@ export function Poster({ title, width, shadow }: {
                 border: HAIRLINE,
                 borderRadius: '3px',
                 backgroundColor: LIST_TINT,
-                ...(shadow && { boxShadow: `3px 3px 0px ${colors.primaryBlack}` }),
+                ...(look === 'raised' && { boxShadow: `3px 3px 0px ${colors.primaryBlack}` }),
+                ...(look === 'soft' && { border: 'none', borderRadius: '5px', boxShadow: '0 2px 6px rgb(9 4 1 / 0.28)' }),
+                ...(look === 'bare' && { border: 'none', borderRadius: 0 }),
             }}>
             {path && failed !== path ? (
                 <img

@@ -5,83 +5,87 @@
 import { Box } from '@mui/material'
 import type { ComponentProps, ReactNode } from 'react'
 
-import { cardSx, colors, watchColors } from '@/lib/colors'
+import { limelight } from '@/fonts/watch'
+import { colors, watchColors } from '@/lib/colors'
 
+import { SIGN_TOPS, SignTop, type SignKind } from './sign-top'
 import { HAIRLINE, plainButtonSx } from './watch-bits'
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-const bulb = (x: number, fill: string) =>
-    `<circle cx='${x}' cy='10' r='9' fill='url(#g)'/><circle cx='${x}' cy='10' r='4.5' fill='${fill}' stroke='${colors.primaryBlack}'/>`
+
+const BULB_GAP = 17
+/** How far a bulb's light reaches past its row, onto what's above and below. */
+const SPILL = 22
+const BULB_TILE = 20 + SPILL * 2
+// Neighbours' light reaches into each tile, so it runs on without seams
+const halos = [-2, -1, 0, 1, 2].map((n) => `<circle cx='${(n + 0.5) * BULB_GAP}' cy='${BULB_TILE / 2}' r='30' fill='url(#h)'/>`).join('')
 const BULBS = svgUrl(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='36' height='20'><defs><radialGradient id='g'><stop offset='.45' stop-color='${colors.primaryYellow}' stop-opacity='.85'/><stop offset='1' stop-color='${colors.primaryYellow}' stop-opacity='0'/></radialGradient></defs>${bulb(9, colors.primaryYellow)}${bulb(27, colors.primaryWhite)}</svg>`
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${BULB_GAP}' height='${BULB_TILE}'><defs><radialGradient id='h'><stop stop-color='#ffc46b' stop-opacity='.6'/><stop offset='.25' stop-color='#ffb450' stop-opacity='.26'/><stop offset='.55' stop-color='#ffa63c' stop-opacity='.08'/><stop offset='1' stop-color='#ffa63c' stop-opacity='0'/></radialGradient><radialGradient id='b'><stop offset='.35' stop-color='#fff'/><stop offset='.7' stop-color='#ffeec8'/><stop offset='1' stop-color='#ffc56a'/></radialGradient></defs><g opacity='.42'>${halos}</g><circle cx='${BULB_GAP / 2}' cy='${BULB_TILE / 2}' r='3' fill='url(#b)'/></svg>`
 )
-/** Glowing bulbs in a dark channel. `round` fits whole bulbs to any width. */
-const Bulbs = ({ channel }: { channel: string }) => (
-    <Box aria-hidden sx={{ height: 20, backgroundColor: channel, backgroundImage: BULBS, backgroundRepeat: 'round no-repeat', backgroundPosition: 'left center', backgroundSize: '36px 20px' }} />
+/** A row of small hot bulbs. `round` fits whole bulbs to any width. */
+const Bulbs = ({ last }: { last?: boolean }) => (
+    <Box aria-hidden sx={{ position: 'relative', zIndex: 1, height: 20, pointerEvents: 'none' }}>
+        <Box
+            sx={{
+                position: 'absolute',
+                inset: `-${SPILL}px 0`,
+                background: `${BULBS} left center / ${BULB_GAP}px ${BULB_TILE}px round no-repeat`,
+                // Its light stops at the sign's own bottom edge
+                ...(last && { clipPath: `inset(0 0 ${SPILL}px round 0 0 9px 9px)` }),
+            }}
+        />
+    </Box>
 )
 
-const signNameSx = {
-    margin: 0,
-    textAlign: 'center',
-    fontSize: 20,
-    fontWeight: 900,
-    lineHeight: '26px',
-    letterSpacing: '3px',
-    textTransform: 'uppercase',
-    color: colors.primaryYellow,
-} as const
-
-/** How far each step of the grand sign's top rises, and how wide it is. */
-const STEP = 10
-const PLATE_WIDTH = 236
-const SHOULDER_WIDTH = 276
-
-/** The main sign: its name on a raised plate with stepped corners, like an old
- *  movie house, and glowing bulbs. */
-export function GrandMarquee({ title, color, children }: {
+/** A theater sign: its name in lights under a stepped brass top, a row of
+ *  bulbs, what's on, and bulbs again to close it. */
+export function Marquee({ title, kind, children }: {
     title: string
-    color: string
+    /** `grand` = the main one, red; `low` = black. */
+    kind: SignKind
     children: ReactNode
 }) {
-    const centered = { position: 'absolute', left: 0, right: 0, marginX: 'auto', boxSizing: 'border-box' } as const
-    const stepSx = { ...centered, ...cardSx, height: STEP * 2, borderRadius: '4px 4px 0 0', backgroundColor: color } as const
-    // Hides the edge of the step below, where the one above stands on it
-    const seamSx = { ...centered, height: '1px', backgroundColor: color } as const
+    const { height, nameTop, to } = SIGN_TOPS[kind]
     return (
-        <Box component="section" sx={{ position: 'relative', paddingTop: `${STEP * 2}px` }}>
-            <Box component="h2" sx={{ ...signNameSx, position: 'absolute', zIndex: 1, top: 9, left: 3, right: 0 }}>{title}</Box>
-            {/* Each step covers the shadow of the one above it */}
-            <Box aria-hidden sx={{ ...stepSx, top: 0, width: PLATE_WIDTH }} />
-            <Box aria-hidden sx={{ ...stepSx, top: STEP, width: SHOULDER_WIDTH }} />
-            <Box sx={{ ...cardSx, position: 'relative', overflow: 'hidden', backgroundColor: color }}>
-                <Box sx={{ height: 22, borderBottom: HAIRLINE }} />
-                <Bulbs channel={watchColors.farSeat} />
-                {children}
-                <Bulbs channel={watchColors.farSeat} />
-            </Box>
-            <Box aria-hidden sx={{ ...seamSx, top: STEP, width: PLATE_WIDTH - 2 }} />
-            <Box aria-hidden sx={{ ...seamSx, top: STEP * 2, width: SHOULDER_WIDTH - 2 }} />
-        </Box>
-    )
-}
-
-/** A lit sign: its name in lights, a row of bulbs, what's on, and bulbs again
- *  to close it. */
-export function Marquee({ title, color, children }: {
-    title: string
-    color: string
-    children: ReactNode
-}) {
-    return (
-        <Box component="section" sx={{ ...cardSx, overflow: 'hidden', backgroundColor: color }}>
+        <Box component="section" sx={{ position: 'relative', isolation: 'isolate', paddingTop: `${height - 1}px` }}>
             <Box
                 component="h2"
-                sx={{ ...signNameSx, padding: '9px 8px 7px 11px' }}>
+                sx={{
+                    position: 'absolute',
+                    zIndex: 2,
+                    top: nameTop,
+                    left: 0,
+                    right: 0,
+                    margin: 0,
+                    textAlign: 'center',
+                    fontFamily: limelight.style.fontFamily,
+                    fontSize: 21,
+                    fontWeight: 400,
+                    lineHeight: '26px',
+                    letterSpacing: '1.5px',
+                    // Evens out the space after the last letter
+                    textIndent: '1.5px',
+                    textTransform: 'uppercase',
+                    whiteSpace: 'nowrap',
+                    color: watchColors.signName,
+                    textShadow: '0 1px 0 #6b3a10, 0 0 12px rgb(255 180 80 / 0.5), 0 0 26px rgb(255 160 60 / 0.28)',
+                }}>
                 {title}
             </Box>
-            <Bulbs channel={colors.primaryBlack} />
-            {children}
-            <Bulbs channel={colors.primaryBlack} />
+            <SignTop kind={kind} />
+            <Box
+                sx={{
+                    position: 'relative',
+                    border: HAIRLINE,
+                    borderTop: 'none',
+                    borderRadius: '0 0 10px 10px',
+                    boxShadow: `2px 2px 0 ${colors.primaryBlack}`,
+                    backgroundColor: to,
+                }}>
+                <Bulbs />
+                {children}
+                <Bulbs last />
+            </Box>
         </Box>
     )
 }
@@ -128,8 +132,8 @@ export function LitWord({ on, big, onClick, children }: {
                     height: 6,
                     marginLeft: '-3px',
                     borderRadius: '50%',
-                    backgroundColor: colors.primaryYellow,
-                    boxShadow: `0 0 7px 1px rgb(${watchColors.lampRay} / 0.8)`,
+                    backgroundColor: '#fff3d2',
+                    boxShadow: '0 0 6px 2px rgb(255 190 100 / 0.7)',
                     opacity: on ? 1 : 0,
                     transition: 'opacity 0.15s',
                 },
@@ -158,14 +162,31 @@ export function TheaterScreen({ children }: { children: ReactNode }) {
 }
 
 const ray = (alpha: number) => `rgb(${watchColors.lampRay} / ${alpha})`
-/** Brightest under the lamp, fading down, with the bottom a little in shade.
- *  Plain gradients: blend modes and blurs are slow on a wall of posters. */
-const POOL = [
-    `radial-gradient(75% 62% at 50% -4%, ${ray(0.85)}, ${ray(0.35)} 45%, ${ray(0)})`,
-    'radial-gradient(120% 85% at 50% 0, rgb(9 4 1 / 0) 50%, rgb(9 4 1 / 0.3))',
-].join(', ')
+/** A soft cone from the lamp down the cover. Plain gradients: blend modes and
+ *  blurs are slow on a wall of posters. */
+const BEAM = `radial-gradient(42% 100% at 50% 0, ${ray(0.62)}, ${ray(0.24)} 42%, ${ray(0)})`
 
-/** A yellow frame with a lamp shining down on what's in it. */
+/** Corners cut in two square steps of `n` / 2, or one of `n`. */
+const notched = (n: number, twice = false) => {
+    const h = n / 2
+    const corner: [number, number][] = twice ? [[0, n], [h, n], [h, h], [n, h], [n, 0]] : [[0, n], [n, n], [n, 0]]
+    const at = (v: number, far: boolean) => (far ? `calc(100% - ${v}px)` : `${v}px`)
+    const points = (right: boolean, bottom: boolean) => corner.map(([x, y]) => `${at(x, right)} ${at(y, bottom)}`)
+    return `polygon(${[
+        ...points(false, false),
+        ...points(true, false).reverse(),
+        ...points(true, true),
+        ...points(false, true).reverse(),
+    ].join(', ')})`
+}
+const FRAME = notched(7, true)
+const COVER = notched(4)
+
+const LAMP = svgUrl(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='44' height='11'><linearGradient id='l' gradientUnits='userSpaceOnUse' x1='0' x2='0' y1='0' y2='11'><stop stop-color='#fff0c4'/><stop offset='.5' stop-color='#e3b560'/><stop offset='1' stop-color='#a8742c'/></linearGradient><path d='M17 0h10v2.5H17zM11 3.3h22V6H11zM4 6.8h36l-2.5 3.7h-31z' fill='url(#l)'/></svg>"
+)
+
+/** A notched brass frame with a lamp shining down on what's in it. */
 export function LitFrame({ glow, corner, children }: {
     /** Just added: lights up. */
     glow: boolean
@@ -174,49 +195,29 @@ export function LitFrame({ glow, corner, children }: {
     children: ReactNode
 }) {
     return (
-        <Box>
-            <Box aria-hidden sx={{ position: 'relative', height: 13 }}>
-                <Box
-                    sx={{
-                        position: 'absolute',
-                        inset: '4px 0 0',
-                        clipPath: 'polygon(30% 0, 70% 0, 96% 100%, 4% 100%)',
-                        background: `linear-gradient(${ray(0.95)}, ${ray(0.55)})`,
-                    }}
-                />
-                <Box
-                    sx={{
-                        position: 'absolute',
-                        left: '50%',
-                        top: 0,
-                        width: 38,
-                        height: 7,
-                        marginLeft: '-19px',
-                        boxSizing: 'border-box',
-                        border: HAIRLINE,
-                        borderRadius: '4px 4px 1px 1px',
-                        backgroundColor: colors.primaryYellow,
-                    }}
-                />
-            </Box>
+        <Box sx={{ position: 'relative', paddingTop: '15px' }}>
+            <Box aria-hidden sx={{ position: 'absolute', zIndex: 1, top: 0, left: 0, right: 0, height: 11, background: `${LAMP} center top no-repeat` }} />
             <Box
                 sx={{
                     'position': 'relative',
-                    'boxSizing': 'border-box',
-                    'padding': '4px',
-                    'border': HAIRLINE,
-                    'borderRadius': '4px',
-                    'backgroundColor': colors.primaryYellow,
+                    'padding': '5px',
+                    'clipPath': FRAME,
+                    'background': 'linear-gradient(#ffe9b8, #c9964a 45%, #8f5f24)',
                     'animation': glow ? 'litFrame 1.8s ease-out' : 'none',
                     '@keyframes litFrame': {
-                        '0%, 40%': { boxShadow: `0 0 0 4px ${colors.primaryWhite}` },
-                        '100%': { boxShadow: '0 0 0 4px transparent' },
+                        '0%, 40%': { filter: 'brightness(1.5)' },
+                        '100%': { filter: 'brightness(1)' },
                     },
+                    // The dark mat between the brass and the cover
+                    '&::before': { content: '""', position: 'absolute', inset: '1.5px', clipPath: 'inherit', backgroundColor: '#17120f' },
                 }}>
-                {children}
-                <Box aria-hidden sx={{ position: 'absolute', inset: '4px', borderRadius: '3px', background: POOL, pointerEvents: 'none' }} />
-                {corner && <Box sx={{ position: 'absolute', right: 8, bottom: 8 }}>{corner}</Box>}
+                <Box sx={{ position: 'relative', clipPath: COVER }}>
+                    {children}
+                    <Box aria-hidden sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(transparent 45%, rgb(9 4 1 / 0.34))', pointerEvents: 'none' }} />
+                </Box>
             </Box>
+            <Box aria-hidden sx={{ position: 'absolute', top: 11, left: -2, right: -2, height: 84, background: BEAM, pointerEvents: 'none' }} />
+            {corner && <Box sx={{ position: 'absolute', right: 9, bottom: 9 }}>{corner}</Box>}
         </Box>
     )
 }
