@@ -1,6 +1,6 @@
 'use client'
 
-/** "When did you watch it?" — the week in one row, or no date. Picking is the
+/** "When did you watch it?" — a day of the week, or no date. Picking is the
  *  answer: there's nothing to confirm. */
 import { FormDateField } from 'components/form-date-field'
 import { useToday } from 'hooks/use-today'

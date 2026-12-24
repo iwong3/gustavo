@@ -24,12 +24,39 @@ type Props = {
     /** Extra control in the header, left of the selected-date text (e.g. a
      *  "Use today?" link). */
     headerExtra?: ReactNode
-    /** Just the strip, no header: the calendar moves into it, with a "No date"
-     *  box at the end (`on` = that's what's picked; `flush` = no border). */
+    /** Two rows in one box instead: the week shown, "No date" and the calendar
+     *  over the days (`on` = no date is what's picked; `flush` = no border). */
     noDate?: { on: boolean; flush?: boolean; onPick: () => void }
 }
 
 const toDay = (iso: string) => dayjs(iso + 'T00:00:00')
+
+/** "Dec 20 – 26", "Nov 29 – Dec 5"; with the year when it isn't this one. */
+function weekText(start: dayjs.Dayjs, today: dayjs.Dayjs) {
+    const end = start.add(6, 'day')
+    const year = end.isSame(today, 'year') || start.isSame(today, 'year') ? '' : `, ’${end.format('YY')}`
+    return `${start.format('MMM D')} – ${end.format(end.isSame(start, 'month') ? 'D' : 'MMM D')}${year}`
+}
+
+/** A tap target in the two-row version's top line. */
+const topButtonSx = {
+    'height': 40,
+    'flexShrink': 0,
+    'display': 'flex',
+    'alignItems': 'center',
+    'justifyContent': 'center',
+    'margin': 0,
+    'padding': 0,
+    'border': 0,
+    'background': 'none',
+    'font': 'inherit',
+    'color': colors.primaryBlack,
+    'cursor': 'pointer',
+    'userSelect': 'none',
+    'transition': 'opacity 0.1s',
+    '&:active': { opacity: 0.5 },
+    '&:disabled': { opacity: 0.25, cursor: 'default' },
+} as const
 
 /**
  * The standard date input for page-style forms — a week strip for one-tap
@@ -91,7 +118,7 @@ export function FormDateField({
                 'display': 'flex',
                 'alignItems': 'center',
                 'justifyContent': 'center',
-                'width': noDate ? 24 : 30,
+                'width': 30,
                 'flexShrink': 0,
                 'cursor': 'pointer',
                 'userSelect': 'none',
@@ -113,7 +140,7 @@ export function FormDateField({
     // can draw it wider than its width, over whatever is next to it.
     const calendarInput = (
         <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <IconCalendarEvent size={noDate ? 18 : 16} color={colors.primaryBlack} />
+            <IconCalendarEvent size={noDate ? 19 : 16} color={colors.primaryBlack} />
             <input
                 ref={dateInputRef}
                 type="date"
@@ -138,9 +165,107 @@ export function FormDateField({
         </Box>
     )
 
+    if (noDate) {
+        const nextWeek = weekAnchor.add(7, 'day').format('YYYY-MM-DD')
+        return (
+            <Box
+                sx={{
+                    padding: '2px 2px 8px',
+                    backgroundColor: colors.primaryWhite,
+                    ...(!noDate.flush && { border: `1px solid ${colors.primaryBlack}`, borderRadius: '4px' }),
+                }}>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                    <Box
+                        component="button"
+                        type="button"
+                        aria-label="Previous week"
+                        onClick={() => setWeekAnchor((a) => a.subtract(7, 'day'))}
+                        sx={{ ...topButtonSx, width: 34 }}>
+                        <IconChevronLeft size={18} />
+                    </Box>
+                    {/* Wide enough for most weeks, so the arrow stays put */}
+                    <Box aria-live="polite" sx={{ flexShrink: 0, minWidth: 92, fontSize: 13, fontWeight: 700, textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        {weekText(weekAnchor, today)}
+                    </Box>
+                    <Box
+                        component="button"
+                        type="button"
+                        aria-label="Next week"
+                        disabled={max !== undefined && nextWeek > max}
+                        onClick={() => setWeekAnchor((a) => a.add(7, 'day'))}
+                        sx={{ ...topButtonSx, width: 34 }}>
+                        <IconChevronRight size={18} />
+                    </Box>
+                    <Box sx={{ flex: 1 }} />
+                    <Box component="button" type="button" aria-pressed={noDate.on} onClick={noDate.onPick} sx={topButtonSx}>
+                        <Box
+                            sx={{
+                                height: 30,
+                                boxSizing: 'border-box',
+                                paddingX: '8px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                border: `1px solid ${noDate.on ? colors.primaryBlack : 'transparent'}`,
+                                borderRadius: '15px',
+                                backgroundColor: noDate.on ? colors.primaryYellow : 'transparent',
+                                fontSize: 13,
+                                fontWeight: noDate.on ? 700 : 500,
+                                whiteSpace: 'nowrap',
+                                transition: 'background-color 0.15s, border-color 0.15s',
+                            }}>
+                            No date
+                        </Box>
+                    </Box>
+                    <Box sx={{ ...topButtonSx, position: 'relative', width: 36 }}>{calendarInput}</Box>
+                </Box>
+                <Box sx={{ display: 'flex' }}>
+                    {weekDays.map((d) => {
+                        const iso = d.format('YYYY-MM-DD')
+                        const on = iso === value
+                        return (
+                            <Box
+                                key={iso}
+                                component="button"
+                                type="button"
+                                aria-label={d.format('dddd, MMMM D')}
+                                aria-pressed={on}
+                                disabled={max !== undefined && iso > max}
+                                onClick={() => onChange(iso)}
+                                sx={{ ...topButtonSx, flex: '1 1 0', minWidth: 0, height: 54, flexDirection: 'column', gap: '3px' }}>
+                                <Box sx={{ fontSize: 11, fontWeight: 500, lineHeight: '14px', color: colors.primaryBrown }}>{d.format('dd')}</Box>
+                                <Box
+                                    sx={{
+                                        position: 'relative',
+                                        width: 36,
+                                        height: 36,
+                                        boxSizing: 'border-box',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: `1px solid ${on ? colors.primaryBlack : 'transparent'}`,
+                                        borderRadius: '50%',
+                                        backgroundColor: on ? colors.primaryYellow : 'transparent',
+                                        fontSize: 15,
+                                        fontWeight: 700,
+                                        lineHeight: 1,
+                                        transition: 'background-color 0.15s, border-color 0.15s',
+                                    }}>
+                                    {d.format('D')}
+                                    {d.isSame(today, 'day') && (
+                                        <Box sx={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: '50%', backgroundColor: colors.primaryBrown }} />
+                                    )}
+                                </Box>
+                            </Box>
+                        )
+                    })}
+                </Box>
+            </Box>
+        )
+    }
+
     return (
         <Box>
-            {!noDate && <Box
+            <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
@@ -193,7 +318,7 @@ export function FormDateField({
                         {calendarInput}
                     </Box>
                 </Box>
-            </Box>}
+            </Box>
             <Box
                 sx={{
                     display: 'flex',
@@ -201,8 +326,7 @@ export function FormDateField({
                     backgroundColor: colors.primaryWhite,
                     border: `1px solid ${colors.primaryBlack}`,
                     borderRadius: '4px',
-                    // Inside something that opens and clips: flat, and a touch taller
-                    ...(noDate ? { height: 48, boxSizing: 'border-box', ...(noDate.flush && { border: 0, borderRadius: 0 }) } : { boxShadow: fieldShadow }),
+                    boxShadow: fieldShadow,
                     overflow: 'hidden',
                 }}>
                 {weekPaddle(-1)}
@@ -267,49 +391,6 @@ export function FormDateField({
                     )
                 })}
                 {weekPaddle(1)}
-                {noDate && (
-                    <>
-                        <Box
-                            sx={{
-                                'position': 'relative',
-                                'width': 38,
-                                'flexShrink': 0,
-                                'display': 'flex',
-                                'alignItems': 'center',
-                                'justifyContent': 'center',
-                                'borderLeft': '1px solid',
-                                'borderColor': 'divider',
-                                '&:active': { backgroundColor: 'rgba(0,0,0,0.06)' },
-                            }}>
-                            {calendarInput}
-                        </Box>
-                        <Box
-                            component="button"
-                            type="button"
-                            aria-pressed={noDate.on}
-                            onClick={noDate.onPick}
-                            sx={{
-                                'width': 42,
-                                'flexShrink': 0,
-                                'margin': 0,
-                                'padding': 0,
-                                'border': 0,
-                                'borderLeft': '1px solid',
-                                'borderColor': 'divider',
-                                'font': 'inherit',
-                                'fontSize': 11,
-                                'fontWeight': noDate.on ? 700 : 500,
-                                'lineHeight': 1.15,
-                                'color': noDate.on ? colors.primaryBlack : colors.primaryBrown,
-                                'backgroundColor': noDate.on ? colors.primaryYellow : 'transparent',
-                                'cursor': 'pointer',
-                                'transition': 'background-color 0.15s',
-                                '&:active': { backgroundColor: colors.primaryYellow },
-                            }}>
-                            No date
-                        </Box>
-                    </>
-                )}
             </Box>
         </Box>
     )
