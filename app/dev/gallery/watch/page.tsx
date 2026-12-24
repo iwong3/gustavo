@@ -36,7 +36,7 @@ function Lists() {
     return (
         <>
             <Specimen label="To watch">
-                <Page><ToWatchSide items={items} onUpdate={onUpdate} defaultFiltersOpen /></Page>
+                <Page><ToWatchSide items={items} onUpdate={onUpdate} /></Page>
             </Specimen>
             <Specimen label="Watched">
                 <Page><WatchedSide items={items} people={null} /></Page>
@@ -180,7 +180,7 @@ export default function WatchGallery() {
                 </SpecimenGroup>
                 <SpecimenGroup title="Search and rating">
                     <Specimen label="Field — tap it for where to search">
-                        <Page><WatchSearchField canAdd several /></Page>
+                        <Page><WatchSearchField canAdd several /><WatchSearchField canAdd several choose /></Page>
                     </Specimen>
                     <Specimen label="Results from To watch — Add is one tap">
                         <Page><SearchResults {...search} onAdd={() => {}} /></Page>

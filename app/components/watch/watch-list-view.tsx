@@ -280,12 +280,13 @@ export function WatchListView({ listId }: {
             {header}
             <PullToRefresh onRefresh={onRefresh} sx={{ minHeight: '100%', width: '100%' }}>
                 <Box sx={{ ...listTintSx(list.color), width: '100%', boxSizing: 'border-box', paddingX: PAD_X, paddingTop: `${PAD_TOP}px`, paddingBottom: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <WatchSearchField inputRef={fieldRef} canAdd={canEdit} several={several} />
+                    <WatchSearchField inputRef={fieldRef} canAdd={canEdit} several={several} choose={side === 'watched'} />
                     {searching ? (
                         <WatchSearchResults
                             items={items}
                             yourItems={yourItems}
                             several={several}
+                            choose={side === 'watched'}
                             listId={list.id}
                             yours={yours}
                             lists={lists}

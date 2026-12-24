@@ -106,6 +106,10 @@ export const watchColors = {
     night: '#1f1b18',
     nightText: '#cfc4b4',
     lamplight: '#c2a052',
+    /** The same light where it falls on something, as "r g b" to fade. */
+    lampRay: '255 214 138',
+    /** Lettering on a sign that isn't lit. */
+    unlit: '#9a8f80',
     /** The far row of theater seats; the near one is `sign`. */
     farSeat: '#4c0b07',
     film: '#2b1d12',

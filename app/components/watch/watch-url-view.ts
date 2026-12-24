@@ -54,7 +54,7 @@ export function useWatchUrlView(listId: string | undefined) {
     )
     // After the side: setting that ends a search
     useUrlView(
-        { q: search.trim() || null, in: onlyMine ? 'yours' : null },
+        { q: search.trim() || null, in: onlyMine && side === 'watched' ? 'yours' : null },
         (params) => {
             const { setSearch, setOnlyMine } = useWatchViewStore.getState()
             setSearch(params.get('q') ?? '')

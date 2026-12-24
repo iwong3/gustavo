@@ -28,15 +28,17 @@ const CLOSE_MS = 200
 const keepFocus = (e: MouseEvent) => e.preventDefault()
 
 /** The field, and from the moment you're in it, where to search. */
-export function WatchSearchField({ inputRef, canAdd, several }: {
+export function WatchSearchField({ inputRef, canAdd, several, choose = false }: {
     inputRef?: RefObject<HTMLInputElement | null>
     canAdd: boolean
     /** You're on more than one list. */
     several: boolean
+    /** Offers your own lists, to look back through what you've seen (Watched). */
+    choose?: boolean
 }) {
     const search = useWatchViewStore((s) => s.search)
     const setSearch = useWatchViewStore((s) => s.setSearch)
-    const onlyMine = useWatchViewStore((s) => s.onlyMine)
+    const onlyMine = useWatchViewStore((s) => s.onlyMine) && choose
     const setOnlyMine = useWatchViewStore((s) => s.setOnlyMine)
     const [open, setOpen] = useState(false)
     const closing = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -87,7 +89,7 @@ export function WatchSearchField({ inputRef, canAdd, several }: {
             }}
         />
     )
-    if (!canAdd) return field
+    if (!canAdd || !choose) return field
     return (
         <Box onFocus={onFocus} onBlur={onBlur}>
             {field}
@@ -104,13 +106,15 @@ export function WatchSearchField({ inputRef, canAdd, several }: {
 }
 
 /** Takes the lists' place while there's something typed. */
-export function WatchSearchResults({ items, yourItems, several, onAdd, log, ...where }: {
+export function WatchSearchResults({ items, yourItems, several, choose, onAdd, log, ...where }: {
     /** This list's. */
     items: WatchItem[]
     /** Everything on lists you're on, each title once. */
     yourItems: WatchItem[]
     /** You're on more than one list. */
     several: boolean
+    /** The field offers your own lists. */
+    choose: boolean
     listId: string
     yours: Map<string, WatchEntry[]>
     lists: WatchList[]
@@ -124,7 +128,7 @@ export function WatchSearchResults({ items, yourItems, several, onAdd, log, ...w
     const canAdd = !!onAdd
     const ratings = useMemo(() => new Map(yourItems.map((i) => [i.slug, i.rating])), [yourItems])
     const text = useWatchViewStore((s) => s.search).trim()
-    const onlyMine = useWatchViewStore((s) => s.onlyMine)
+    const onlyMine = useWatchViewStore((s) => s.onlyMine) && choose
     const mine = onlyMine || !canAdd
     const [query, setQuery] = useState(text)
     useEffect(() => {
