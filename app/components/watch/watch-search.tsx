@@ -7,7 +7,7 @@ import { IconSearch, IconX } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
-import { colors, pressIconSx } from '@/lib/colors'
+import { pressIconSx, watchColors } from '@/lib/colors'
 import { fieldSx } from '@/lib/form-styles'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { searchItems } from '@/lib/watch/list'
@@ -17,7 +17,7 @@ import { SearchSkeleton } from 'components/skeleton/watch-skeletons'
 import { searchTitles } from 'utils/api'
 
 import { type LogWatched, SearchResults } from './search-results'
-import { Chip, EmptyNote, plainButtonSx } from './watch-bits'
+import { Chip, EmptyNote, LIT_LINE, littleSignSx, plainButtonSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
 const DEBOUNCE_MS = 250
@@ -26,6 +26,18 @@ const CLOSE_MS = 200
 
 /** Tapping a button beside the field leaves you typing, keyboard up. */
 const keepFocus = (e: MouseEvent) => e.preventDefault()
+
+/** A little theater sign you type on. */
+const signInputSx = {
+    ...littleSignSx,
+    'height': 44,
+    'paddingX': 2,
+    'fontSize': 16,
+    'color': watchColors.signName,
+    '&.Mui-focused::before': { borderImage: LIT_LINE },
+    '& input': { caretColor: watchColors.signName },
+    '& input::placeholder': { color: watchColors.signName, opacity: 0.8 },
+} as const
 
 /** The field, and from the moment you're in it, where to search. */
 export function WatchSearchField({ inputRef, canAdd, several, choose = false }: {
@@ -68,10 +80,10 @@ export function WatchSearchField({ inputRef, canAdd, several, choose = false }: 
                     'enterKeyHint': 'search',
                 },
                 input: {
-                    sx: { height: 44, fontSize: 16, backgroundColor: colors.primaryWhite },
+                    sx: signInputSx,
                     startAdornment: (
                         <InputAdornment position="start">
-                            <IconSearch size={19} color={colors.primaryBlack} />
+                            <IconSearch size={19} color={watchColors.signName} />
                         </InputAdornment>
                     ),
                     endAdornment: search && (

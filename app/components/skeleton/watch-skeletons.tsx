@@ -7,7 +7,7 @@ import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
 import { colors, watchColors } from '@/lib/colors'
 import { LitFrame, LitWord, Marquee, TheaterScreen } from 'components/watch/marquee'
-import { ticketListSx } from 'components/watch/watch-bits'
+import { littleSignSx, STUD_LINE_PADDING, studLineSx, ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
 // Loading placeholders for Watch, mirroring the loaded pages. Used by
@@ -23,9 +23,9 @@ const columnSx = {
 } as const
 
 /** A row's cover and text lines. */
-function RowBones({ poster, lines }: { poster: number; lines: number[] }) {
+function RowBones({ poster, lines, padding = 1.25 }: { poster: number; lines: number[]; padding?: number | string }) {
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding: 1.25 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, padding }}>
             <Bone width={poster} height={poster * 1.5} />
             <Box sx={{ flex: 1 }}>
                 {lines.map((w, i) => (
@@ -44,7 +44,7 @@ const Chips = ({ widths }: { widths: number[] }) => (
     </Box>
 )
 
-const FieldBone = () => <ChromeBox height={44} sx={{ boxSizing: 'border-box' }} />
+const FieldBone = () => <ChromeBox height={44} sx={{ ...littleSignSx, boxSizing: 'border-box' }} />
 
 export function WatchListSkeleton() {
     const watched = useWatchViewStore((s) => s.side === 'watched')
@@ -58,7 +58,7 @@ export function WatchListSkeleton() {
                     <Chips widths={[130]} />
                 </Box>
                 <TextBone fontSize={16} lineHeight={1.2} width={110} />
-                <SearchSkeleton />
+                <SearchSkeleton studded />
             </Box>
         )
     }
@@ -120,12 +120,12 @@ export function TitleDetailSkeleton() {
 }
 
 /** Title cards: watched ones, and the first search results. */
-export function SearchSkeleton() {
+export function SearchSkeleton({ studded = false }: { studded?: boolean }) {
     return (
         <Box sx={ticketListSx}>
             {[0, 1, 2, 3, 4].map((i) => (
-                <ChromeBox key={i}>
-                    <RowBones poster={46} lines={[45, 30, 40]} />
+                <ChromeBox key={i} sx={studded ? studLineSx : undefined}>
+                    <RowBones poster={46} lines={[45, 30, 40]} padding={studded ? STUD_LINE_PADDING : undefined} />
                 </ChromeBox>
             ))}
         </Box>

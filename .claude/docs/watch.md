@@ -102,11 +102,13 @@ Games, so pages and data don't depend on it.
   (`LitWord`): type, then a line you swipe with an IMDb 8+ switch and the genres
   that type has. Posters have no
   check: marking a movie watched is on its page. Watched is a list by month,
-  each title the same card as a search result, with the day beside its name.
+  each title the same card as a search result, with the day beside its name and
+  a thin red line inside its edge, studs at the corners (`studLineSx`).
   Its sort (`sortWatched`: date, title, IMDb, Rotten Tomatoes, release year)
   drops the months for one list with full dates; no score or year goes last.
   After something's marked watched here, `RatePrompt` shows for 6s.
-- **One search field** on top (`watch-search.tsx`) covers both your list and
+- **One search field** on top (`watch-search.tsx`), a little theater sign
+  (`littleSignSx`, its brass line lit while you type), covers both your list and
   TMDB: results take the lists' place, best match first, each saying where you
   have it, other lists included. On Watched, "On your lists" narrows it (local,
   instant); that choice shows as soon as you're in the field, before typing. The

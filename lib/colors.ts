@@ -111,6 +111,10 @@ export const watchColors = {
     /** The signs behind their bulbs, where their tops fade to. */
     signBody: '#5f0f0a',
     nightBody: '#1b1613',
+    /** The search bar, a little sign of its own: its top (`signBody` below)
+     *  and the line inside it. */
+    signGlow: '#8a2118',
+    brass: '#d9a955',
     /** A sign's name, lit. */
     signName: '#ffe9bd',
     /** Lettering on a sign that isn't lit. */
