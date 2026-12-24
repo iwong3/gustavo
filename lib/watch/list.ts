@@ -37,13 +37,19 @@ export function filterToWatch(items: WatchItem[], f: ToWatchPicks): WatchItem[] 
     )
 }
 
-/** What's picked of each; none = all. */
-export type WatchedPicks = { kinds: MediaType[]; ratings: WatchRating[] }
+/** Movies or shows, never both; no ratings = all. */
+export type WatchedPicks = { kind: MediaType; ratings: WatchRating[] }
+
+/** The side Watched shows: the one picked, else movies unless there are only shows. */
+export function watchedKind(watched: WatchItem[], picked: MediaType | null): MediaType {
+    if (picked) return picked
+    return watched.length > 0 && watched.every((i) => i.title.mediaType === 'tv') ? 'tv' : 'movie'
+}
 
 export function filterWatched(items: WatchItem[], f: WatchedPicks): WatchItem[] {
     return items.filter(
         (i) =>
-            (!f.kinds.length || f.kinds.includes(i.title.mediaType)) &&
+            i.title.mediaType === f.kind &&
             // On a shared list: anyone's
             (!f.ratings.length || i.ratings.some((r) => f.ratings.includes(r.rating)))
     )

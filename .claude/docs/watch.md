@@ -93,14 +93,18 @@ Games, so pages and data don't depend on it.
   Watchlist is two art deco theater signs (`Marquee`, in `marquee.tsx`): small
   hot bulbs that light what's around them, and stepped brass tops drawn as SVG
   (`sign-top.tsx`: the middle keeps its size, only the shoulders stretch). Names
-  are in Limelight (`app/fonts/watch.ts`), used otherwise only in the filter/sort menus. **Now showing** (`grand`,
+  are in Limelight (`app/fonts/watch.ts`), used otherwise only in the filter/sort menus and
+  Watched's Movies | TV sign. **Now showing** (`grand`,
   red, a brass Gustavo with searchlights at its peak; shows mid-season; every
   bar the same width; the row names the next episode, so the
   check beside it reads as "seen that one", and a toast can undo it) and
   **Coming soon** (`low`, black, the quieter one; posters in notched brass frames
   under lamps, three across, the light falling down each cover: `LitFrame`).
   Posters have no
-  check: marking a movie watched is on its page. Watched is a list by month,
+  check: marking a movie watched is on its page. Watched shows movies or TV,
+  never both (`WatchedKindSwitch`, a sign whose other half is unlit; opens on
+  movies unless only shows are watched, `watchedKind`; clearing the filters
+  keeps it, search ignores it), in a list by month,
   each title the same card as a search result, with the day beside its name.
   Both sides filter and sort with the Expenses menu (`watch-refine.tsx`, from
   `components/menu/refine-parts.tsx`): the button beside the search field swaps
@@ -109,7 +113,7 @@ Games, so pages and data don't depend on it.
   for Watch (`LOOK`): the button and the sort in use are little signs, the lists
   have the tickets' red line, each pick is a stud. Pick any number of each.
   Watchlist: type, genre, streaming service (one filter however TMDB names it,
-  `serviceKey`); it touches only Coming soon. Watched: type, rating. There's no
+  `serviceKey`); it touches only Coming soon. Watched: rating. There's no
   minimum score: IMDb is a sort. Tap a sort again to flip it (`sortToWatch`,
   `sortWatched`); no score or year goes last either way. Sorting Watched by
   anything but date drops the months for one list with full dates. The button is away while search results

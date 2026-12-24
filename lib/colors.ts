@@ -119,6 +119,12 @@ export const watchColors = {
     /** Lettering on a sign that isn't lit. */
     unlit: '#9a8f80',
     film: '#2b1d12',
+    /** Watched's Movies | TV sign: its rays, and the half that's off. */
+    lampBeam: '#ffe2a3',
+    signOff: '#3a0c08',
+    archOff: '#2b0906',
+    brassOff: '#7a4a30',
+    nameOff: '#a87d6a',
 } as const
 
 /** Colours a watch list can have. All light: black text goes on them. */

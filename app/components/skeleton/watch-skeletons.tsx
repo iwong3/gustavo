@@ -10,6 +10,7 @@ import { LitFrame, Marquee } from 'components/watch/marquee'
 import { TheaterScreen } from 'components/watch/theater'
 import { littleSignSx, STUD_LINE_PADDING, studLineSx, ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
+import { WatchedKindSwitch } from 'components/watch/watched-kind-switch'
 
 // Loading placeholders for Watch, mirroring the loaded pages. Used by
 // watch/loading.tsx (WatchRouteSkeleton) and the pages' own loading states.
@@ -47,10 +48,12 @@ const FieldBones = () => (
 
 export function WatchListSkeleton() {
     const watched = useWatchViewStore((s) => s.side === 'watched')
+    const kind = useWatchViewStore((s) => s.watched.kind)
     if (watched) {
         return (
             <Box sx={columnSx}>
                 <FieldBones />
+                <WatchedKindSwitch kind={kind} />
                 <TextBone fontSize={16} lineHeight={1.2} width={110} />
                 <SearchSkeleton />
             </Box>

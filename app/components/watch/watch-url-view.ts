@@ -43,7 +43,7 @@ export function useWatchUrlView(listId: string | undefined) {
             'genre': toWatch.genres,
             'service': toWatch.services,
             'order': sortParam(toWatch, 'added'),
-            'watched-type': watched.kinds,
+            'watched-type': watched.kind,
             'rating': watched.ratings,
             'sort': sortParam(watched, 'date'),
         },
@@ -56,7 +56,7 @@ export function useWatchUrlView(listId: string | undefined) {
                 ...readSort(params.get('order'), TO_WATCH_SORTS, 'added'),
             })
             setWatched({
-                kinds: KINDS.filter((k) => params.getAll('watched-type').includes(k)),
+                kind: oneOf(params.get('watched-type'), KINDS, null),
                 // Best first, as in the menu
                 ratings: [...WATCH_RATINGS].reverse().filter((r) => params.getAll('rating').includes(r)),
                 ...readSort(params.get('sort'), WATCHED_SORTS, 'date'),
