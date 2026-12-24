@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { Bone, ChromeBox, TextBone } from 'components/skeleton/bones'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
 import { colors, watchColors } from '@/lib/colors'
-import { Marquee, TheaterScreen } from 'components/watch/marquee'
+import { LitWord, Marquee, TheaterScreen } from 'components/watch/marquee'
 import { ticketListSx } from 'components/watch/watch-bits'
 import { useWatchViewStore } from 'components/watch/watch-view-store'
 
@@ -66,9 +66,13 @@ export function WatchListSkeleton() {
         <Box sx={columnSx}>
             <FieldBone />
             <Marquee title="Coming soon" color={watchColors.night}>
-                <Box sx={{ padding: '8px 10px 12px' }}>
-                    <Chips widths={[45, 72, 43]} />
-                    <Box sx={{ marginTop: 3, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '62px 10px', paddingBottom: 5 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+                    <LitWord big on>All</LitWord>
+                    <LitWord big on={false}>Movies</LitWord>
+                    <LitWord big on={false}>TV</LitWord>
+                </Box>
+                <Box sx={{ padding: '40px 10px 12px' }}>
+                    <Box sx={{ marginTop: '21px', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '62px 10px', paddingBottom: 5 }}>
                         {[0, 1, 2, 3, 4, 5].map((i) => (
                             <Box key={i} sx={{ aspectRatio: '2 / 3', borderRadius: '4px', backgroundColor: colors.primaryYellow, opacity: 0.35 }} />
                         ))}

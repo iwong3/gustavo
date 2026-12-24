@@ -147,6 +147,8 @@ export function Poster({ title, width, shadow }: {
                         lineHeight: 1.15,
                         textAlign: 'center',
                         overflowWrap: 'anywhere',
+                        // Also on a dark sign
+                        color: colors.primaryBlack,
                     }}>
                     {title.title}
                 </Box>

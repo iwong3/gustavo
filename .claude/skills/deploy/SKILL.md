@@ -17,7 +17,7 @@ Jenny daily (health), friends/family during trips (expenses). Don't ship broken.
      checkout while it's up, and don't ask him to stop it.** Build the exact commit
      in a throwaway worktree on D: with its own `.next`:
      ```powershell
-     $b = "D:\Repos\gustavo-build"
+     $b = "D:\Repos\gustavo-build-<branch>"   # your own name: sessions deploy at the same time
      git worktree add --detach $b HEAD
      New-Item -ItemType Junction -Path "$b\node_modules" -Target "D:\Repos\gustavo\node_modules"
      Get-ChildItem D:\Repos\gustavo -Filter ".env*" -File | ? Name -notlike "*.production*" | Copy-Item -Destination $b
@@ -25,6 +25,7 @@ Jenny daily (health), friends/family during trips (expenses). Don't ship broken.
      cmd /c rmdir "$b\node_modules"   # remove the junction FIRST, or the delete follows it
      git worktree remove --force $b; git worktree prune
      ```
+     If that folder already exists it's another session's: pick another name, don't delete it.
      Commit first (the worktree builds HEAD). Keep it on D: — a copy on C: borrowing
      D:'s node_modules fails to build.
    - `pnpm check:cycles` (circular imports crash on hard refresh, not in dev nav)

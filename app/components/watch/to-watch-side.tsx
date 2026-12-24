@@ -3,23 +3,22 @@
 /** The Watchlist side: what you're in the middle of (Now showing), then the
  *  rest of the list as posters (Coming soon). */
 import { Box } from '@mui/material'
-import { IconAdjustmentsHorizontal, IconCheck } from '@tabler/icons-react'
+import { IconCheck } from '@tabler/icons-react'
 import Link from 'next/link'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 
 import { colors, pressRowSx, watchColors } from '@/lib/colors'
 import { filterToWatch, genresOf, isToWatch, isWatching, resumeText, runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
 import { nextEpisode, seasonUnderway, tapEpisode, watchedInSeason, withProgress } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
-import { AnimatedHeight } from 'components/animated-height'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { LitFrame, Marquee } from './marquee'
-import { Chip, EmptyNote, HAIRLINE, LIST_TINT, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
-import { ProviderLogo } from './watch-logos'
+import { LitFrame, LitWord, Marquee } from './marquee'
+import { EmptyNote, HAIRLINE, LIST_TINT, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
+import { ImdbLogo, ProviderLogo } from './watch-logos'
 import { useWatchViewStore } from './watch-view-store'
 
 type OnUpdate = (item: WatchItem, state: WatchState) => void
@@ -146,13 +145,8 @@ const PosterCell = memo(function PosterCell({ item, fresh }: {
                 'transition': 'transform 0.1s',
                 '&:active': { transform: 'scale(0.97)' },
             }}>
-            <LitFrame glow={fresh}>
+            <LitFrame glow={fresh} corner={provider && <ProviderLogo name={provider} size={22} onCover />}>
                 <Poster title={title} width="fill" />
-                {provider && (
-                    <Box sx={{ position: 'absolute', right: 8, bottom: 8 }}>
-                        <ProviderLogo name={provider} size={22} onCover />
-                    </Box>
-                )}
             </LitFrame>
             <Box
                 sx={{
@@ -173,52 +167,64 @@ const PosterCell = memo(function PosterCell({ item, fresh }: {
     )
 })
 
-const MIN_RATINGS = [0, 7, 8, 9]
-const chipRowSx = { display: 'flex', gap: 0.75, flexWrap: 'wrap' } as const
+/** What the score switch asks for. */
+const GOOD_IMDB = 8
+/** The fade at the end of the line, saying there's more. */
+const FADE_PX = 26
 
-function FilterPanel({ genres }: { genres: string[] }) {
-    const { minImdb, genre } = useWatchViewStore((s) => s.toWatch)
+/** Coming soon's filters, as lettering on its sign: one tap lights a word and
+ *  shows what it says. Score and genres are a line you swipe. */
+function SignFilters({ genres }: { genres: string[] }) {
+    const { kind, minImdb, genre } = useWatchViewStore((s) => s.toWatch)
     const set = useWatchViewStore((s) => s.setToWatch)
-    const labelSx = { fontSize: 13, fontWeight: 700 } as const
+    const rowRef = useRef<HTMLDivElement>(null)
+    // Coming back to a genre that's further along the line
+    useEffect(() => {
+        const row = rowRef.current
+        const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]:not(:first-of-type)')
+        if (!row || !on) return
+        const left = on.offsetLeft - row.offsetLeft
+        if (left + on.offsetWidth > row.clientWidth - FADE_PX) row.scrollLeft = left - (row.clientWidth - on.offsetWidth) / 2
+    }, [])
     return (
-        <Box sx={{ paddingTop: 1.25, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <Box role="group" aria-label="IMDb rating" sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                <Box sx={labelSx}>IMDb rating</Box>
-                <Box sx={chipRowSx}>
-                    {MIN_RATINGS.map((n) => (
-                        <Chip key={n} on={minImdb === n} onClick={() => set({ minImdb: n })}>
-                            {n ? `${n}+` : 'Any'}
-                        </Chip>
-                    ))}
-                </Box>
+        <>
+            <Box role="group" aria-label="Type" sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
+                <LitWord big on={!kind} onClick={() => set({ kind: null })}>All</LitWord>
+                <LitWord big on={kind === 'movie'} onClick={() => set({ kind: 'movie' })}>Movies</LitWord>
+                <LitWord big on={kind === 'tv'} onClick={() => set({ kind: 'tv' })}>TV</LitWord>
             </Box>
-            <Box role="group" aria-label="Genre" sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                <Box sx={labelSx}>Genre</Box>
-                <Box sx={chipRowSx}>
-                    <Chip on={!genre} onClick={() => set({ genre: null })}>
-                        Any
-                    </Chip>
-                    {genres.map((g) => (
-                        <Chip key={g} on={genre === g} onClick={() => set({ genre: g })}>
-                            {g}
-                        </Chip>
-                    ))}
-                </Box>
+            <Box
+                ref={rowRef}
+                role="group"
+                aria-label="Score and genre"
+                sx={{
+                    'display': 'flex',
+                    // The last word can scroll clear of the fade
+                    'padding': `0 ${FADE_PX}px 0 4px`,
+                    'overflowX': 'auto',
+                    'overscrollBehaviorX': 'contain',
+                    'scrollbarWidth': 'none',
+                    '&::-webkit-scrollbar': { display: 'none' },
+                    'maskImage': `linear-gradient(90deg, #000 calc(100% - ${FADE_PX}px), transparent)`,
+                }}>
+                <LitWord on={minImdb > 0} onClick={() => set({ minImdb: minImdb ? 0 : GOOD_IMDB })}>
+                    <ImdbLogo height={13} />
+                    {minImdb || GOOD_IMDB}+
+                </LitWord>
+                {genres.map((g) => (
+                    <LitWord key={g} on={genre === g} onClick={() => set({ genre: genre === g ? null : g })}>{g}</LitWord>
+                ))}
             </Box>
-        </Box>
+        </>
     )
 }
 
-export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
+export function ToWatchSide({ items, onUpdate }: {
     items: WatchItem[]
     /** Missing = just looking at this list. */
     onUpdate?: OnUpdate
-    /** Gallery only. */
-    defaultFiltersOpen?: boolean
 }) {
-    const [filtersOpen, setFiltersOpen] = useState(defaultFiltersOpen)
     const filters = useWatchViewStore((s) => s.toWatch)
-    const setFilters = useWatchViewStore((s) => s.setToWatch)
     const fresh = useWatchViewStore((s) => s.fresh)
     const titleHref = useTitleHref()
 
@@ -226,9 +232,8 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
     const saved = items.filter(isToWatch)
     const shown = filterToWatch(saved, filters)
     const visible = shown.slice(0, useProgressiveCount(shown.length))
-    const active = Number(filters.minImdb > 0) + Number(filters.genre !== null)
-    // Keep a chosen genre listed even after its last title leaves the list
-    const genres = genresOf(saved)
+    // Only genres that have something to show; a chosen one stays regardless
+    const genres = genresOf(filterToWatch(saved, { kind: filters.kind, minImdb: 0, genre: null }))
     if (filters.genre && !genres.includes(filters.genre)) genres.push(filters.genre)
 
     const onPointerDown = usePressPrefetch(shown[0] && titleHref(shown[0].slug))
@@ -251,24 +256,14 @@ export function ToWatchSide({ items, onUpdate, defaultFiltersOpen = false }: {
             )}
             {saved.length > 0 && (
                 <Marquee title="Coming soon" color={watchColors.night}>
-                    <Box sx={{ padding: '8px 10px 12px', color: colors.primaryWhite }}>
-                        <Box sx={{ display: 'flex', gap: 0.75 }}>
-                            <Chip on={!filters.kind} onClick={() => setFilters({ kind: null })}>All</Chip>
-                            <Chip on={filters.kind === 'movie'} onClick={() => setFilters({ kind: 'movie' })}>Movies</Chip>
-                            <Chip on={filters.kind === 'tv'} onClick={() => setFilters({ kind: 'tv' })}>TV</Chip>
-                            <Box sx={{ flex: 1 }} />
-                            <Chip on={active > 0} onClick={() => setFiltersOpen((o) => !o)}>
-                                <IconAdjustmentsHorizontal size={16} />
-                                {active ? `Filters · ${active}` : 'Filters'}
-                            </Chip>
-                        </Box>
-                        <AnimatedHeight>{filtersOpen && <FilterPanel genres={genres} />}</AnimatedHeight>
+                    <SignFilters genres={genres} />
+                    <Box sx={{ padding: '0 10px 12px', color: colors.primaryWhite }}>
                         {shown.length === 0 ? (
-                            <Box sx={{ padding: '28px 0 16px', textAlign: 'center', fontSize: 14, color: watchColors.nightText }}>Nothing matches these filters</Box>
+                            <Box sx={{ padding: '28px 0 16px', textAlign: 'center', fontSize: 14, color: watchColors.nightText }}>Nothing matches</Box>
                         ) : (
                             <Box
                                 onPointerDown={onPointerDown}
-                                sx={{ marginTop: 1.5, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '16px 10px' }}>
+                                sx={{ marginTop: 1, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '16px 10px' }}>
                                 {visible.map((item) => <PosterCell key={item.slug} item={item} fresh={fresh === item.slug} />)}
                             </Box>
                         )}

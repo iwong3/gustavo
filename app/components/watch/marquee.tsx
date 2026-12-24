@@ -3,11 +3,11 @@
 /** Watch's theater look: signs with bulbs, posters under picture lamps, and
  *  a trailer on the screen of a dark theater. */
 import { Box } from '@mui/material'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { cardSx, colors, watchColors } from '@/lib/colors'
 
-import { HAIRLINE } from './watch-bits'
+import { HAIRLINE, plainButtonSx } from './watch-bits'
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 const bulb = (x: number, fill: string) => `<circle cx='${x}' cy='5' r='3.6' fill='${fill}' stroke='${colors.primaryBlack}'/>`
@@ -51,6 +51,59 @@ export function Marquee({ title, color, children }: {
     )
 }
 
+/** A choice lettered on a sign: lit with a bulb under it while it's on. */
+export function LitWord({ on, big, onClick, children }: {
+    on: boolean
+    /** The main choice; the rest are smaller. */
+    big?: boolean
+    /** Missing = just the lettering (loading). */
+    onClick?: ComponentProps<'button'>['onClick']
+    children: ReactNode
+}) {
+    return (
+        <Box
+            component="button"
+            type="button"
+            aria-pressed={on}
+            disabled={!onClick}
+            onClick={onClick}
+            sx={{
+                ...plainButtonSx,
+                'position': 'relative',
+                'flexShrink': 0,
+                'height': big ? 42 : 40,
+                'paddingX': big ? '13px' : '10px',
+                'display': 'flex',
+                'alignItems': 'center',
+                'gap': '5px',
+                'fontSize': big ? 15 : 14,
+                'fontWeight': big ? 900 : 700,
+                'whiteSpace': 'nowrap',
+                ...(big && { letterSpacing: '1.5px', textTransform: 'uppercase' }),
+                'color': on ? colors.primaryYellow : watchColors.unlit,
+                'transition': 'color 0.15s, transform 0.1s',
+                '&:active': { transform: 'scale(0.94)', color: colors.primaryYellow },
+                '&:disabled': { cursor: 'default' },
+                '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    left: '50%',
+                    bottom: 3,
+                    width: 6,
+                    height: 6,
+                    marginLeft: '-3px',
+                    borderRadius: '50%',
+                    backgroundColor: colors.primaryYellow,
+                    boxShadow: `0 0 7px 1px rgb(${watchColors.lampRay} / 0.8)`,
+                    opacity: on ? 1 : 0,
+                    transition: 'opacity 0.15s',
+                },
+            }}>
+            {children}
+        </Box>
+    )
+}
+
 const seat = (x: number, y: number, fill: string) =>
     `<path d='M${x - 18} 60V${y + 8}q0-8 8-8h20q8 0 8 8V60z' fill='${fill}' stroke='${colors.primaryBlack}'/>`
 /** Two rows seen from behind, the near one between the seats of the far one. */
@@ -69,18 +122,33 @@ export function TheaterScreen({ children }: { children: ReactNode }) {
     )
 }
 
-/** A yellow frame with a lamp shining on it. */
-export function LitFrame({ glow, children }: {
+const ray = (alpha: number) => `rgb(${watchColors.lampRay} / ${alpha})`
+/** Brightest under the lamp, fading down, with the bottom a little in shade.
+ *  Plain gradients: blend modes and blurs are slow on a wall of posters. */
+const POOL = [
+    `radial-gradient(75% 62% at 50% -4%, ${ray(0.85)}, ${ray(0.35)} 45%, ${ray(0)})`,
+    'radial-gradient(120% 85% at 50% 0, rgb(9 4 1 / 0) 50%, rgb(9 4 1 / 0.3))',
+].join(', ')
+
+/** A yellow frame with a lamp shining down on what's in it. */
+export function LitFrame({ glow, corner, children }: {
     /** Just added: lights up. */
     glow: boolean
+    /** In the bottom right corner, over the light. */
+    corner?: ReactNode
     children: ReactNode
 }) {
     return (
         <Box>
             <Box aria-hidden sx={{ position: 'relative', height: 13 }}>
-                <svg width="100%" height="13" viewBox="0 0 100 13" preserveAspectRatio="none" style={{ display: 'block' }}>
-                    <path d="M30 4L4 13H96L70 4Z" fill={watchColors.lamplight} />
-                </svg>
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        inset: '4px 0 0',
+                        clipPath: 'polygon(30% 0, 70% 0, 96% 100%, 4% 100%)',
+                        background: `linear-gradient(${ray(0.95)}, ${ray(0.55)})`,
+                    }}
+                />
                 <Box
                     sx={{
                         position: 'absolute',
@@ -111,6 +179,8 @@ export function LitFrame({ glow, children }: {
                     },
                 }}>
                 {children}
+                <Box aria-hidden sx={{ position: 'absolute', inset: '4px', borderRadius: '3px', background: POOL, pointerEvents: 'none' }} />
+                {corner && <Box sx={{ position: 'absolute', right: 8, bottom: 8 }}>{corner}</Box>}
             </Box>
         </Box>
     )
