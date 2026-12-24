@@ -116,6 +116,8 @@ export function WatchSearchResults({ items, yourItems, several, onAdd, log, ...w
     lists: WatchList[]
     /** Missing = just looking at this list. */
     onAdd?: (title: TitleSearchResult) => void
+    /** Puts a title on one of your lists, or takes it off. */
+    onList?: (title: TitleSearchResult, list: WatchList, on: boolean) => void
     /** On the Watched side: adding goes there. */
     log?: Omit<LogWatched, 'ratings'>
 }) {

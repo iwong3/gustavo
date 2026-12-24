@@ -109,9 +109,10 @@ export function FormDateField({
 
     // The real date input sits invisibly on top of the calendar button so the
     // tap hits it directly — iOS opens its native picker from that tap, while
-    // desktop needs the explicit showPicker() call.
+    // desktop needs the explicit showPicker() call. Clipped to the button: iOS
+    // can draw it wider than its width, over whatever is next to it.
     const calendarInput = (
-        <>
+        <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <IconCalendarEvent size={noDate ? 18 : 16} color={colors.primaryBlack} />
             <input
                 ref={dateInputRef}
@@ -125,6 +126,8 @@ export function FormDateField({
                     position: 'absolute',
                     inset: 0,
                     width: '100%',
+                    minWidth: 0,
+                    maxWidth: '100%',
                     height: '100%',
                     opacity: 0,
                     cursor: 'pointer',
@@ -132,7 +135,7 @@ export function FormDateField({
                     padding: 0,
                 }}
             />
-        </>
+        </Box>
     )
 
     return (
