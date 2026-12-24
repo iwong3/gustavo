@@ -134,8 +134,11 @@ Games, so pages and data don't depend on it.
 - **Title page order** (`title-detail.tsx`): trailer, buttons, scores and
   services, description (two lines, "More"), episodes, cast. Nothing is in a
   card. The trailer is YouTube's own picture of it (`i.ytimg.com`, free, no
-  key), on the screen of a dark theater
-  with rows of seats (`TheaterScreen`), the cover overlapping it; no trailer = a bigger cover beside the facts.
+  key), on the screen of a small art deco theater
+  (`TheaterScreen`, in `theater.tsx`): a card with the signs' stepped top, brass
+  lines all the way round, and three curved rows of shell-backed seats (one
+  picture, drawn once), the cover overlapping its bottom edge; no trailer = a
+  bigger cover beside the facts.
 - **Watched is one button** (`title-actions.tsx`): a tap saves watched today and
   opens it, with the ratings beside and the week below. Every pick saves; there's
   nothing to confirm. Tapping elsewhere closes it, showing everyone's ratings
