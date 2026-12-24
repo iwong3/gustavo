@@ -6,14 +6,13 @@ import { IconArrowsSort, IconCheck, IconChevronDown } from '@tabler/icons-react'
 import { memo, useState } from 'react'
 
 import { colors } from '@/lib/colors'
-import { filterWatched, groupByMonth, kindText, partSeenText, seasonsText, sortWatched, WATCHED_SORTS, type WatchedSort, yearsText } from '@/lib/watch/list'
+import { dayText, filterWatched, groupByMonth, kindText, partSeenText, seasonsText, sortWatched, WATCHED_SORTS, type WatchedSort, yearsText } from '@/lib/watch/list'
 import type { WatchItem, WatchPerson, WatchRating } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { dayText } from './search-results'
 import { Chip, EmptyNote, PeopleStickers, RATING_LABELS, RatingIcon, RatingsLine, SectionHead, Ticket, ticketListSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 
@@ -52,7 +51,7 @@ const WatchedRow = memo(function WatchedRow({ item, people, inMonth }: {
     const meta = [yearsText(title), partSeenText(item) ?? seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
     const rated = people ? item.ratings.length > 0 : rating
     return (
-        <Ticket href={href} title={title} aside={watchedOn && (inMonth ? <MonthDay date={watchedOn} /> : dayText(watchedOn))}>
+        <Ticket href={href} title={title} aside={watchedOn && (inMonth ? <MonthDay date={watchedOn} /> : dayText(watchedOn, localDateString()))}>
             <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
             <RatingsLine title={title}>{rated && <Rated item={item} people={people} />}</RatingsLine>
         </Ticket>

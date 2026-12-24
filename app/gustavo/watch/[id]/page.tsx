@@ -3,16 +3,18 @@
 import { Box } from '@mui/material'
 import { IconDeviceTv, IconMovie, IconTrash } from '@tabler/icons-react'
 import { useParams, useSearchParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { colors, pressIconSx, watchColors } from '@/lib/colors'
-import { canEditTitles, listName } from '@/lib/watch/data'
-import type { WatchItem, WatchList, WatchState } from '@/lib/watch/types'
+import { canEditTitles, listName, sameState, sharedWith } from '@/lib/watch/data'
+import { withStatus } from '@/lib/watch/progress'
+import type { WatchEntry, WatchItem, WatchList, WatchState } from '@/lib/watch/types'
 import { ConfirmDeleteDialog } from 'components/confirm-delete-dialog'
 import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
 import { TitleDetailSkeleton } from 'components/skeleton/watch-skeletons'
 import { TitleDetail } from 'components/watch/title-detail'
+import { showToast } from 'components/toast-store'
 import { listTintSx, plainButtonSx } from 'components/watch/watch-bits'
 import { useExitTo } from 'hooks/use-exit-to'
 import { NEW_STATE, useFreshTitle, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
@@ -35,6 +37,8 @@ export default function TitlePage() {
     const { save, update, remove, rate } = useWatchActions()
     const me = useCurrentUser()
     const [confirming, setConfirming] = useState(false)
+    // How your lists had it before it was marked watched here, for taking that back
+    const beforeWatched = useRef<{ slug: string; entries: WatchEntry[] } | null>(null)
 
     const canEdit = canEditTitles(list?.role ?? null)
     const people = useMemo(() => (list?.participants ?? []).filter((p) => p.id !== watch.data?.userId), [list, watch.data])
@@ -88,11 +92,38 @@ export default function TitlePage() {
     const item: WatchItem = saved
         ? { ...saved, title }
         : { ...NEW_STATE, id: '', listId: list?.id ?? '', slug, createdAt: '', title, rating: null, ratings: [] }
-    const onChange = (state: WatchState) => {
+    const put = (state: WatchState) => {
         if (saved) update({ entry: saved, state })
         else if (list) save({ listId: list.id, title, state })
     }
     const entries = yours.get(slug) ?? []
+    const onChange = (state: WatchState) => {
+        // A new date is still the same marking; anything else starts over
+        if (state.status !== 'watched') beforeWatched.current = null
+        else if (item.status !== 'watched') beforeWatched.current = { slug, entries }
+        put(state)
+    }
+    // Marked just now, watched has reached your other lists too: each goes back
+    // to how it was. From before, only this list changes.
+    const onUnwatch = () => {
+        if (!saved) return
+        const before = beforeWatched.current?.slug === slug ? beforeWatched.current.entries : null
+        beforeWatched.current = null
+        const { status, watchedOn, progress } = saved
+        if (!before) update({ entry: saved, state: withStatus(item, 'to_watch', null) })
+        for (const now of before ? entries.filter((e) => editable.some((l) => l.id === e.listId)) : []) {
+            const old = before?.find((e) => e.listId === now.listId)
+            if (!old && now.listId === saved.listId) remove(now)
+            else if (old && !sameState(old, now)) {
+                update({ entry: now, state: { status: old.status, watchedOn: old.watchedOn, progress: old.progress }, onlyHere: true })
+            }
+        }
+        // Saving puts it (back) on the list, whichever way it went
+        showToast('Marked not watched', 'success', {
+            label: 'Undo',
+            onClick: () => save({ listId: saved.listId, title, state: { status, watchedOn, progress } }),
+        })
+    }
     // Seen it on a list of yours? Then it's watched on the next one too
     const seen = entries.find((e) => e.status === 'watched')
     const onAddTo = (to: WatchList) =>
@@ -101,6 +132,18 @@ export default function TitlePage() {
             title,
             state: seen ? { status: 'watched', watchedOn: seen.watchedOn, progress: seen.progress } : NEW_STATE,
         })
+
+    // From its button it stays on the page, so Undo is enough
+    const onRemove = (from: WatchList | null = list ?? null) => {
+        const entry = entries.find((e) => e.listId === from?.id)
+        if (!from || !entry) return
+        remove(entry)
+        const { status, watchedOn, progress } = entry
+        showToast(`Removed from ${listName(from)}`, 'success', {
+            label: 'Undo',
+            onClick: () => save({ listId: from.id, title, state: { status, watchedOn, progress } }),
+        })
+    }
 
     return (
         <>
@@ -117,7 +160,10 @@ export default function TitlePage() {
                     isMember={!!list?.role}
                     addTo={addTo}
                     entries={entries}
+                    onList={!list ? 'Watchlist' : sharedWith(list).length ? list.name : listName(list)}
                     onChange={onChange}
+                    onUnwatch={onUnwatch}
+                    onRemove={onRemove}
                     onRate={(rating) => rate({ title, rating })}
                     onAddTo={onAddTo}
                 />

@@ -109,6 +109,14 @@ export function runtimeText(minutes: number | null): string | null {
 export const seasonsText = (t: MediaTitle) => (t.seasons.length ? count(t.seasons.length, 'season') : null)
 
 /** "2012", or a show's run: "2012–2016", "2012–" while it's still going. */
+/** "Dec 19", with the year when it isn't this one, or else the weekday if asked. */
+export const dayText = (date: string, today: string, weekday = false) =>
+    new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
+        ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : weekday ? { weekday: 'short' } : {}),
+        month: 'short',
+        day: 'numeric',
+    })
+
 export function yearsText(t: MediaTitle): string | null {
     if (!t.year) return null
     if (t.mediaType === 'movie' || t.endYear === t.year) return String(t.year)

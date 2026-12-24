@@ -82,15 +82,24 @@ export function WatchListSkeleton() {
 export function TitleDetailSkeleton() {
     return (
         <Box sx={{ ...columnSx, maxWidth: 450 }}>
+            {/* The trailer, with the cover over its edge */}
+            <Bone width="auto" height="auto" sx={{ aspectRatio: '2 / 1', margin: '-16px -16px 0', borderRadius: 0 }} />
             <Box sx={{ display: 'flex', gap: 2 }}>
-                <Bone width={124} height={186} />
-                <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1 }}>
+                <ChromeBox width={100} height={150} sx={{ position: 'relative', flexShrink: 0, boxSizing: 'border-box', marginTop: '-66px' }} />
+                <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0.5 }}>
                     <TextBone fontSize={28} lineHeight={1.05} width="80%" />
                     <TextBone fontSize={14} width="50%" />
                     <TextBone fontSize={13} width="60%" />
                 </Box>
             </Box>
-            <ChromeBox height={44} />
+            <Box sx={{ display: 'flex', gap: 1.75 }}>
+                {[0, 1].map((i) => (
+                    <Box key={i} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
+                        <ChromeBox width={44} height={44} sx={{ boxShadow: 'none', boxSizing: 'border-box', borderRadius: '50%' }} />
+                        <TextBone fontSize={12} width={50} />
+                    </Box>
+                ))}
+            </Box>
             <Box>
                 {[95, 100, 60].map((w) => (
                     <TextBone key={w} fontSize={14} width={`${w}%`} />

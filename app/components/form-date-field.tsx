@@ -24,6 +24,9 @@ type Props = {
     /** Extra control in the header, left of the selected-date text (e.g. a
      *  "Use today?" link). */
     headerExtra?: ReactNode
+    /** Just the strip, no header: the calendar moves into it, with a "No date"
+     *  box at the end (`on` = that's what's picked; `flush` = no border). */
+    noDate?: { on: boolean; flush?: boolean; onPick: () => void }
 }
 
 const toDay = (iso: string) => dayjs(iso + 'T00:00:00')
@@ -42,6 +45,7 @@ export function FormDateField({
     required = false,
     max,
     headerExtra,
+    noDate,
 }: Props) {
     const selectedDay = toDay(value)
     const today = dayjs()
@@ -87,7 +91,7 @@ export function FormDateField({
                 'display': 'flex',
                 'alignItems': 'center',
                 'justifyContent': 'center',
-                'width': 30,
+                'width': noDate ? 24 : 30,
                 'flexShrink': 0,
                 'cursor': 'pointer',
                 'userSelect': 'none',
@@ -103,9 +107,37 @@ export function FormDateField({
         </Box>
     )
 
+    // The real date input sits invisibly on top of the calendar button so the
+    // tap hits it directly — iOS opens its native picker from that tap, while
+    // desktop needs the explicit showPicker() call.
+    const calendarInput = (
+        <>
+            <IconCalendarEvent size={noDate ? 18 : 16} color={colors.primaryBlack} />
+            <input
+                ref={dateInputRef}
+                type="date"
+                value={value}
+                max={max}
+                onChange={(e) => onChange(e.target.value)}
+                onClick={openNativePicker}
+                aria-label="Pick a date"
+                style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    opacity: 0,
+                    cursor: 'pointer',
+                    border: 0,
+                    padding: 0,
+                }}
+            />
+        </>
+    )
+
     return (
         <Box>
-            <Box
+            {!noDate && <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
@@ -135,10 +167,7 @@ export function FormDateField({
                             ? selectedDay.format('ddd, MMM D')
                             : 'Pick a date'}
                     </Typography>
-                    {/* Full-calendar button. The real date input sits
-                        invisibly on top so the tap hits it directly —
-                        iOS opens its native picker from that tap, while
-                        desktop needs the explicit showPicker() call. */}
+                    {/* Full-calendar button */}
                     <Box
                         sx={{
                             'position': 'relative',
@@ -158,32 +187,10 @@ export function FormDateField({
                                 transform: 'translate(2px, 2px)',
                             },
                         }}>
-                        <IconCalendarEvent
-                            size={16}
-                            color={colors.primaryBlack}
-                        />
-                        <input
-                            ref={dateInputRef}
-                            type="date"
-                            value={value}
-                            max={max}
-                            onChange={(e) => onChange(e.target.value)}
-                            onClick={openNativePicker}
-                            aria-label="Pick a date"
-                            style={{
-                                position: 'absolute',
-                                inset: 0,
-                                width: '100%',
-                                height: '100%',
-                                opacity: 0,
-                                cursor: 'pointer',
-                                border: 0,
-                                padding: 0,
-                            }}
-                        />
+                        {calendarInput}
                     </Box>
                 </Box>
-            </Box>
+            </Box>}
             <Box
                 sx={{
                     display: 'flex',
@@ -191,7 +198,8 @@ export function FormDateField({
                     backgroundColor: colors.primaryWhite,
                     border: `1px solid ${colors.primaryBlack}`,
                     borderRadius: '4px',
-                    boxShadow: fieldShadow,
+                    // Inside something that opens and clips: flat, and a touch taller
+                    ...(noDate ? { height: 48, boxSizing: 'border-box', ...(noDate.flush && { border: 0, borderRadius: 0 }) } : { boxShadow: fieldShadow }),
                     overflow: 'hidden',
                 }}>
                 {weekPaddle(-1)}
@@ -256,6 +264,49 @@ export function FormDateField({
                     )
                 })}
                 {weekPaddle(1)}
+                {noDate && (
+                    <>
+                        <Box
+                            sx={{
+                                'position': 'relative',
+                                'width': 38,
+                                'flexShrink': 0,
+                                'display': 'flex',
+                                'alignItems': 'center',
+                                'justifyContent': 'center',
+                                'borderLeft': '1px solid',
+                                'borderColor': 'divider',
+                                '&:active': { backgroundColor: 'rgba(0,0,0,0.06)' },
+                            }}>
+                            {calendarInput}
+                        </Box>
+                        <Box
+                            component="button"
+                            type="button"
+                            aria-pressed={noDate.on}
+                            onClick={noDate.onPick}
+                            sx={{
+                                'width': 42,
+                                'flexShrink': 0,
+                                'margin': 0,
+                                'padding': 0,
+                                'border': 0,
+                                'borderLeft': '1px solid',
+                                'borderColor': 'divider',
+                                'font': 'inherit',
+                                'fontSize': 11,
+                                'fontWeight': noDate.on ? 700 : 500,
+                                'lineHeight': 1.15,
+                                'color': noDate.on ? colors.primaryBlack : colors.primaryBrown,
+                                'backgroundColor': noDate.on ? colors.primaryYellow : 'transparent',
+                                'cursor': 'pointer',
+                                'transition': 'background-color 0.15s',
+                                '&:active': { backgroundColor: colors.primaryYellow },
+                            }}>
+                            No date
+                        </Box>
+                    </>
+                )}
             </Box>
         </Box>
     )
