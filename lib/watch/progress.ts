@@ -142,12 +142,12 @@ export function settled<T extends WatchState>(state: T, title: MediaTitle): T {
 /**
  * The item's new state after its progress moves. In the middle of a season
  * it's being watched, wherever it was before; finishing one (any, not only the
- * last) makes it watched, today unless it already was.
+ * last) makes it watched, on `finishedOn` (null = no date) unless it already was.
  */
-export function withProgress(item: WatchItem, progress: Progress, today: string): WatchState {
+export function withProgress(item: WatchItem, progress: Progress, finishedOn: string | null): WatchState {
     if (!progress) return { status: 'to_watch', watchedOn: null, progress }
     if (seasonUnderway({ title: item.title, progress })) return { status: 'watching', watchedOn: null, progress }
-    return { status: 'watched', watchedOn: item.status === 'watched' ? item.watchedOn : today, progress }
+    return { status: 'watched', watchedOn: item.status === 'watched' ? item.watchedOn : finishedOn, progress }
 }
 
 /** The item's new state after its status is set by hand. `watchedOn` is for

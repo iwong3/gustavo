@@ -356,7 +356,7 @@ export function EmptyNote({ children }: { children: ReactNode }) {
     )
 }
 
-/** The three thumbs side by side; yours is in a yellow circle. */
+/** The three thumbs side by side; yours is filled yellow. */
 export function RatingCells({ value, onChange }: {
     value: WatchRating | null
     /** Null = the one you had, tapped again. */
@@ -384,19 +384,11 @@ export function RatingCells({ value, onChange }: {
                 <Box
                     component="span"
                     sx={{
-                        'width': 36,
-                        'height': 36,
-                        'boxSizing': 'border-box',
                         'display': 'flex',
-                        'alignItems': 'center',
-                        'justifyContent': 'center',
-                        'border': `1px solid ${on ? colors.primaryBlack : 'transparent'}`,
-                        'borderRadius': '50%',
-                        'backgroundColor': on ? colors.primaryYellow : 'transparent',
-                        'transition': 'transform 0.1s, background-color 0.15s, border-color 0.15s',
-                        'button:active > &': { transform: 'scale(0.88)', backgroundColor: colors.primaryYellow },
+                        'transition': 'transform 0.1s',
+                        'button:active > &': { transform: 'scale(0.88)' },
                     }}>
-                    <RatingIcon rating={r} size={20} fill={colors.primaryWhite} />
+                    <RatingIcon rating={r} size={20} fill={on ? colors.primaryYellow : colors.primaryWhite} />
                 </Box>
             </Box>
         )
