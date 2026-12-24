@@ -137,7 +137,7 @@ Games, so pages and data don't depend on it.
   (`GET /api/watch/providers`, cached a day), matched by name; no logo = the name. One per
   service (`oneOfEach`): TMDB also lists price tiers and channels sold through Amazon.
 - **List color** (list form, `LIST_COLORS`): the holes of the film strip its
-  covers sit on (Lists page), the header chip, progress. Set once with `listTintSx`, used as `LIST_TINT`.
+  covers sit on (Lists page; swipe it sideways for the rest of the titles), the header chip, progress. Set once with `listTintSx`, used as `LIST_TINT`.
 
 ## Decisions (Ivan)
 

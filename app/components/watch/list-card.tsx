@@ -1,7 +1,7 @@
 'use client'
 
-/** One list on the Lists page: its covers on a strip of film, name and counts,
- *  its people, and the pin that makes Watch open on it. */
+/** One list on the Lists page: its covers on a strip of film you can swipe
+ *  along, name and counts, its people, and the pin that makes Watch open on it. */
 import { Box } from '@mui/material'
 import { IconPencil, IconPin } from '@tabler/icons-react'
 import Link from 'next/link'
@@ -9,10 +9,10 @@ import Link from 'next/link'
 import { cardSx, colors, pressIconSx, pressRowSx, watchColors } from '@/lib/colors'
 import { canEditTitles, canManageList, listName } from '@/lib/watch/data'
 import type { WatchItem, WatchList } from '@/lib/watch/types'
+import { useProgressiveCount } from 'hooks/use-progressive-count'
 
 import { Faces, HAIRLINE, LIST_TINT, listTintSx, plainButtonSx, Poster } from './watch-bits'
 
-const COVERS = 8
 const COVER_WIDTH = 50
 
 const HOLES = `url("data:image/svg+xml,${encodeURIComponent(
@@ -49,6 +49,7 @@ export function ListCard({ list, items, href, pinned, onPin }: {
     ]
     // What's next first; a list of only watched titles still gets covers
     const covers = [...items.filter((i) => i.status !== 'watched'), ...items.filter((i) => i.status === 'watched')]
+    const shown = covers.slice(0, useProgressiveCount(covers.length))
     return (
         <Box sx={{ ...cardSx, ...listTintSx(list.color), overflow: 'hidden' }}>
             <Box
@@ -59,7 +60,10 @@ export function ListCard({ list, items, href, pinned, onPin }: {
                 aria-label={name}
                 sx={{
                     'display': 'block',
-                    'paddingY': '5px',
+                    'overflowX': 'auto',
+                    'overscrollBehaviorX': 'contain',
+                    'scrollbarWidth': 'none',
+                    '&::-webkit-scrollbar': { display: 'none' },
                     'color': 'inherit',
                     'textDecoration': 'none',
                     'backgroundColor': watchColors.film,
@@ -67,23 +71,25 @@ export function ListCard({ list, items, href, pinned, onPin }: {
                     'transition': 'opacity 0.1s',
                     '&:active': { opacity: 0.85 },
                 }}>
-                <Box aria-hidden sx={holesSx} />
-                <Box
-                    sx={{
-                        height: COVER_WIDTH * 1.5 + 10,
-                        boxSizing: 'border-box',
-                        paddingX: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.75,
-                        overflow: 'hidden',
-                    }}>
-                    {covers.slice(0, COVERS).map((i) => (
-                        <Poster key={i.slug} title={i.title} width={COVER_WIDTH} />
-                    ))}
-                    {covers.length === 0 && <Box sx={{ flex: 1, textAlign: 'center', fontSize: 13, color: watchColors.nightText }}>Nothing saved yet</Box>}
+                {/* As long as its covers, holes and all, so the film itself moves */}
+                <Box sx={{ width: 'max-content', minWidth: '100%', paddingY: '5px' }}>
+                    <Box aria-hidden sx={holesSx} />
+                    <Box
+                        sx={{
+                            height: COVER_WIDTH * 1.5 + 10,
+                            boxSizing: 'border-box',
+                            paddingX: 1,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.75,
+                        }}>
+                        {shown.map((i) => (
+                            <Poster key={i.slug} title={i.title} width={COVER_WIDTH} />
+                        ))}
+                        {covers.length === 0 && <Box sx={{ flex: 1, textAlign: 'center', fontSize: 13, color: watchColors.nightText }}>Nothing saved yet</Box>}
+                    </Box>
+                    <Box aria-hidden sx={holesSx} />
                 </Box>
-                <Box aria-hidden sx={holesSx} />
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', paddingRight: 0.5 }}>
                 <Box
