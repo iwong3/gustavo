@@ -3,13 +3,13 @@
 /** Watch's theater look: signs with bulbs, posters under picture lamps, and
  *  a trailer on the screen of a dark theater. */
 import { Box } from '@mui/material'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { limelight } from '@/fonts/watch'
 import { colors, watchColors } from '@/lib/colors'
 
 import { SIGN_TOPS, SignTop, type SignKind } from './sign-top'
-import { HAIRLINE, plainButtonSx } from './watch-bits'
+import { HAIRLINE } from './watch-bits'
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 
@@ -86,59 +86,6 @@ export function Marquee({ title, kind, children }: {
                 {children}
                 <Bulbs last />
             </Box>
-        </Box>
-    )
-}
-
-/** A choice lettered on a sign: lit with a bulb under it while it's on. */
-export function LitWord({ on, big, onClick, children }: {
-    on: boolean
-    /** The main choice; the rest are smaller. */
-    big?: boolean
-    /** Missing = just the lettering (loading). */
-    onClick?: ComponentProps<'button'>['onClick']
-    children: ReactNode
-}) {
-    return (
-        <Box
-            component="button"
-            type="button"
-            aria-pressed={on}
-            disabled={!onClick}
-            onClick={onClick}
-            sx={{
-                ...plainButtonSx,
-                'position': 'relative',
-                'flexShrink': 0,
-                'height': big ? 42 : 40,
-                'paddingX': big ? '13px' : '10px',
-                'display': 'flex',
-                'alignItems': 'center',
-                'gap': '5px',
-                'fontSize': big ? 15 : 14,
-                'fontWeight': big ? 900 : 700,
-                'whiteSpace': 'nowrap',
-                ...(big && { letterSpacing: '1.5px', textTransform: 'uppercase' }),
-                'color': on ? colors.primaryYellow : watchColors.unlit,
-                'transition': 'color 0.15s, transform 0.1s',
-                '&:active': { transform: 'scale(0.94)', color: colors.primaryYellow },
-                '&:disabled': { cursor: 'default' },
-                '&::after': {
-                    content: '""',
-                    position: 'absolute',
-                    left: '50%',
-                    bottom: 3,
-                    width: 6,
-                    height: 6,
-                    marginLeft: '-3px',
-                    borderRadius: '50%',
-                    backgroundColor: '#fff3d2',
-                    boxShadow: '0 0 6px 2px rgb(255 190 100 / 0.7)',
-                    opacity: on ? 1 : 0,
-                    transition: 'opacity 0.15s',
-                },
-            }}>
-            {children}
         </Box>
     )
 }

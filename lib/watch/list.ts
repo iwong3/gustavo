@@ -2,6 +2,7 @@
 // tests/watch.test.ts.
 
 import { isAllSeen, nextEpisode, seasonUnderway, totalEpisodes, watchedCount, watchedInSeason } from './progress'
+import { plainestName, serviceKey } from './services'
 import type { MediaTitle, MediaType, WatchItem, WatchRating } from './types'
 
 /** In the middle of a season. Shows only: a movie is watched or it isn't (older
@@ -23,19 +24,16 @@ export function searchItems(items: WatchItem[], text: string): WatchItem[] {
     return [...starts, ...hits.filter((h) => !h.name.startsWith(query))].map((h) => h.item)
 }
 
-export type ToWatchFilters = {
-    kind: MediaType | null
-    /** Lowest IMDb rating to show; 0 = any (unscored titles included). */
-    minImdb: number
-    genre: string | null
-}
+/** What's picked of each; none = all. A service is its `serviceKey`. */
+export type ToWatchPicks = { kinds: MediaType[]; genres: string[]; services: string[] }
 
-export function filterToWatch(items: WatchItem[], f: ToWatchFilters): WatchItem[] {
+/** Titles that are any of what's picked, of each. */
+export function filterToWatch(items: WatchItem[], f: ToWatchPicks): WatchItem[] {
     return items.filter(
         ({ title: t }) =>
-            (!f.kind || t.mediaType === f.kind) &&
-            (!f.minImdb || (t.imdbRating ?? 0) >= f.minImdb) &&
-            (!f.genre || t.genres.includes(f.genre))
+            (!f.kinds.length || f.kinds.includes(t.mediaType)) &&
+            (!f.genres.length || t.genres.some((g) => f.genres.includes(g))) &&
+            (!f.services.length || t.providers.some((p) => f.services.includes(serviceKey(p))))
     )
 }
 
@@ -51,21 +49,32 @@ export function filterWatched(items: WatchItem[], f: WatchedPicks): WatchItem[] 
     )
 }
 
+/** Most common first. */
+const byCount = <T>(counts: Map<string, T>, countOf: (value: T) => number) =>
+    Array.from(counts.entries()).sort((a, b) => countOf(b[1]) - countOf(a[1]) || a[0].localeCompare(b[0]))
+
 /** Genres present in these items, most common first. */
 export function genresOf(items: WatchItem[]): string[] {
     const counts = new Map<string, number>()
     for (const i of items) for (const g of i.title.genres) counts.set(g, (counts.get(g) ?? 0) + 1)
-    return Array.from(counts.entries())
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(([g]) => g)
+    return byCount(counts, (n) => n).map(([g]) => g)
+}
+
+/** Streaming services these items are on, most common first. */
+export function servicesOf(items: WatchItem[]): { key: string; name: string }[] {
+    const names = new Map<string, string[]>()
+    for (const i of items) for (const p of i.title.providers) names.set(serviceKey(p), [...(names.get(serviceKey(p)) ?? []), p])
+    return byCount(names, (n) => n.length).map(([key, n]) => ({ key, name: plainestName(n) }))
 }
 
 export const WATCHED_SORTS = ['date', 'title', 'imdb', 'rt', 'year'] as const
 export type WatchedSort = (typeof WATCHED_SORTS)[number]
+export const TO_WATCH_SORTS = ['added', 'title', 'imdb', 'rt', 'year'] as const
+export type ToWatchSort = (typeof TO_WATCH_SORTS)[number]
 export type SortDir = 'asc' | 'desc'
 
 /** Which way each goes when first picked. */
-export const sortStart = (sort: WatchedSort): SortDir => (sort === 'title' ? 'asc' : 'desc')
+export const sortStart = (sort: WatchedSort | ToWatchSort): SortDir => (sort === 'title' ? 'asc' : 'desc')
 
 const SORT_NUMBERS = {
     imdb: (t) => t.imdbRating,
@@ -73,26 +82,35 @@ const SORT_NUMBERS = {
     year: (t) => t.year,
 } satisfies Partial<Record<WatchedSort, (t: MediaTitle) => number | null>>
 
-/** What has no score, year or date goes last, whichever way it's sorted.
- *  Ties: latest watched first. */
-export function sortWatched(items: WatchItem[], sort: WatchedSort, dir: SortDir = sortStart(sort)): WatchItem[] {
+/** What has no score or year goes last, whichever way it's sorted. Ties stay
+ *  in the order they came. */
+function sortBy(items: WatchItem[], sort: Exclude<WatchedSort, 'date'>, dir: SortDir): WatchItem[] {
     const sign = dir === 'asc' ? 1 : -1
-    const byDate = [...items].sort(
-        (a, b) => (b.watchedOn ?? '').localeCompare(a.watchedOn ?? '') || Number(b.id) - Number(a.id)
-    )
-    if (sort === 'date') {
-        if (dir === 'desc') return byDate
-        return [...byDate.filter((i) => i.watchedOn).reverse(), ...byDate.filter((i) => !i.watchedOn)]
-    }
     if (sort === 'title') {
-        return byDate.sort((a, b) => sign * a.title.title.localeCompare(b.title.title, 'en', { sensitivity: 'base', numeric: true }))
+        return [...items].sort((a, b) => sign * a.title.title.localeCompare(b.title.title, 'en', { sensitivity: 'base', numeric: true }))
     }
     const value = SORT_NUMBERS[sort]
-    return byDate.sort((a, b) => {
+    return [...items].sort((a, b) => {
         const [x, y] = [value(a.title), value(b.title)]
         if (x === null || y === null) return Number(x === null) - Number(y === null)
         return sign * (x - y)
     })
+}
+
+/** `items` as they're saved: newest first. */
+export function sortToWatch(items: WatchItem[], sort: ToWatchSort, dir: SortDir = sortStart(sort)): WatchItem[] {
+    if (sort !== 'added') return sortBy(items, sort, dir)
+    return dir === 'desc' ? items : [...items].reverse()
+}
+
+/** No date goes last too. Ties: latest watched first. */
+export function sortWatched(items: WatchItem[], sort: WatchedSort, dir: SortDir = sortStart(sort)): WatchItem[] {
+    const byDate = [...items].sort(
+        (a, b) => (b.watchedOn ?? '').localeCompare(a.watchedOn ?? '') || Number(b.id) - Number(a.id)
+    )
+    if (sort !== 'date') return sortBy(byDate, sort, dir)
+    if (dir === 'desc') return byDate
+    return [...byDate.filter((i) => i.watchedOn).reverse(), ...byDate.filter((i) => !i.watchedOn)]
 }
 
 /** Watched items by month, newest first unless told. key = YYYY-MM ('' = no date). */

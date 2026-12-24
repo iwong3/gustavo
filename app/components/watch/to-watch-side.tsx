@@ -5,10 +5,10 @@
 import { Box } from '@mui/material'
 import { IconCheck } from '@tabler/icons-react'
 import Link from 'next/link'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 
 import { colors, pressRowSx, watchColors } from '@/lib/colors'
-import { filterToWatch, genresOf, isToWatch, isWatching, resumeText, runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
+import { filterToWatch, isToWatch, isWatching, resumeText, runtimeText, seasonsText, sortToWatch, yearsText } from '@/lib/watch/list'
 import { nextEpisode, seasonUnderway, tapEpisode, watchedInSeason, withProgress } from '@/lib/watch/progress'
 import type { WatchItem, WatchState } from '@/lib/watch/types'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
@@ -16,9 +16,10 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
-import { LitFrame, LitWord, Marquee } from './marquee'
+import { LitFrame, Marquee } from './marquee'
 import { EmptyNote, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
-import { ImdbLogo, ProviderLogo } from './watch-logos'
+import { ProviderLogo } from './watch-logos'
+import { ToWatchFilterLine } from './watch-refine'
 import { useWatchViewStore } from './watch-view-store'
 
 type OnUpdate = (item: WatchItem, state: WatchState) => void
@@ -171,58 +172,6 @@ const PosterCell = memo(function PosterCell({ item, fresh }: {
     )
 })
 
-/** What the score switch asks for. */
-const GOOD_IMDB = 8
-/** The fade at the end of the line, saying there's more. */
-const FADE_PX = 26
-
-/** Coming soon's filters, as lettering on its sign: one tap lights a word and
- *  shows what it says. Score and genres are a line you swipe. */
-function SignFilters({ genres }: { genres: string[] }) {
-    const { kind, minImdb, genre } = useWatchViewStore((s) => s.toWatch)
-    const set = useWatchViewStore((s) => s.setToWatch)
-    const rowRef = useRef<HTMLDivElement>(null)
-    // Coming back to a genre that's further along the line
-    useEffect(() => {
-        const row = rowRef.current
-        const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]:not(:first-of-type)')
-        if (!row || !on) return
-        const left = on.offsetLeft - row.offsetLeft
-        if (left + on.offsetWidth > row.clientWidth - FADE_PX) row.scrollLeft = left - (row.clientWidth - on.offsetWidth) / 2
-    }, [])
-    return (
-        <>
-            <Box role="group" aria-label="Type" sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
-                <LitWord big on={!kind} onClick={() => set({ kind: null })}>All</LitWord>
-                <LitWord big on={kind === 'movie'} onClick={() => set({ kind: 'movie' })}>Movies</LitWord>
-                <LitWord big on={kind === 'tv'} onClick={() => set({ kind: 'tv' })}>TV</LitWord>
-            </Box>
-            <Box
-                ref={rowRef}
-                role="group"
-                aria-label="Score and genre"
-                sx={{
-                    'display': 'flex',
-                    // The last word can scroll clear of the fade
-                    'padding': `0 ${FADE_PX}px 0 4px`,
-                    'overflowX': 'auto',
-                    'overscrollBehaviorX': 'contain',
-                    'scrollbarWidth': 'none',
-                    '&::-webkit-scrollbar': { display: 'none' },
-                    'maskImage': `linear-gradient(90deg, #000 calc(100% - ${FADE_PX}px), transparent)`,
-                }}>
-                <LitWord on={minImdb > 0} onClick={() => set({ minImdb: minImdb ? 0 : GOOD_IMDB })}>
-                    <ImdbLogo height={13} />
-                    {minImdb || GOOD_IMDB}+
-                </LitWord>
-                {genres.map((g) => (
-                    <LitWord key={g} on={genre === g} onClick={() => set({ genre: genre === g ? null : g })}>{g}</LitWord>
-                ))}
-            </Box>
-        </>
-    )
-}
-
 export function ToWatchSide({ items, onUpdate }: {
     items: WatchItem[]
     /** Missing = just looking at this list. */
@@ -234,11 +183,8 @@ export function ToWatchSide({ items, onUpdate }: {
 
     const watching = items.filter(isWatching)
     const saved = items.filter(isToWatch)
-    const shown = filterToWatch(saved, filters)
+    const shown = sortToWatch(filterToWatch(saved, filters), filters.sort, filters.dir)
     const visible = shown.slice(0, useProgressiveCount(shown.length))
-    // Only genres that have something to show; a chosen one stays regardless
-    const genres = genresOf(filterToWatch(saved, { kind: filters.kind, minImdb: 0, genre: null }))
-    if (filters.genre && !genres.includes(filters.genre)) genres.push(filters.genre)
 
     const onPointerDown = usePressPrefetch(shown[0] && titleHref(shown[0].slug))
 
@@ -260,8 +206,8 @@ export function ToWatchSide({ items, onUpdate }: {
             )}
             {saved.length > 0 && (
                 <Marquee title="Coming soon" kind="low">
-                    <SignFilters genres={genres} />
-                    <Box sx={{ padding: '0 12px 14px', color: colors.primaryWhite }}>
+                    <ToWatchFilterLine count={shown.length} saved={saved} />
+                    <Box sx={{ padding: '6px 12px 14px', color: colors.primaryWhite }}>
                         {shown.length === 0 ? (
                             <Box sx={{ padding: '28px 0 16px', textAlign: 'center', fontSize: 14, color: watchColors.nightText }}>Nothing matches</Box>
                         ) : (

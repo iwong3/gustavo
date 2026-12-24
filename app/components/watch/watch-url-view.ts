@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
-import { type SortDir, sortStart, WATCHED_SORTS } from '@/lib/watch/list'
+import { type SortDir, sortStart, TO_WATCH_SORTS, type ToWatchSort, WATCHED_SORTS, type WatchedSort } from '@/lib/watch/list'
 import { WATCH_RATINGS } from '@/lib/watch/types'
 import { TYPING_DELAY, useUrlView, writeUrl } from 'hooks/use-url-view'
 import { oneOf, withViewParams } from 'utils/view-params'
@@ -11,6 +11,16 @@ import { oneOf, withViewParams } from 'utils/view-params'
 import { useWatchViewStore } from './watch-view-store'
 
 const KINDS = ['movie', 'tv'] as const
+
+/** "imdb", or "imdb-asc" when it's not the way it starts; the usual one is left out. */
+const sortParam = <S extends ToWatchSort | WatchedSort>({ sort, dir }: { sort: S; dir: SortDir }, usual: S) =>
+    dir !== sortStart(sort) ? `${sort}-${dir}` : sort === usual ? null : sort
+
+function readSort<S extends ToWatchSort | WatchedSort>(param: string | null, sorts: readonly S[], usual: S) {
+    const [by, way] = (param ?? '').split('-')
+    const sort = oneOf<S, S>(by, sorts, usual)
+    return { sort, dir: oneOf<SortDir, SortDir>(way, ['asc', 'desc'], sortStart(sort)) }
+}
 
 /** Watch's side, filters and search, in the URL. `listId`: the list on screen,
  *  once it's loaded. */
@@ -29,29 +39,27 @@ export function useWatchUrlView(listId: string | undefined) {
     )
     useUrlView(
         {
-            'type': toWatch.kind,
-            'imdb': toWatch.minImdb ? String(toWatch.minImdb) : null,
-            'genre': toWatch.genre,
+            'type': toWatch.kinds,
+            'genre': toWatch.genres,
+            'service': toWatch.services,
+            'order': sortParam(toWatch, 'added'),
             'watched-type': watched.kinds,
             'rating': watched.ratings,
-            'sort': watched.dir !== sortStart(watched.sort) ? `${watched.sort}-${watched.dir}` : watched.sort === 'date' ? null : watched.sort,
+            'sort': sortParam(watched, 'date'),
         },
         (params) => {
             const { setToWatch, setWatched } = useWatchViewStore.getState()
-            const minImdb = Number(params.get('imdb'))
             setToWatch({
-                kind: oneOf(params.get('type'), KINDS, null),
-                minImdb: minImdb > 0 && minImdb <= 10 ? minImdb : 0,
-                genre: params.get('genre'),
+                kinds: KINDS.filter((k) => params.getAll('type').includes(k)),
+                genres: params.getAll('genre'),
+                services: params.getAll('service'),
+                ...readSort(params.get('order'), TO_WATCH_SORTS, 'added'),
             })
-            const [by, way] = (params.get('sort') ?? '').split('-')
-            const sort = oneOf(by, WATCHED_SORTS, 'date')
             setWatched({
                 kinds: KINDS.filter((k) => params.getAll('watched-type').includes(k)),
                 // Best first, as in the menu
                 ratings: [...WATCH_RATINGS].reverse().filter((r) => params.getAll('rating').includes(r)),
-                sort,
-                dir: oneOf<SortDir, SortDir>(way, ['asc', 'desc'], sortStart(sort)),
+                ...readSort(params.get('sort'), WATCHED_SORTS, 'date'),
             })
         },
         { ready }

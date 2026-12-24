@@ -8,7 +8,7 @@ const RESOLD = /\s+(amazon|apple tv|roku premium) channel\s*$/i
 const TIER = /\s+(essential|premium( plus)?|standard|basic|with showtime)\s*$/i
 
 /** "Paramount+ Amazon Channel" and "Paramount Plus Essential" are one service. */
-const serviceKey = (name: string) =>
+export const serviceKey = (name: string) =>
     name.replace(RESOLD, '').replace(/\+/g, ' plus').replace(TIER, '').replace(/\s+/g, ' ').trim().toLowerCase()
 
 /** Each service once, in TMDB's order: itself if it's there, else the channel. */
@@ -22,6 +22,10 @@ export function oneOfEach(names: string[]): string[] {
     }
     return Array.from(byService.values())
 }
+
+/** What to call a service that titles name differently: itself, the plainest way. */
+export const plainestName = (names: string[]) =>
+    [...names].sort((a, b) => Number(RESOLD.test(a)) - Number(RESOLD.test(b)) || a.length - b.length)[0]
 
 export type ServiceLink = {
     /** Who opens: a channel sold through Amazon opens Prime Video. */

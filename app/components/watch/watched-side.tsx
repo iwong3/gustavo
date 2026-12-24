@@ -14,7 +14,7 @@ import { localDateString } from 'utils/time'
 
 import { EmptyNote, PeopleStickers, RATING_LABELS, RatingIcon, RatingsLine, SectionHead, Ticket, ticketListSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
-import { WatchedFilterLine } from './watched-refine'
+import { WatchedFilterLine } from './watch-refine'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
