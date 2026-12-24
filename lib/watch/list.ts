@@ -39,15 +39,15 @@ export function filterToWatch(items: WatchItem[], f: ToWatchFilters): WatchItem[
     )
 }
 
-export function filterWatched(
-    items: WatchItem[],
-    f: { kind: MediaType | null; rating: WatchRating | null }
-): WatchItem[] {
+/** What's picked of each; none = all. */
+export type WatchedPicks = { kinds: MediaType[]; ratings: WatchRating[] }
+
+export function filterWatched(items: WatchItem[], f: WatchedPicks): WatchItem[] {
     return items.filter(
         (i) =>
-            (!f.kind || i.title.mediaType === f.kind) &&
+            (!f.kinds.length || f.kinds.includes(i.title.mediaType)) &&
             // On a shared list: anyone's
-            (!f.rating || i.ratings.some((r) => r.rating === f.rating))
+            (!f.ratings.length || i.ratings.some((r) => f.ratings.includes(r.rating)))
     )
 }
 
@@ -62,6 +62,10 @@ export function genresOf(items: WatchItem[]): string[] {
 
 export const WATCHED_SORTS = ['date', 'title', 'imdb', 'rt', 'year'] as const
 export type WatchedSort = (typeof WATCHED_SORTS)[number]
+export type SortDir = 'asc' | 'desc'
+
+/** Which way each goes when first picked. */
+export const sortStart = (sort: WatchedSort): SortDir => (sort === 'title' ? 'asc' : 'desc')
 
 const SORT_NUMBERS = {
     imdb: (t) => t.imdbRating,
@@ -69,23 +73,31 @@ const SORT_NUMBERS = {
     year: (t) => t.year,
 } satisfies Partial<Record<WatchedSort, (t: MediaTitle) => number | null>>
 
-/** Titles A–Z, everything else highest or newest first; what has no score,
- *  year or date goes last. Ties: latest watched first. */
-export function sortWatched(items: WatchItem[], sort: WatchedSort): WatchItem[] {
+/** What has no score, year or date goes last, whichever way it's sorted.
+ *  Ties: latest watched first. */
+export function sortWatched(items: WatchItem[], sort: WatchedSort, dir: SortDir = sortStart(sort)): WatchItem[] {
+    const sign = dir === 'asc' ? 1 : -1
     const byDate = [...items].sort(
         (a, b) => (b.watchedOn ?? '').localeCompare(a.watchedOn ?? '') || Number(b.id) - Number(a.id)
     )
-    if (sort === 'date') return byDate
+    if (sort === 'date') {
+        if (dir === 'desc') return byDate
+        return [...byDate.filter((i) => i.watchedOn).reverse(), ...byDate.filter((i) => !i.watchedOn)]
+    }
     if (sort === 'title') {
-        return byDate.sort((a, b) => a.title.title.localeCompare(b.title.title, 'en', { sensitivity: 'base', numeric: true }))
+        return byDate.sort((a, b) => sign * a.title.title.localeCompare(b.title.title, 'en', { sensitivity: 'base', numeric: true }))
     }
     const value = SORT_NUMBERS[sort]
-    return byDate.sort((a, b) => (value(b.title) ?? -1) - (value(a.title) ?? -1))
+    return byDate.sort((a, b) => {
+        const [x, y] = [value(a.title), value(b.title)]
+        if (x === null || y === null) return Number(x === null) - Number(y === null)
+        return sign * (x - y)
+    })
 }
 
-/** Watched items by month, newest first. key = YYYY-MM ('' = no date). */
-export function groupByMonth(items: WatchItem[]): { key: string; items: WatchItem[] }[] {
-    const sorted = sortWatched(items, 'date')
+/** Watched items by month, newest first unless told. key = YYYY-MM ('' = no date). */
+export function groupByMonth(items: WatchItem[], dir: SortDir = 'desc'): { key: string; items: WatchItem[] }[] {
+    const sorted = sortWatched(items, 'date', dir)
     const groups: { key: string; items: WatchItem[] }[] = []
     for (const item of sorted) {
         const key = item.watchedOn?.slice(0, 7) ?? ''

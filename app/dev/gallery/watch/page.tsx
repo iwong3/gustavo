@@ -17,6 +17,8 @@ import { SearchResults } from 'components/watch/search-results'
 import { TitleDetail } from 'components/watch/title-detail'
 import { ToWatchSide } from 'components/watch/to-watch-side'
 import { WatchSearchField } from 'components/watch/watch-search'
+import { useWatchViewStore } from 'components/watch/watch-view-store'
+import { WatchedRefineButton, WatchedRefinePanel } from 'components/watch/watched-refine'
 import { WatchedSide } from 'components/watch/watched-side'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
@@ -27,6 +29,17 @@ const Page = ({ children }: { children: React.ReactNode }) => (
         {children}
     </Box>
 )
+
+/** The field's button swaps the list for the filter/sort menu. */
+function WatchedPage({ items }: { items: WatchItem[] }) {
+    const refining = useWatchViewStore((s) => s.refining)
+    return (
+        <Page>
+            <WatchSearchField canAdd several choose beside={<WatchedRefineButton shown />} />
+            {refining ? <WatchedRefinePanel items={items} /> : <WatchedSide items={items} people={null} />}
+        </Page>
+    )
+}
 
 /** Taps change this copy of the fixtures only. */
 function Lists() {
@@ -39,7 +52,7 @@ function Lists() {
                 <Page><ToWatchSide items={items} onUpdate={onUpdate} /></Page>
             </Specimen>
             <Specimen label="Watched">
-                <Page><WatchedSide items={items} people={null} /></Page>
+                <WatchedPage items={items} />
             </Specimen>
             <Specimen label="Watched, shared — each person's rating">
                 <Page>

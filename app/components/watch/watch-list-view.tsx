@@ -13,6 +13,7 @@ import { titleSlug } from '@/lib/watch/state'
 import type { TitleSearchResult, WatchEntry, WatchItem, WatchList, WatchRating, WatchState } from '@/lib/watch/types'
 import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
+import { RefineActions } from 'components/menu/refine-parts'
 import { PullToRefresh } from 'components/pull-to-refresh'
 import SidePager from 'components/side-pager/side-pager'
 import { WatchListSkeleton } from 'components/skeleton/watch-skeletons'
@@ -28,7 +29,8 @@ import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
 import { Faces, listTintSx } from './watch-bits'
 import { useHomeListUrl, useWatchUrlView } from './watch-url-view'
-import { useWatchViewStore, type WatchSide } from './watch-view-store'
+import { useWatchedRefineCount, useWatchViewStore, type WatchSide } from './watch-view-store'
+import { WatchedRefineButton, WatchedRefinePanel } from './watched-refine'
 import { WatchedSide } from './watched-side'
 
 export const LISTS_URL = '/gustavo/watch/lists'
@@ -72,6 +74,10 @@ export function WatchListView({ listId }: {
     const setOnlyMine = useWatchViewStore((s) => s.setOnlyMine)
     const fresh = useWatchViewStore((s) => s.fresh)
     const setFresh = useWatchViewStore((s) => s.setFresh)
+    const refining = useWatchViewStore((s) => s.refining)
+    const setRefining = useWatchViewStore((s) => s.setRefining)
+    const resetWatched = useWatchViewStore((s) => s.resetWatched)
+    const refineCount = useWatchedRefineCount()
     const fieldRef = useRef<HTMLInputElement>(null)
     const asking = useWatchViewStore((s) => s.asking)
     const setAsking = useWatchViewStore((s) => s.setAsking)
@@ -82,11 +88,12 @@ export function WatchListView({ listId }: {
         fieldRef.current?.focus({ preventScroll: true })
     }, [])
     // The rating bar takes the FAB's corner while it's up
-    useRegisterFab(asking || searching || !canEdit ? null : openSearch)
+    useRegisterFab(asking || searching || refining || !canEdit ? null : openSearch)
     useEffect(
         () => () => {
             // Leaving the page is an answer too
             setAsking(null)
+            setRefining(false)
             // Opening a title keeps the search for coming back; leaving Watch
             // ends it. The URL has changed only after this commit.
             setTimeout(() => {
@@ -95,7 +102,7 @@ export function WatchListView({ listId }: {
                 setOnlyMine(false)
             }, 0)
         },
-        [setAsking, setSearch, setOnlyMine]
+        [setAsking, setRefining, setSearch, setOnlyMine]
     )
     useEffect(() => {
         if (!fresh) return
@@ -280,7 +287,19 @@ export function WatchListView({ listId }: {
             {header}
             <PullToRefresh onRefresh={onRefresh} sx={{ minHeight: '100%', width: '100%' }}>
                 <Box sx={{ ...listTintSx(list.color), width: '100%', boxSizing: 'border-box', paddingX: PAD_X, paddingTop: `${PAD_TOP}px`, paddingBottom: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <WatchSearchField inputRef={fieldRef} canAdd={canEdit} several={several} choose={side === 'watched'} />
+                    <WatchSearchField
+                        inputRef={fieldRef}
+                        canAdd={canEdit}
+                        several={several}
+                        choose={side === 'watched'}
+                        beside={
+                            <WatchedRefineButton
+                                // It doesn't touch search results
+                                shown={side === 'watched' && !searching && items.some((i) => i.status === 'watched')}
+                                onOpen={closeAsking}
+                            />
+                        }
+                    />
                     {searching ? (
                         <WatchSearchResults
                             items={items}
@@ -294,6 +313,8 @@ export function WatchListView({ listId }: {
                             onList={canEdit ? onList : undefined}
                             log={canEdit && side === 'watched' ? log : undefined}
                         />
+                    ) : refining ? (
+                        <WatchedRefinePanel items={items} />
                     ) : (
                         <SidePager
                             store={useWatchViewStore}
@@ -308,6 +329,7 @@ export function WatchListView({ listId }: {
                     )}
                 </Box>
             </PullToRefresh>
+            {refining && <RefineActions count={refineCount} onReset={resetWatched} onDone={() => setRefining(false)} />}
             {asking && (
                 <RatePrompt
                     askKey={asking.slug}

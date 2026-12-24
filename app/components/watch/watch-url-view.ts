@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
-import { WATCHED_SORTS } from '@/lib/watch/list'
+import { type SortDir, sortStart, WATCHED_SORTS } from '@/lib/watch/list'
 import { WATCH_RATINGS } from '@/lib/watch/types'
 import { TYPING_DELAY, useUrlView, writeUrl } from 'hooks/use-url-view'
 import { oneOf, withViewParams } from 'utils/view-params'
@@ -32,9 +32,9 @@ export function useWatchUrlView(listId: string | undefined) {
             'type': toWatch.kind,
             'imdb': toWatch.minImdb ? String(toWatch.minImdb) : null,
             'genre': toWatch.genre,
-            'watched-type': watched.kind,
-            'rating': watched.rating,
-            'sort': watched.sort === 'date' ? null : watched.sort,
+            'watched-type': watched.kinds,
+            'rating': watched.ratings,
+            'sort': watched.dir !== sortStart(watched.sort) ? `${watched.sort}-${watched.dir}` : watched.sort === 'date' ? null : watched.sort,
         },
         (params) => {
             const { setToWatch, setWatched } = useWatchViewStore.getState()
@@ -44,10 +44,14 @@ export function useWatchUrlView(listId: string | undefined) {
                 minImdb: minImdb > 0 && minImdb <= 10 ? minImdb : 0,
                 genre: params.get('genre'),
             })
+            const [by, way] = (params.get('sort') ?? '').split('-')
+            const sort = oneOf(by, WATCHED_SORTS, 'date')
             setWatched({
-                kind: oneOf(params.get('watched-type'), KINDS, null),
-                rating: oneOf(params.get('rating'), WATCH_RATINGS, null),
-                sort: oneOf(params.get('sort'), WATCHED_SORTS, 'date'),
+                kinds: KINDS.filter((k) => params.getAll('watched-type').includes(k)),
+                // Best first, as in the menu
+                ratings: [...WATCH_RATINGS].reverse().filter((r) => params.getAll('rating').includes(r)),
+                sort,
+                dir: oneOf<SortDir, SortDir>(way, ['asc', 'desc'], sortStart(sort)),
             })
         },
         { ready }

@@ -1,9 +1,8 @@
 'use client'
 
-import { Box, Typography } from '@mui/material'
+import { Box } from '@mui/material'
 import {
     IconCalendarEvent,
-    IconChevronDown,
     IconCurrencyDollar,
     IconReceiptTax,
 } from '@tabler/icons-react'
@@ -19,6 +18,17 @@ import {
     useFilterTaxRefundStore,
     type FilterStore,
 } from 'components/menu/filter/filter-stores'
+import {
+    H_HEAD,
+    H_PERSON,
+    H_SORT,
+    H_WORD,
+    OptionCard,
+    OptionRow,
+    RefineSection,
+    RefineShell,
+    SortSection,
+} from 'components/menu/refine-parts'
 import {
     availableSortFields,
     sortSpec,
@@ -42,19 +52,7 @@ import { personLabels } from 'utils/person-labels'
 
 import type { Expense, ParticipantSummary } from '@/lib/types'
 
-// ── Density ───────────────────────────────────────────────────────────────────
-// Below the polish checklist's 34px tap target, on the same grounds CategoryPicker
-// already ships 32px rows: these are full-bleed, so the target stays forgiving
-// despite the height. Person rows carry a 20px avatar and so run taller.
-
-const H_PERSON = 36
-const H_WORD = 28
-const H_HEAD = 28
-const H_SORT = 36
 const AVATAR = 20
-const ROW_FONT = 12.5
-
-const HAIRLINE = `1px solid ${colors.primaryBlack}15`
 
 // ── Facet config ──────────────────────────────────────────────────────────────
 
@@ -100,48 +98,11 @@ const cardHeight = (optionCount: number, rowHeight: number) =>
     (optionCount - 1) // hairlines between rows
 const sectionHeight = (bodyHeight: number) => H_HEAD + 2 + bodyHeight + SECTION_GAP
 
-/** How long the exit fade runs — the page keeps the panel shown this long. */
-export const REFINE_EXIT_MS = 100
-
 export function RefinePanel({ closing = false, ...bodyProps }: Props) {
     return (
-        <Box
-            sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                minHeight: 0,
-                flex: 1,
-                // Opaque, matching the page: while closing, the page renders the
-                // rows underneath and this panel fades out OVER them — the fade
-                // is a crossfade to the rows, not a fade to a blank screen.
-                backgroundColor: colors.secondaryYellow,
-                // Enter slides WITHOUT an opacity ramp: the rows hide the
-                // same frame this appears, so any transparent moment shows the
-                // bare page background as a blank flash — opaque throughout,
-                // the panel covers the rows' spot from its first frame. (The
-                // 8px offset reveals only page-colored background: invisible.)
-                // Exit keeps the fade — the rows are already back underneath,
-                // so it's a true crossfade — and is quicker.
-                //
-                // Both ease OUT (fast start): the change lands the frame after
-                // the tap and only the tail slows. The exit used to ease in,
-                // which spent its first ~40ms barely moving — read as lag
-                // after Done. The page's linger timeout matches REFINE_EXIT_MS.
-                '@keyframes refineIn': {
-                    from: { transform: 'translateY(-8px)' },
-                    to: { transform: 'translateY(0)' },
-                },
-                '@keyframes refineOut': {
-                    from: { opacity: 1, transform: 'translateY(0)' },
-                    to: { opacity: 0, transform: 'translateY(-6px)' },
-                },
-                animation: closing
-                    ? `refineOut ${REFINE_EXIT_MS}ms cubic-bezier(0.2, 0, 0, 1) forwards`
-                    : 'refineIn 120ms cubic-bezier(0.2, 0, 0, 1)',
-                '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-            }}>
+        <RefineShell closing={closing}>
             <RefineBody {...bodyProps} />
-        </Box>
+        </RefineShell>
     )
 }
 
@@ -177,11 +138,6 @@ const RefineBody = memo(function RefineBody({
         () => ({ paidBy, split, spendType, location, taxRefund }),
         [paidBy, split, spendType, location, taxRefund]
     )
-
-    const sortField = useSortStore((s) => s.field)
-    const sortDir = useSortStore((s) => s.dir)
-    const sortIsDefault = useSortStore((s) => s.isDefault)()
-    const spec = sortSpec(sortField)
 
     // Person options are user ids; these give each one its avatar and a
     // display name that tells same-first-name people apart
@@ -255,50 +211,8 @@ const RefineBody = memo(function RefineBody({
             sx={{ flex: 1, minHeight: 0, paddingX: 2, paddingBottom: 1.5 }}>
             {/* No title row: the ⚙ that opened this closes it, and Reset /
                 Done live in the app's action bar (the page mounts it, taking
-                over the tab bar's slot while this is open).
-
-                Sort doesn't collapse — it's a single 38px row, so a chevron
-                would cost a tap to save nothing. */}
-            <Box sx={{ marginBottom: 1.5 }}>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        height: H_HEAD,
-                        paddingX: 0.25,
-                    }}>
-                    <Typography
-                        sx={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.08em',
-                            color: colors.primaryBrown,
-                            flexShrink: 0,
-                        }}>
-                        Sort by
-                    </Typography>
-                    <Typography
-                        sx={{
-                            flex: 1,
-                            minWidth: 0,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: sortIsDefault
-                                ? colors.primaryBrown
-                                : colors.primaryBlack,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                        }}>
-                        {spec.label} · {spec.hint[sortDir]}
-                    </Typography>
-                </Box>
-                <Box sx={{ paddingTop: '2px' }}>
-                    <SortGlyphs hasTaxFree={taxRefund.size > 0} />
-                </Box>
-            </Box>
+                over the tab bar's slot while this is open). */}
+            <ExpenseSort hasTaxFree={taxRefund.size > 0} />
 
             {FACETS.map((facet) => (
                 <FacetSection
@@ -316,92 +230,6 @@ const RefineBody = memo(function RefineBody({
         </Box>
     )
 })
-
-// ── Section shell ─────────────────────────────────────────────────────────────
-// The label row is the collapse toggle. Sections collapse independently rather
-// than as an accordion, so Category and Location can be open together.
-
-function Section({
-    label,
-    summary,
-    isSet,
-    open,
-    onToggle,
-    children,
-}: {
-    label: string
-    summary: string
-    isSet: boolean
-    open: boolean
-    onToggle: () => void
-    children: React.ReactNode
-}) {
-    return (
-        <Box sx={{ marginBottom: 1.5 }}>
-            <Box
-                onClick={onToggle}
-                role="button"
-                aria-expanded={open}
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    height: H_HEAD,
-                    paddingX: 0.25,
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                }}>
-                <Typography
-                    sx={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.08em',
-                        color: colors.primaryBrown,
-                    }}>
-                    {label}
-                </Typography>
-                <Typography
-                    sx={{
-                        flex: 1,
-                        textAlign: 'right',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: isSet ? colors.primaryBlack : colors.primaryBrown,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                    }}>
-                    {summary}
-                </Typography>
-                <IconChevronDown
-                    size={13}
-                    stroke={2.5}
-                    style={{
-                        flexShrink: 0,
-                        color: colors.primaryBrown,
-                        transform: open ? 'rotate(180deg)' : 'none',
-                        transition: 'transform 120ms cubic-bezier(0.2, 0, 0, 1)',
-                    }}
-                />
-            </Box>
-            <Box
-                sx={{
-                    display: 'grid',
-                    // Animating grid-template-rows 0fr→1fr avoids measuring the
-                    // content's height in JS, which a variable-length option list
-                    // would otherwise force.
-                    gridTemplateRows: open ? '1fr' : '0fr',
-                    transition: 'grid-template-rows 120ms cubic-bezier(0.2, 0, 0, 1)',
-                    '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
-                }}>
-                <Box sx={{ overflow: 'hidden', minHeight: 0 }}>
-                    <Box sx={{ paddingTop: '2px' }}>{children}</Box>
-                </Box>
-            </Box>
-        </Box>
-    )
-}
 
 // ── Sort ──────────────────────────────────────────────────────────────────────
 
@@ -424,80 +252,25 @@ const SORT_GLYPH: Record<SortField, React.ReactNode> = {
     ),
 }
 
-function SortGlyphs({ hasTaxFree }: { hasTaxFree: boolean }) {
+function ExpenseSort({ hasTaxFree }: { hasTaxFree: boolean }) {
     const field = useSortStore((s) => s.field)
     const dir = useSortStore((s) => s.dir)
     const pick = useSortStore((s) => s.pick)
+    const isDefault = useSortStore((s) => s.isDefault)()
 
     return (
-        <Box sx={{ display: 'flex', gap: 1 }}>
-            {availableSortFields(hasTaxFree).map((f) => {
-                const active = f.field === field
-                return (
-                    <Box
-                        key={f.field}
-                        onClick={() => pick(f.field)}
-                        role="button"
-                        aria-pressed={active}
-                        aria-label={`Sort by ${f.label}${active ? `, ${f.hint[dir]}` : ''}`}
-                        sx={{
-                            'flex': 1,
-                            'height': H_SORT,
-                            'display': 'flex',
-                            'alignItems': 'center',
-                            'justifyContent': 'center',
-                            'gap': 0.625,
-                            'border': `1px solid ${colors.primaryBlack}`,
-                            'borderRadius': '4px',
-                            'cursor': 'pointer',
-                            'userSelect': 'none',
-                            // Selected lifts off the page; unselected sits flat.
-                            'backgroundColor': active
-                                ? colors.primaryYellow
-                                : colors.primaryWhite,
-                            'boxShadow': active
-                                ? `2px 2px 0px ${colors.primaryBlack}`
-                                : 'none',
-                            'opacity': active ? 1 : 0.6,
-                            // Instant press-in, animated release (see
-                            // RefineButton); the selection swaps instantly.
-                            '&:active': {
-                                boxShadow: 'none',
-                                transform: 'translate(2px, 2px)',
-                                transition: 'none',
-                            },
-                            'transition': 'box-shadow 0.1s, transform 0.1s',
-                        }}>
-                        {SORT_GLYPH[f.field]}
-                        {/* lineHeight 1, like PageActionButton's label: without
-                            it the label inherits 1.5 and sits in a 16.5px box
-                            next to a 12px arrow and a 15px icon. Same centres,
-                            but the ink rides high in the taller box, so the word
-                            reads as lifted off the icon. */}
-                        <Typography
-                            sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1, whiteSpace: 'nowrap' }}>
-                            {f.label}
-                        </Typography>
-                        {active && (
-                            <Typography
-                                sx={{
-                                    fontSize: 12,
-                                    fontWeight: 800,
-                                    lineHeight: 1,
-                                    // Optical only: the ↑/↓ glyph's ink sits a
-                                    // pixel below the centre of its own line box,
-                                    // so centring the box leaves the arrow low
-                                    // against the icon and label. transform, not
-                                    // margin, so it doesn't move the layout.
-                                    transform: 'translateY(-1px)',
-                                }}>
-                                {dir === 'asc' ? '↑' : '↓'}
-                            </Typography>
-                        )}
-                    </Box>
-                )
-            })}
-        </Box>
+        <SortSection
+            options={availableSortFields(hasTaxFree).map((f) => ({
+                field: f.field,
+                label: f.label,
+                glyph: SORT_GLYPH[f.field],
+            }))}
+            field={field}
+            dir={dir}
+            hint={sortSpec(field).hint[dir]}
+            isDefault={isDefault}
+            onPick={pick}
+        />
     )
 }
 
@@ -548,54 +321,15 @@ function FacetSection({
 
     if (options.length === 0) return null
 
-    const tall = facet.kind === 'person'
-
     return (
-        <Section
+        <RefineSection
             label={facet.label}
             summary={summary}
             isSet={chosen.length > 0}
             open={open}
             onToggle={onToggle}>
-            <Box
-                sx={{
-                    backgroundColor: colors.primaryWhite,
-                    border: `1px solid ${colors.primaryBlack}`,
-                    borderRadius: '4px',
-                    boxShadow: `2px 2px 0px ${colors.primaryBlack}`,
-                    overflow: 'hidden',
-                }}>
-                {/* "All" — the card's top row, mirroring Split-between's
-                    "Everyone". Selected when the facet constrains nothing, which
-                    is otherwise a state with nothing on screen to show it. */}
-                <Box
-                    onClick={clear}
-                    role="button"
-                    aria-pressed={chosen.length === 0}
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        height: H_WORD,
-                        paddingX: '10px',
-                        cursor: 'pointer',
-                        userSelect: 'none',
-                        fontSize: ROW_FONT,
-                        fontWeight: 600,
-                        backgroundColor:
-                            chosen.length === 0
-                                ? colors.primaryYellow
-                                : colors.primaryWhite,
-                        borderBottom: `1px solid ${colors.primaryBlack}`,
-                    }}>
-                    <Checkbox checked={chosen.length === 0} />
-                    <Typography sx={{ fontSize: ROW_FONT, fontWeight: 600 }}>
-                        All
-                    </Typography>
-                </Box>
-
+            <OptionCard all={chosen.length === 0} onAll={clear}>
                 {options.map((option, i) => {
-                    const selected = filters.get(option) === true
                     const rows = expensesForOption(
                         expenses,
                         maps,
@@ -603,145 +337,55 @@ function FacetSection({
                         option
                     )
                     const amount = rows.reduce((t, e) => t + getSpendValue(e), 0)
-                    // Nothing to find and not already chosen — dim it so you
-                    // can't tap your way into an empty list.
-                    const unavailable = rows.length === 0 && !selected
 
                     return (
-                        <Box
+                        <OptionRow
                             key={option}
-                            onClick={() => toggle(option)}
-                            role="button"
-                            aria-pressed={selected}
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 1,
-                                height: tall ? H_PERSON : H_WORD,
-                                paddingX: '10px',
-                                cursor: 'pointer',
-                                userSelect: 'none',
-                                fontSize: ROW_FONT,
-                                fontWeight: selected ? 600 : 400,
-                                color: unavailable
-                                    ? `${colors.primaryBlack}66`
-                                    : colors.primaryBlack,
-                                backgroundColor: selected
-                                    ? colors.primaryYellow
-                                    : unavailable
-                                      ? `${colors.primaryBlack}08`
-                                      : colors.primaryWhite,
-                                borderBottom:
-                                    i < options.length - 1 ? HAIRLINE : 'none',
-                                // No background-color transition: the ✓ lands
-                                // instantly, so a 150ms yellow fade trailing it
-                                // read as the tap lagging.
-                            }}>
-                            <Checkbox checked={selected} />
-                            {/* Locations get no lead. They have no visual
-                                identity here — getLocationColor is a hardcoded
-                                five-place map with one grey fallback, so off
-                                those places every swatch is the same colour and
-                                says nothing. An empty box in its place just read
-                                as a second checkbox. The name is the identity. */}
-                            {facet.kind !== 'place' && (
-                                <Box
-                                    sx={{
-                                        display: 'flex',
-                                        flexShrink: 0,
-                                        opacity: unavailable ? 0.4 : 1,
-                                    }}>
-                                    {facet.kind === 'person' ? (
-                                        <InitialsIcon
-                                            name={labelOf(option)}
-                                            initials={participantById.get(option)?.initials}
-                                            iconColor={participantById.get(option)?.iconColor}
-                                            sx={{
-                                                width: AVATAR,
-                                                height: AVATAR,
-                                                fontSize: 8.5,
-                                            }}
-                                        />
-                                    ) : (
-                                        <Box
-                                            sx={{
-                                                width: 16,
-                                                height: 16,
-                                                borderRadius: '3px',
-                                                border: `1px solid ${colors.primaryBlack}`,
-                                                backgroundColor: getColorForCategory(option, categoryLooks?.get(option)?.color),
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                            }}>
-                                            {getIconFromCategory(option, 10, categoryLooks?.get(option)?.icon)}
-                                        </Box>
-                                    )}
-                                </Box>
-                            )}
-                            <Typography
-                                sx={{
-                                    flex: 1,
-                                    minWidth: 0,
-                                    fontSize: ROW_FONT,
-                                    fontWeight: selected ? 600 : 400,
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                }}>
-                                {labelOf(option)}
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontFamily:
-                                        'ui-monospace, "Cascadia Mono", Consolas, monospace',
-                                    fontSize: 11,
-                                    fontVariantNumeric: 'tabular-nums',
-                                    color: selected
-                                        ? colors.primaryBlack
-                                        : colors.primaryBrown,
-                                    opacity: unavailable ? 0.5 : 1,
-                                }}>
-                                ${Math.round(amount).toLocaleString('en-US')}
-                            </Typography>
-                            <Typography
-                                sx={{
-                                    fontFamily:
-                                        'ui-monospace, "Cascadia Mono", Consolas, monospace',
-                                    fontSize: 10,
-                                    width: 16,
-                                    textAlign: 'right',
-                                    color: colors.primaryBrown,
-                                    opacity: unavailable ? 0.5 : 0.85,
-                                }}>
-                                {rows.length}
-                            </Typography>
-                        </Box>
+                            label={labelOf(option)}
+                            // Locations get no lead. They have no visual
+                            // identity here — getLocationColor is a hardcoded
+                            // five-place map with one grey fallback, so off
+                            // those places every swatch is the same colour and
+                            // says nothing. An empty box in its place just read
+                            // as a second checkbox. The name is the identity.
+                            lead={
+                                facet.kind === 'person' ? (
+                                    <InitialsIcon
+                                        name={labelOf(option)}
+                                        initials={participantById.get(option)?.initials}
+                                        iconColor={participantById.get(option)?.iconColor}
+                                        sx={{
+                                            width: AVATAR,
+                                            height: AVATAR,
+                                            fontSize: 8.5,
+                                        }}
+                                    />
+                                ) : facet.kind === 'category' ? (
+                                    <Box
+                                        sx={{
+                                            width: 16,
+                                            height: 16,
+                                            borderRadius: '3px',
+                                            border: `1px solid ${colors.primaryBlack}`,
+                                            backgroundColor: getColorForCategory(option, categoryLooks?.get(option)?.color),
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                        }}>
+                                        {getIconFromCategory(option, 10, categoryLooks?.get(option)?.icon)}
+                                    </Box>
+                                ) : undefined
+                            }
+                            selected={filters.get(option) === true}
+                            count={rows.length}
+                            amount={`$${Math.round(amount).toLocaleString('en-US')}`}
+                            tall={facet.kind === 'person'}
+                            last={i === options.length - 1}
+                            onToggle={() => toggle(option)}
+                        />
                     )
                 })}
-            </Box>
-        </Section>
-    )
-}
-
-function Checkbox({ checked }: { checked: boolean }) {
-    return (
-        <Box
-            sx={{
-                width: 15,
-                height: 15,
-                flexShrink: 0,
-                border: `1px solid ${colors.primaryBlack}`,
-                borderRadius: '3px',
-                backgroundColor: colors.primaryWhite,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 9,
-                fontWeight: 900,
-                lineHeight: 1,
-            }}>
-            {checked ? '✓' : ''}
-        </Box>
+            </OptionCard>
+        </RefineSection>
     )
 }

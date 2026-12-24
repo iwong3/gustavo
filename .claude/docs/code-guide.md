@@ -268,7 +268,9 @@ const { loading, fetchDataError } = useTripsStore(useShallow((s) => s))
   tool is its own route under `trips/[slug]/`.
 - **Expenses toolbar** (`components/menu/trip-toolbar.tsx`): search + the
   refine button, which swaps the list for `RefinePanel` (sort + filters;
-  state in `refine-store.ts` / `filter-stores.ts` / `sort-store.ts`).
+  state in `refine-store.ts` / `filter-stores.ts` / `sort-store.ts`). Its look
+  is `refine-parts.tsx`, shared with Watch's Watched side: build any other
+  list's filter/sort menu from those parts (`RefineLookContext` restyles them).
 
 There is no nav drawer — tabs + the header corner are the whole navigation.
 

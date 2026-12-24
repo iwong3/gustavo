@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { filterToWatch, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, sortWatched, yearsText } from '../lib/watch/list'
+import { filterToWatch, filterWatched, groupByMonth, isToWatch, isWatching, lengthText, partSeenText, resumeText, runtimeText, searchItems, sortWatched, yearsText } from '../lib/watch/list'
 import { fetchScores, mapScores } from '../lib/watch/omdb'
 import {
     everyEpisode, fillSkipped, keepNames, nextEpisode, seasonToName, seasonUnderway, settled, skippedBefore, tapEpisode, tapSeason, watchedCount,
@@ -185,10 +185,28 @@ describe('lists', () => {
             watched('3', 'Andor', 8, '2026-11-08'),
             watched('4', 'Fargo', 9.1, '2025-01-01'),
         ]
-        const ids = (sort: Parameters<typeof sortWatched>[1]) => sortWatched(items, sort).map((i) => i.id)
+        const ids = (...by: [Parameters<typeof sortWatched>[1], ('asc' | 'desc')?]) => sortWatched(items, ...by).map((i) => i.id)
         expect(ids('date')).toEqual(['1', '3', '4', '2'])
         expect(ids('title')).toEqual(['3', '1', '2', '4'])
         expect(ids('imdb')).toEqual(['4', '3', '2', '1'])
+        expect(ids('imdb', 'asc')).toEqual(['3', '2', '4', '1'])
+        expect(ids('date', 'asc')).toEqual(['4', '3', '1', '2'])
+        expect(ids('title', 'desc')).toEqual(['4', '2', '1', '3'])
+        expect(groupByMonth(items, 'asc').map((g) => g.key)).toEqual(['2025-01', '2026-11', '2026-12', ''])
+    })
+
+    it('filters watched titles by any of the picked types and ratings', () => {
+        const items = [
+            item({ ratings: [{ userId: '1', rating: 'up' }] }),
+            item({ id: '2', title: title({ mediaType: 'movie' }), ratings: [{ userId: '1', rating: 'down' }] }),
+            item({ id: '3', title: title({ mediaType: 'movie' }) }),
+        ]
+        const ids = (...[kinds, ratings]: [Parameters<typeof filterWatched>[1]['kinds'], Parameters<typeof filterWatched>[1]['ratings']]) =>
+            filterWatched(items, { kinds, ratings }).map((i) => i.id)
+        expect(ids([], [])).toEqual(['1', '2', '3'])
+        expect(ids(['movie'], [])).toEqual(['2', '3'])
+        expect(ids([], ['up', 'down'])).toEqual(['1', '2'])
+        expect(ids(['movie'], ['up'])).toEqual([])
     })
 
     it('finds saved titles by any words, accents aside, names starting with it first', () => {
