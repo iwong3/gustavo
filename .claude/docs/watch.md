@@ -92,8 +92,8 @@ Games, so pages and data don't depend on it.
   The corner Gus is the brass one from Now showing (`GusMedallion`). The
   shared parts take it as a prop (`sign` on `DockTabBar`, `signFont` on `SideRail`, `look` on
   `HeaderTitle`); `PageActionBar` reads the path.
-- **The room** (`room.tsx`): the page is a dark theater, walls with faint fans and
-  two spotlights. It's one fixed layer in the app shell (`Room`), and the header and
+- **The room** (`room.tsx`): the page is a dark theater, walls with faint
+  fans (no spotlights: tried, taken out). It's one fixed layer in the app shell (`Room`), and the header and
   `#main-scroll` are see-through over it, so it fades in only on the way into Watch.
   `ROOM` picks how dark it is (`LEVELS`). Text straight on the walls is `wallText` /
   `wallSoft` (`onWallsSx`); tickets, buttons and forms (`playbillSx`) stay light with
