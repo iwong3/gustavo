@@ -5,7 +5,7 @@
 import { Box } from '@mui/material'
 
 import { limelight } from '@/fonts/watch'
-import { watchColors } from '@/lib/colors'
+import { colors, watchColors } from '@/lib/colors'
 import type { MediaType } from '@/lib/watch/types'
 
 import { plainButtonSx } from './watch-bits'
@@ -16,17 +16,22 @@ const KINDS: { kind: MediaType; label: string }[] = [
 ]
 
 export const KIND_SWITCH_HEIGHT = 52
-/** From the sign's edge to its brass line. */
-const INSET = 4
-const INNER = KIND_SWITCH_HEIGHT - INSET * 2
+/** From the sign's edge to the halves, just inside its brass line. */
+const INSET = 4.75
+/** The arches' feet, hidden behind the line. */
+const FLOOR = KIND_SWITCH_HEIGHT - 4 - INSET
 
 /** A box with a step cut out of each corner. */
 const STEPPED = 'polygon(12px 0, calc(100% - 12px) 0, calc(100% - 12px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 12px) calc(100% - 6px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 12px 6px)'
 
-/** The sign's black edge and the brass line inside it. */
-const FRAME = `url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><g fill="none"><path d="M12.500 .5h19v6h12v31h-12v6h-19v-6h-12v-31h12z" stroke="#090401"/><path d="M16 4h12v6h12v24h-12v6h-12v-6h-12v-24h12z" stroke="${watchColors.brass}" stroke-width="1.500"/></g></svg>`,
-)}") 18 / 18px stretch`
+/** The sign's black edge, its red, and the brass line, each inside the last.
+ *  Plain colors under the halves, not an image over them: phones could drop
+ *  the image for a moment as the halves faded, and the line blinked red. */
+const FRAME = [
+    { inset: 0, color: colors.primaryBlack },
+    { inset: 1, color: watchColors.signBody },
+    { inset: 3.25, color: watchColors.brass },
+]
 
 const RAYS = [-80, -64, -48, -32, -16, 0, 16, 32, 48, 64, 80]
 const ARCH = 'M-50 0V-22C-50 -34 -30 -38 0 -38S50 -34 50 -22V0'
@@ -43,7 +48,7 @@ function Half({ lit }: { lit: boolean }) {
     return (
         <>
             <rect width="100%" height="100%" fill={lit ? watchColors.sign : watchColors.signOff} />
-            <svg x="50%" y={INNER} overflow="visible">
+            <svg x="50%" y={FLOOR} overflow="visible">
                 <g fill={lit ? watchColors.lampBeam : watchColors.brassOff} opacity={lit ? 0.65 : 0.25}>
                     {/* Long enough for the widest screen */}
                     {RAYS.map((a) => <path key={a} d="M0 0L-48 -600H48Z" transform={`rotate(${a})`} />)}
@@ -67,23 +72,14 @@ export function WatchedKindSwitch({ kind, onPick }: {
             aria-label="Movies or TV"
             inert={!onPick}
             sx={{
-                'position': 'relative',
-                'height': KIND_SWITCH_HEIGHT,
-                'flexShrink': 0,
-                'padding': `${INSET}px`,
-                'boxSizing': 'border-box',
-                'backgroundColor': watchColors.signBody,
-                'clipPath': STEPPED,
-                '&::after': {
-                    content: '""',
-                    position: 'absolute',
-                    inset: 0,
-                    border: '18px solid transparent',
-                    borderImage: FRAME,
-                    pointerEvents: 'none',
-                },
+                position: 'relative',
+                height: KIND_SWITCH_HEIGHT,
+                flexShrink: 0,
             }}>
-            <Box sx={{ display: 'flex', height: INNER, clipPath: STEPPED }}>
+            {FRAME.map(({ inset, color }) => (
+                <Box key={inset} aria-hidden sx={{ position: 'absolute', inset: `${inset}px`, clipPath: STEPPED, backgroundColor: color }} />
+            ))}
+            <Box sx={{ position: 'absolute', inset: `${INSET}px`, display: 'flex', clipPath: STEPPED }}>
                 {KINDS.map(({ kind: k, label }) => {
                     const on = k === kind
                     return (
@@ -113,7 +109,7 @@ export function WatchedKindSwitch({ kind, onPick }: {
                                     position: 'absolute',
                                     left: 0,
                                     right: 0,
-                                    bottom: 9,
+                                    bottom: '8.25px',
                                     textAlign: 'center',
                                     fontFamily: limelight.style.fontFamily,
                                     fontSize: 17,
