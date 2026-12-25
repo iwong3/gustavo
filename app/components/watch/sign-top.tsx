@@ -177,7 +177,7 @@ export function SignTop({ kind }: { kind: SignKind }) {
         <>
             <rect y={shoulder + 0.5} width="14" height={height} fill={`url(#${id('sign')})`} />
             {INLAYS.map(([inset, width]) => inlay(`M${inset} ${height}V${shoulder + inset}H14`, width))}
-            <path d={`M.5 ${height}V${shoulder - 0.5}`} stroke={colors.primaryBlack} />
+            <path d={`M.5 ${height}V${shoulder - 0.5}`} stroke={watchColors.brassEdge} />
             {/* No room beside the name on a narrow sign */}
             <Box component="g" sx={{ '@container (max-width: 324px)': { display: 'none' } }}>
                 <path d={wings(wingsTop)} transform="translate(0 1)" fill={SHADE} />
@@ -199,7 +199,7 @@ export function SignTop({ kind }: { kind: SignKind }) {
                 </defs>
                 <svg x="50%" overflow="visible">
                     <path d={shape} transform="translate(2 2)" fill={colors.primaryBlack} />
-                    <path d={shape} fill={`url(#${id('sign')})`} stroke={colors.primaryBlack} />
+                    <path d={shape} fill={`url(#${id('sign')})`} stroke={watchColors.brassEdge} />
                     {INLAYS.map(([inset, width]) => inlay(outline(steps, height, inset), width))}
                     {kind === 'grand' && <Emblem id={id} />}
                 </svg>

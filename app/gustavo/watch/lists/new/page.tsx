@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 
 import { queryKeys } from '@/lib/query-keys'
 import { ListForm } from 'components/watch/list-form'
+import { playbillSx } from 'components/watch/watch-bits'
 import { useExitTo } from 'hooks/use-exit-to'
 
 export default function NewWatchListPage() {
@@ -13,7 +14,7 @@ export default function NewWatchListPage() {
     const router = useRouter()
     const queryClient = useQueryClient()
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 450 }}>
+        <Box sx={playbillSx}>
             <ListForm
                 onCancel={() => exitTo('/gustavo/watch/lists')}
                 onSaved={async (id) => {

@@ -259,7 +259,7 @@ export function WatchListView({ listId }: {
     const header = (
         <HeaderTitle
             title={!list || together.length ? 'Watch' : listName(list)}
-            after={together.length > 0 && <Faces people={together} size={22} />}
+            after={together.length > 0 && <Faces people={together} size={20} />}
             look={signTitle(list?.color)}
             onTitleClick={list ? () => (listId ? exitTo(LISTS_URL) : router.push(LISTS_URL)) : undefined}
         />

@@ -38,6 +38,46 @@ export const littleSignSx = signSx()
 /** Its line, lit while you're typing. */
 export const LIT_LINE = studLine(watchColors.signName)
 
+const cutLine = (color: string, corner: number, width: number) => {
+    const [a, b] = [width / 2, 30 - width / 2]
+    return `url("data:image/svg+xml,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><path d="M${corner} ${a}H${30 - corner}L${b} ${corner}V${30 - corner}L${30 - corner} ${b}H${corner}L${a} ${30 - corner}V${corner}z" fill="none" stroke="${color}" stroke-width="${width}"/></svg>`,
+    )}") 10 / 10px stretch`
+}
+const cutLineSx = (color: string, inset: number, corner: number, width: number) => ({
+    content: '""',
+    position: 'absolute',
+    inset: `${inset}px`,
+    border: '10px solid transparent',
+    borderImage: cutLine(color, corner, width),
+    pointerEvents: 'none',
+} as const)
+
+/** The header's row: as tall as Gus beside it. */
+export const PLAQUE_HEIGHT = 36
+
+/** A lobby plaque, for the header's name, switch and back button: corners cut at
+ *  an angle, a brass edge and a finer line inside (brass unless given another). */
+export const plaqueSx = (line: string = watchColors.brass) => ({
+    'position': 'relative',
+    'boxSizing': 'border-box',
+    'height': PLAQUE_HEIGHT,
+    'border': 'none',
+    'borderRadius': 0,
+    'boxShadow': 'none',
+    'background': `linear-gradient(${watchColors.signGlow}, ${watchColors.signBody})`,
+    'clipPath': 'polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)',
+    '&::before': cutLineSx(watchColors.brass, 0, 8.2, 1.4),
+    '&::after': cutLineSx(line, 3, 6.8, 0.8),
+    // The cut corners would clip an outline
+    '&:focus-visible': { outline: 'none', filter: 'brightness(1.3)' },
+} as const)
+
+/** Under the word you're on: a fine brass line with a diamond in the middle. */
+export const DIAMOND_LINE = `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="7" height="7"><path d="M3.5 0 7 3.5 3.5 7 0 3.5z" fill="${watchColors.signName}"/></svg>`,
+)}") center / 7px 7px no-repeat, linear-gradient(${watchColors.brass}, ${watchColors.brass}) center / 100% 1.3px no-repeat`
+
 /** What's picked or done, black text on it. */
 export const BRASS_PLATE = `linear-gradient(#ffe9b8, ${watchColors.brass})`
 
@@ -73,15 +113,48 @@ export const signDockSx = {
     ...littleSignSx,
     ...dockShellSx,
     'borderRadius': '4px',
+    'boxShadow': `0 0 0 1px ${watchColors.brassEdge}, 0 -4px 18px rgb(0 0 0 / 0.3)`,
     // A page's actions (PageActionButton) bring their own colours
     '& > button': { color: watchColors.signName },
 } as const
 
-/** The dock's marker: a brass plate, rays rising behind the icon. */
+/** The stepped brass lamp over a poster, and over the dock's tab. */
+export const LAMP = `url("data:image/svg+xml,${encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='44' height='11' viewBox='0 0 44 11'><linearGradient id='l' gradientUnits='userSpaceOnUse' x1='0' x2='0' y1='0' y2='11'><stop stop-color='#fff0c4'/><stop offset='.5' stop-color='#e3b560'/><stop offset='1' stop-color='#a8742c'/></linearGradient><path d='M17 0h10v2.5H17zM11 3.3h22V6H11zM4 6.8h36l-2.5 3.7h-31z' fill='url(#l)'/></svg>"
+)}")`
+
+const ray = (alpha: number) => `rgb(${watchColors.lampRay} / ${alpha})`
+/** The dock's marker: a lamp on its top edge, shining down on the tab. */
 export const signPillSx = {
-    borderRadius: 0,
-    clipPath: stepped(5),
-    background: `repeating-conic-gradient(from -94.5deg at 50% 100%, rgb(143 95 36 / 0.24) 0 9deg, transparent 9deg 18deg), ${BRASS_PLATE}`,
+    'borderRadius': 0,
+    'backgroundColor': 'transparent',
+    '&::before': {
+        content: '""',
+        position: 'absolute',
+        zIndex: 1,
+        top: '-7px',
+        left: 'calc(50% - 18px)',
+        width: 36,
+        height: 9,
+        background: `${LAMP} center / 100% 100% no-repeat`,
+    },
+    '&::after': {
+        content: '""',
+        position: 'absolute',
+        top: '1px',
+        bottom: 0,
+        left: 'calc(50% - 32px)',
+        width: 64,
+        clipPath: 'polygon(26% 0, 74% 0, 100% 100%, 0 100%)',
+        background: `radial-gradient(60% 105% at 50% 0, ${ray(0.62)}, ${ray(0.2)} 60%, ${ray(0)})`,
+    },
+} as const
+
+/** The tab under it. */
+export const signLitTabSx = {
+    'color': watchColors.wallText,
+    'textShadow': '0 0 10px rgb(255 190 90 / 0.9)',
+    '& svg': { filter: 'drop-shadow(0 0 5px rgb(255 190 90 / 0.8))' },
 } as const
 
 /** The round +: red, with a brass ring. */

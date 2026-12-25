@@ -47,6 +47,7 @@ const labelSx = {
 const panelSx = {
     border: HAIRLINE,
     borderRadius: '4px',
+    color: colors.primaryBlack,
     backgroundColor: colors.primaryWhite,
     overflow: 'hidden',
 } as const
@@ -183,6 +184,7 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
                                 'display': 'flex',
                                 ...hardShadow,
                                 'borderRadius': `${SIZE / 2}px`,
+                                'color': colors.primaryBlack,
                                 'backgroundColor': colors.primaryWhite,
                                 'overflow': 'hidden',
                                 ...(!opened && canOpen && pressShadowSx),

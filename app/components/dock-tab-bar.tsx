@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { DOCK_GAP, DOCK_PAD, DOCK_RADIUS, dockItemSx, dockShellSx } from '@/lib/bottom-dock'
 import { colors, pressIconSx, watchColors } from '@/lib/colors'
-import { signDockSx, signPillSx } from 'components/watch/sign-line'
+import { signDockSx, signLitTabSx, signPillSx } from 'components/watch/sign-line'
 
 export type DockTab = {
     label: string
@@ -70,7 +70,7 @@ export function DockTabBar({
     activeHref: string
     /** Runs first; call preventDefault() to keep the tap (e.g. scroll-to-top). */
     onTabClick?: (e: React.MouseEvent, href: string) => void
-    /** Dressed for Watch: a red theater sign, the pill a brass plate. */
+    /** Dressed for Watch: a red theater sign, a lamp over the tab you're on. */
     sign?: boolean
 }) {
     const [pending, setPending] = useState<string | null>(null)
@@ -172,7 +172,7 @@ export function DockTabBar({
                         }}
                         // pressIconSx first: dockItemSx's transition (color +
                         // the press's transform) must win over its transform-only one
-                        sx={{ ...pressIconSx, ...dockItemSx(isActive), ...(sign && !isActive && { color: watchColors.signName }) }}>
+                        sx={{ ...pressIconSx, ...dockItemSx(isActive), ...(sign && (isActive ? signLitTabSx : { color: watchColors.dockName })) }}>
                         <Icon size={22} stroke={isActive ? 2 : 1.75} />
                         <Typography
                             sx={{

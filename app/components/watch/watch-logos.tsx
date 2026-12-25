@@ -58,7 +58,7 @@ export function ProviderLogo({ name, size = 20, onCover = false }: {
     const [failed, setFailed] = useState(false)
     if (!path || failed) {
         const labelSx = { display: 'block', padding: '0 5px', fontSize: 10, lineHeight: '16px', borderRadius: '2px', color: colors.primaryWhite, backgroundColor: 'rgb(9 4 1 / 0.78)' }
-        return <Box component="span" sx={{ fontSize: 12, color: colors.primaryBrown, whiteSpace: 'nowrap', ...(onCover && labelSx) }}>{name}</Box>
+        return <Box component="span" sx={{ fontSize: 12, color: `var(--watch-soft, ${colors.primaryBrown})`, whiteSpace: 'nowrap', ...(onCover && labelSx) }}>{name}</Box>
     }
     return (
         <img

@@ -5,7 +5,6 @@ import { type ComponentProps, useMemo, useState } from 'react'
 
 import { yourEntries } from '@/lib/watch/data'
 
-import { colors } from '@/lib/colors'
 import { withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
 import type { WatchEntry, WatchItem, WatchRating, WatchState } from '@/lib/watch/types'
@@ -14,6 +13,7 @@ import { TitleDetailSkeleton, WatchListSkeleton, WatchListsSkeleton } from 'comp
 import { ListCard } from 'components/watch/list-card'
 import { HeaderSlotProvider, HeaderSlotTarget } from 'components/header-slot'
 import { HeaderTitle } from 'components/header-title'
+import { roomBackground } from 'components/watch/room'
 import { GusMedallion } from 'components/watch/sign-top'
 import { signTitle } from 'components/watch/sign-title'
 import { WatchSideRail } from 'components/watch/watch-side-rail'
@@ -30,7 +30,7 @@ import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
 import { andor, horrorStory, ivan, jenny, lee, parasite, sam, searchResults, watchItems, watchLists } from '../watch-fixtures'
 
 const Page = ({ children }: { children: React.ReactNode }) => (
-    <Box sx={{ backgroundColor: colors.secondaryYellow, padding: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ background: roomBackground(56), padding: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
         {children}
     </Box>
 )
@@ -39,7 +39,7 @@ const Page = ({ children }: { children: React.ReactNode }) => (
 function Header({ title, color, rail }: { title: string; color?: string; rail?: boolean }) {
     return (
         <HeaderSlotProvider>
-            <Box sx={{ height: 56, paddingX: 2, display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: colors.secondaryYellow }}>
+            <Box sx={{ height: 56, paddingX: 2, display: 'flex', alignItems: 'center', gap: '10px', background: roomBackground() }}>
                 <GusMedallion size={36} />
                 <HeaderSlotTarget />
                 <HeaderTitle title={title} look={signTitle(color)} onTitleClick={rail ? () => {} : undefined} />
@@ -109,7 +109,7 @@ function Detail({ start, saved = true, shared = false, crowd = false, canEdit = 
     const [entries, setEntries] = useState<WatchEntry[]>([{ ...start, listId: '1' }])
     const [isSaved, setSaved] = useState(saved)
     return (
-        <Box sx={{ backgroundColor: colors.secondaryYellow }}>
+        <Box sx={{ background: roomBackground(56) }}>
             <TitleDetail
                 item={item}
                 saved={isSaved}
@@ -243,9 +243,9 @@ export default function WatchGallery() {
                     </Specimen>
                 </SpecimenGroup>
                 <SpecimenGroup title="Skeletons">
-                    <Specimen label="List"><WatchListSkeleton /></Specimen>
-                    <Specimen label="Lists"><WatchListsSkeleton /></Specimen>
-                    <Specimen label="Title"><TitleDetailSkeleton /></Specimen>
+                    <Specimen label="List"><Box sx={{ background: roomBackground(56) }}><WatchListSkeleton /></Box></Specimen>
+                    <Specimen label="Lists"><Box sx={{ background: roomBackground(56) }}><WatchListsSkeleton /></Box></Specimen>
+                    <Specimen label="Title"><Box sx={{ background: roomBackground(56) }}><TitleDetailSkeleton /></Box></Specimen>
                 </SpecimenGroup>
             </ClientOnly>
         </GalleryPage>

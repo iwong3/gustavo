@@ -6,7 +6,7 @@ import { Box } from '@mui/material'
 import { IconCheck, IconPlayerPlay } from '@tabler/icons-react'
 import { type ComponentProps, useEffect, useRef, useState } from 'react'
 
-import { colors, hardShadow, pressShadowSx, pressTextSx } from '@/lib/colors'
+import { colors, hardShadow, pressShadowSx, pressTextSx, watchColors } from '@/lib/colors'
 import { runtimeText, seasonsText, yearsText } from '@/lib/watch/list'
 import {
     fillSkipped, isEpisodeSeen, nextEpisode, skippedBefore, tapEpisode, tapSeason, totalEpisodes, watchedCount, watchedInSeason,
@@ -16,6 +16,7 @@ import type { MediaTitle, Progress, Season, WatchItem, WatchState } from '@/lib/
 import { AnimatedHeight } from 'components/animated-height'
 import { useToday } from 'hooks/use-today'
 
+import { onWallsSx } from './room'
 import { TheaterScreen } from './theater'
 import { TitleActions } from './title-actions'
 import { BRASS_PLATE } from './sign-line'
@@ -128,7 +129,7 @@ function Hero({ title }: { title: MediaTitle }) {
                     </Box>
                     {facts && <Box sx={{ fontSize: 14, lineHeight: 1.4 }}>{facts}</Box>}
                     {title.genres.length > 0 && (
-                        <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{title.genres.join(', ')}</Box>
+                        <Box sx={{ fontSize: 13, color: watchColors.wallSoft }}>{title.genres.join(', ')}</Box>
                     )}
                 </Box>
             </Box>
@@ -213,6 +214,7 @@ function SeasonPicker({ seasons, progress, value, onPick }: {
                             ...plainButtonSx,
                             ...hardShadow,
                             ...pressShadowSx,
+                            'color': colors.primaryBlack,
                             'flex': '1 0 54px',
                             'height': 40,
                             'boxSizing': 'border-box',
@@ -294,6 +296,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                                 ...plainButtonSx,
                                 ...hardShadow,
                                 ...pressShadowSx,
+                                color: colors.primaryBlack,
                                 flexShrink: 0,
                                 height: 40,
                                 boxSizing: 'border-box',
@@ -329,7 +332,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                 />
                 <Box sx={{ flex: 1, paddingLeft: 0.25, fontSize: 14 }}>
                     <b>Season {season.number}</b>
-                    {season.year && <Box component="span" sx={{ marginLeft: 1, fontSize: 12, color: colors.primaryBrown }}>{season.year}</Box>}
+                    {season.year && <Box component="span" sx={{ marginLeft: 1, fontSize: 12, color: watchColors.wallSoft }}>{season.year}</Box>}
                 </Box>
                 <Box sx={{ fontSize: 13, fontWeight: 500 }}>{seen} of {season.episodes}</Box>
             </Box>
@@ -353,6 +356,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                                 }}
                                 sx={{
                                     ...plainButtonSx,
+                                    'color': colors.primaryBlack,
                                     'height': 44,
                                     'fontSize': 15,
                                     'fontWeight': done || current ? 700 : 400,
@@ -361,7 +365,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                                     'background': done ? BRASS_PLATE : colors.primaryWhite,
                                     // Just looking, there's nothing to press
                                     ...(set && { ...hardShadow, ...pressShadowSx }),
-                                    '&:disabled': { cursor: 'default', color: 'inherit' },
+                                    '&:disabled': { cursor: 'default' },
                                 }}>
                                 {n}
                             </Box>
@@ -401,7 +405,7 @@ function Facts({ title }: { title: MediaTitle }) {
                 'gridTemplateColumns': '76px minmax(0, 1fr)',
                 'gap': '6px 12px',
                 'fontSize': 13,
-                '& dt': { color: colors.primaryBrown },
+                '& dt': { color: watchColors.wallSoft },
                 '& dd': { margin: 0 },
             }}>
             {facts.map(([label, names]) =>
@@ -422,7 +426,7 @@ export function TitleDetail({ isMember, ...props }: ComponentProps<typeof TitleA
     const { title, rating } = item
     const providers = title.providers.slice(0, 3)
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', maxWidth: 450, padding: 2, boxSizing: 'border-box' }}>
+        <Box sx={{ ...onWallsSx, display: 'flex', flexDirection: 'column', gap: 2, width: '100%', maxWidth: 450, padding: 2, boxSizing: 'border-box' }}>
             <Hero title={title} />
             <TitleActions {...props} onRate={isMember || rating ? onRate : undefined} />
             <RatingsLine title={title}>

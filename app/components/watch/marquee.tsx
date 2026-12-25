@@ -7,8 +7,8 @@ import type { ReactNode } from 'react'
 import { limelight } from '@/fonts/watch'
 import { colors, watchColors } from '@/lib/colors'
 
+import { LAMP } from './sign-line'
 import { SIGN_TOPS, SignTop, type SignKind } from './sign-top'
-import { HAIRLINE } from './watch-bits'
 
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 
@@ -75,7 +75,7 @@ export function Marquee({ title, kind, children }: {
             <Box
                 sx={{
                     position: 'relative',
-                    border: HAIRLINE,
+                    border: `1px solid ${watchColors.brassEdge}`,
                     borderTop: 'none',
                     borderRadius: '0 0 10px 10px',
                     boxShadow: `2px 2px 0 ${colors.primaryBlack}`,
@@ -109,10 +109,6 @@ const notched = (n: number, twice = false) => {
 }
 const FRAME = notched(7, true)
 const COVER = notched(4)
-
-const LAMP = svgUrl(
-    "<svg xmlns='http://www.w3.org/2000/svg' width='44' height='11'><linearGradient id='l' gradientUnits='userSpaceOnUse' x1='0' x2='0' y1='0' y2='11'><stop stop-color='#fff0c4'/><stop offset='.5' stop-color='#e3b560'/><stop offset='1' stop-color='#a8742c'/></linearGradient><path d='M17 0h10v2.5H17zM11 3.3h22V6H11zM4 6.8h36l-2.5 3.7h-31z' fill='url(#l)'/></svg>"
-)
 
 /** A notched brass frame with a lamp shining down on what's in it. */
 export function LitFrame({ glow, corner, children }: {
