@@ -15,7 +15,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
-import { colors, hardShadow } from '@/lib/colors'
+import { colors, hardShadow, watchColors } from '@/lib/colors'
 import { FAB_INSET, columnPaddingX } from '@/lib/layout'
 import { Fab } from '@mui/material'
 import { IconPlus } from '@tabler/icons-react'
@@ -36,6 +36,8 @@ import { SwipeBack } from 'components/swipe-back'
 import { HomeSideRail } from 'components/home/home-side-rail'
 import { TripHeaderControls } from 'components/trip-header-controls'
 import { TripsListHeaderControls } from 'components/trips-page/trips-list-header-controls'
+import { isWatchPath, littleSignSx, signFabSx } from 'components/watch/sign-line'
+import { GusMedallion } from 'components/watch/sign-top'
 import { WatchSideRail } from 'components/watch/watch-side-rail'
 import { useResetWatchSide } from 'components/watch/watch-view-store'
 import { HeaderSlotProvider, HeaderSlotTarget } from 'components/header-slot'
@@ -43,6 +45,7 @@ import { FabProvider, useFabClick } from 'providers/fab-provider'
 
 function ContentFab() {
     const onClick = useFabClick()
+    const onWatch = isWatchPath(usePathname())
     if (!onClick) return null
     return (
         <Box
@@ -79,6 +82,7 @@ function ContentFab() {
                         transform: 'translate(2px, 2px)',
                     },
                     'transition': 'transform 0.1s, box-shadow 0.1s',
+                    ...(onWatch && signFabSx),
                 }}>
                 <IconPlus size={24} />
             </Fab>
@@ -158,6 +162,7 @@ function BottomTabBar({
     return (
         <DockTabBar
             tabs={tabs}
+            sign={isWatchPath(pathname)}
             activeHref={activeTab}
             // Re-tapping the tab you're on scrolls it to the top
             onTabClick={(e, href) => {
@@ -197,7 +202,7 @@ function HeaderCornerButton({ pathname }: { pathname: string }) {
     }
 
     // Tab roots show Gus (the home avatar shrunk into the corner); tapping
-    // him goes home. Deeper pages show a back arrow. `key` remounts on a
+    // him goes home; on Watch he's the brass one from its sign. Deeper pages show a back arrow. `key` remounts on a
     // Gus ↔ arrow swap so the fade-in replays.
     if (TAB_ROOTS.has(pathname)) {
         return (
@@ -214,17 +219,21 @@ function HeaderCornerButton({ pathname }: { pathname: string }) {
                     'transition': 'transform 0.1s ease-out',
                     '&:active': { transform: 'scale(0.88)' },
                 }}>
-                <img
-                    src="/gus-fring.png"
-                    alt="Gustavo"
-                    style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '100%',
-                        objectFit: 'cover',
-                        display: 'block',
-                    }}
-                />
+                {isWatchPath(pathname) ? (
+                    <GusMedallion size={36} />
+                ) : (
+                    <img
+                        src="/gus-fring.png"
+                        alt="Gustavo"
+                        style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                        }}
+                    />
+                )}
             </Box>
         )
     }
@@ -259,6 +268,7 @@ function HeaderCornerButton({ pathname }: { pathname: string }) {
                     boxShadow: 'none',
                     transform: 'translate(2px, 2px)',
                 },
+                ...(isWatchPath(pathname) && { ...littleSignSx, color: watchColors.signName }),
             }}>
             <IconArrowLeft
                 size={18}

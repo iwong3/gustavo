@@ -13,7 +13,7 @@ import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { cardSx, colors, pressTextSx } from '@/lib/colors'
 import type { WatchRating } from '@/lib/watch/types'
 
-import { plainButtonSx, RatingCells } from './watch-bits'
+import { plainButtonSx, RatingCells, studLineSx } from './watch-bits'
 
 const DURATION_MS = 6000
 
@@ -29,8 +29,9 @@ export function RatePromptBar({ title, season, onRate, onUndo }: {
             role="status"
             sx={{
                 ...cardSx,
+                ...studLineSx,
                 'boxShadow': `3px 3px 0px ${colors.primaryBlack}`,
-                'padding': '8px 12px',
+                'padding': '10px 16px',
                 'display': 'flex',
                 'flexDirection': 'column',
                 'gap': 0.25,

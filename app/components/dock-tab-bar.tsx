@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { DOCK_GAP, DOCK_PAD, DOCK_RADIUS, dockItemSx, dockShellSx } from '@/lib/bottom-dock'
-import { colors, pressIconSx } from '@/lib/colors'
+import { colors, pressIconSx, watchColors } from '@/lib/colors'
+import { signDockSx, signPillSx } from 'components/watch/sign-line'
 
 export type DockTab = {
     label: string
@@ -63,11 +64,14 @@ export function DockTabBar({
     tabs,
     activeHref,
     onTabClick,
+    sign = false,
 }: {
     tabs: DockTab[]
     activeHref: string
     /** Runs first; call preventDefault() to keep the tap (e.g. scroll-to-top). */
     onTabClick?: (e: React.MouseEvent, href: string) => void
+    /** Dressed for Watch: a red theater sign, the pill a brass plate. */
+    sign?: boolean
 }) {
     const [pending, setPending] = useState<string | null>(null)
     // Reset the optimistic target whenever the real active tab changes
@@ -132,7 +136,7 @@ export function DockTabBar({
     const tabW = `((100% - ${2 * DOCK_PAD + (n - 1) * DOCK_GAP}px) / ${n})`
 
     return (
-        <Box component="nav" ref={navRef} sx={dockShellSx}>
+        <Box component="nav" ref={navRef} sx={sign ? signDockSx : dockShellSx}>
             <Box
                 aria-hidden
                 ref={pillRef}
@@ -149,6 +153,7 @@ export function DockTabBar({
                     backgroundColor: colors.secondaryYellow,
                     // Own layer up front, so the first frame doesn't wait on promotion
                     willChange: 'transform',
+                    ...(sign && signPillSx),
                 }}
             />
             {tabs.map((tab, i) => {
@@ -167,7 +172,7 @@ export function DockTabBar({
                         }}
                         // pressIconSx first: dockItemSx's transition (color +
                         // the press's transform) must win over its transform-only one
-                        sx={{ ...pressIconSx, ...dockItemSx(isActive) }}>
+                        sx={{ ...pressIconSx, ...dockItemSx(isActive), ...(sign && !isActive && { color: watchColors.signName }) }}>
                         <Icon size={22} stroke={isActive ? 2 : 1.75} />
                         <Typography
                             sx={{

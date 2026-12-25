@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
-import { watchColors } from '@/lib/colors'
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, draftId, listName, sameState, sharedWith, titlesOnYourLists } from '@/lib/watch/data'
 import { isToWatch } from '@/lib/watch/list'
@@ -26,6 +25,7 @@ import { fetchTitle } from 'utils/api'
 
 import { RatePrompt } from './rate-prompt'
 import type { LogWatched } from './search-results'
+import { signTitle } from './sign-title'
 import { ToWatchSide } from './to-watch-side'
 import { WatchSearchField, WatchSearchResults } from './watch-search'
 import { Faces, listTintSx } from './watch-bits'
@@ -260,7 +260,7 @@ export function WatchListView({ listId }: {
         <HeaderTitle
             title={!list || together.length ? 'Watch' : listName(list)}
             after={together.length > 0 && <Faces people={together} size={22} />}
-            color={list?.color ?? watchColors.tint}
+            look={signTitle(list?.color)}
             onTitleClick={list ? () => (listId ? exitTo(LISTS_URL) : router.push(LISTS_URL)) : undefined}
         />
     )

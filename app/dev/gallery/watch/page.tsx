@@ -12,6 +12,11 @@ import type { WatchEntry, WatchItem, WatchRating, WatchState } from '@/lib/watch
 import { ClientOnly } from 'components/client-only'
 import { TitleDetailSkeleton, WatchListSkeleton, WatchListsSkeleton } from 'components/skeleton/watch-skeletons'
 import { ListCard } from 'components/watch/list-card'
+import { HeaderSlotProvider, HeaderSlotTarget } from 'components/header-slot'
+import { HeaderTitle } from 'components/header-title'
+import { GusMedallion } from 'components/watch/sign-top'
+import { signTitle } from 'components/watch/sign-title'
+import { WatchSideRail } from 'components/watch/watch-side-rail'
 import { RatePromptBar } from 'components/watch/rate-prompt'
 import { SearchResults } from 'components/watch/search-results'
 import { TitleDetail } from 'components/watch/title-detail'
@@ -29,6 +34,20 @@ const Page = ({ children }: { children: React.ReactNode }) => (
         {children}
     </Box>
 )
+
+/** The app header as Watch pages have it. */
+function Header({ title, color, rail }: { title: string; color?: string; rail?: boolean }) {
+    return (
+        <HeaderSlotProvider>
+            <Box sx={{ height: 56, paddingX: 2, display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: colors.secondaryYellow }}>
+                <GusMedallion size={36} />
+                <HeaderSlotTarget />
+                <HeaderTitle title={title} look={signTitle(color)} onTitleClick={rail ? () => {} : undefined} />
+                {rail && <WatchSideRail />}
+            </Box>
+        </HeaderSlotProvider>
+    )
+}
 
 /** The field's button swaps the list for the filter/sort menu. */
 function WatchedPage({ items }: { items: WatchItem[] }) {
@@ -175,6 +194,11 @@ export default function WatchGallery() {
     return (
         <GalleryPage title="Watch">
             <ClientOnly>
+                <SpecimenGroup title="Header">
+                    <Specimen label="A list — tap the switch"><Header title="Watchlist" rail /></Specimen>
+                    <Specimen label="Long name, in the list's color"><Header title="Horror nights with Jenny" color="#a9d8f2" rail /></Specimen>
+                    <Specimen label="Lists page"><Header title="Lists" /></Specimen>
+                </SpecimenGroup>
                 <SpecimenGroup title="Lists">
                     <Lists />
                 </SpecimenGroup>

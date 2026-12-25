@@ -70,20 +70,13 @@ const BEAMS = [-90, -67.5, -45, 45, 67.5, 90]
     })
     .join('')
 
-/** Gustavo as a brass statue in a ring, searchlights spreading out behind him. */
-function Emblem({ id }: { id: (name: string) => string }) {
-    const { steps, height } = SIGN_TOPS.grand
+/** Gustavo as a brass statue in a ring. Needs a `brass` gradient beside it. */
+function GusFace({ id }: { id: (name: string) => string }) {
     const url = (name: string) => `url(#${id(name)})`
     return (
         <>
             <defs>
-                <clipPath id={id('inside')}><path d={outline(steps, height, 8.5)} /></clipPath>
                 <clipPath id={id('ring')}><circle cy={FACE_Y} r={FACE_R - 0.6} /></clipPath>
-                <radialGradient id={id('beam')} gradientUnits="userSpaceOnUse" cx="0" cy={FACE_Y} r="72">
-                    <stop offset=".22" stopColor="#ffe9b0" stopOpacity=".85" />
-                    <stop offset=".6" stopColor="#ffd07a" stopOpacity=".3" />
-                    <stop offset="1" stopColor="#ffd07a" stopOpacity="0" />
-                </radialGradient>
                 <radialGradient id={id('disc')}>
                     <stop stopColor="#a8281a" />
                     <stop offset="1" stopColor="#6d140c" />
@@ -97,7 +90,6 @@ function Emblem({ id }: { id: (name: string) => string }) {
                     <stop offset="1" stopColor="#a06a28" />
                 </linearGradient>
             </defs>
-            <path d={BEAMS} fill={url('beam')} clipPath={url('inside')} />
             <circle cy={FACE_Y + 1} r={FACE_R + 1} fill={SHADE} />
             <circle cy={FACE_Y} r={FACE_R} fill={url('disc')} />
             <g clipPath={url('ring')}>
@@ -119,6 +111,50 @@ function Emblem({ id }: { id: (name: string) => string }) {
             </g>
             <circle cy={FACE_Y} r={FACE_R} fill="none" stroke={url('brass')} strokeWidth="2" />
         </>
+    )
+}
+
+/** Him on the sign's peak, searchlights spreading out behind. */
+function Emblem({ id }: { id: (name: string) => string }) {
+    const { steps, height } = SIGN_TOPS.grand
+    return (
+        <>
+            <defs>
+                <clipPath id={id('inside')}><path d={outline(steps, height, 8.5)} /></clipPath>
+                <radialGradient id={id('beam')} gradientUnits="userSpaceOnUse" cx="0" cy={FACE_Y} r="72">
+                    <stop offset=".22" stopColor="#ffe9b0" stopOpacity=".85" />
+                    <stop offset=".6" stopColor="#ffd07a" stopOpacity=".3" />
+                    <stop offset="1" stopColor="#ffd07a" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <path d={BEAMS} fill={`url(#${id('beam')})`} clipPath={`url(#${id('inside')})`} />
+            <GusFace id={id} />
+        </>
+    )
+}
+
+const BRASS_STOPS = (
+    <>
+        <stop stopColor="#fff3cd" />
+        <stop offset=".25" stopColor="#e9bd68" />
+        <stop offset=".5" stopColor="#a87229" />
+        <stop offset=".7" stopColor="#f3cf86" />
+        <stop offset="1" stopColor="#9a6524" />
+    </>
+)
+
+/** The same Gustavo on his own: the header's corner on Watch pages. */
+export function GusMedallion({ size }: { size: number }) {
+    const uid = useId().replace(/[^\w-]/g, '')
+    const id = (name: string) => `${uid}-${name}`
+    return (
+        <svg aria-hidden width={size} height={size} viewBox={`-18.5 ${FACE_Y - 18.5} 37 37`} style={{ display: 'block' }}>
+            <defs>
+                <linearGradient id={id('brass')} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={FACE_Y - FACE_R} y2={FACE_Y + FACE_R}>{BRASS_STOPS}</linearGradient>
+            </defs>
+            <GusFace id={id} />
+            <circle cy={FACE_Y} r="18" fill="none" stroke={colors.primaryBlack} />
+        </svg>
     )
 }
 
@@ -159,13 +195,7 @@ export function SignTop({ kind }: { kind: SignKind }) {
                         <stop stopColor={from} />
                         <stop offset="1" stopColor={to} />
                     </linearGradient>
-                    <linearGradient id={id('brass')} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={height}>
-                        <stop stopColor="#fff3cd" />
-                        <stop offset=".25" stopColor="#e9bd68" />
-                        <stop offset=".5" stopColor="#a87229" />
-                        <stop offset=".7" stopColor="#f3cf86" />
-                        <stop offset="1" stopColor="#9a6524" />
-                    </linearGradient>
+                    <linearGradient id={id('brass')} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={height}>{BRASS_STOPS}</linearGradient>
                 </defs>
                 <svg x="50%" overflow="visible">
                     <path d={shape} transform="translate(2 2)" fill={colors.primaryBlack} />

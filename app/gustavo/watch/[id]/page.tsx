@@ -5,13 +5,14 @@ import { IconDeviceTv, IconMovie, IconTrash } from '@tabler/icons-react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useMemo, useRef, useState } from 'react'
 
-import { colors, pressIconSx, watchColors } from '@/lib/colors'
+import { pressIconSx, watchColors } from '@/lib/colors'
 import { canEditTitles, listName, sameState, sharedWith } from '@/lib/watch/data'
 import { withStatus } from '@/lib/watch/progress'
 import type { WatchEntry, WatchItem, WatchList, WatchState } from '@/lib/watch/types'
 import { ConfirmDeleteDialog } from 'components/confirm-delete-dialog'
 import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
+import { signTitle } from 'components/watch/sign-title'
 import { TitleDetailSkeleton } from 'components/skeleton/watch-skeletons'
 import { TitleDetail } from 'components/watch/title-detail'
 import { showToast } from 'components/toast-store'
@@ -55,9 +56,9 @@ export default function TitlePage() {
     const Icon = isMovie ? IconMovie : IconDeviceTv
     const header = (
         <HeaderTitle
-            icon={<Icon size={18} stroke={2} color={colors.primaryBlack} />}
+            icon={<Icon size={18} stroke={2} color={watchColors.signName} />}
             title={isMovie ? 'Movie' : 'TV show'}
-            color={list?.color ?? watchColors.tint}
+            look={signTitle(list?.color)}
             right={
                 saved && canEdit && (
                     <Box

@@ -30,8 +30,8 @@ const FOUR = FIVE.filter((t) => t.label !== 'Games')
 
 /** Tap a tab to slide the pill. The dock is position: fixed; the transformed
  *  stage becomes its containing block, so it pins to the stage's bottom. */
-function Stage({ tabs }: { tabs: DockTab[] }) {
-    const [active, setActive] = useState(tabs[0].href)
+function Stage({ tabs, sign }: { tabs: DockTab[]; sign?: boolean }) {
+    const [active, setActive] = useState(tabs[sign ? 3 : 0].href)
     return (
         <Box
             sx={{
@@ -42,6 +42,7 @@ function Stage({ tabs }: { tabs: DockTab[] }) {
             }}>
             <DockTabBar
                 tabs={tabs}
+                sign={sign}
                 activeHref={active}
                 onTabClick={(e, href) => {
                     e.preventDefault()
@@ -80,6 +81,9 @@ export default function DockGallery() {
             <SpecimenGroup title="Tab bar — tap a tab to slide the pill">
                 <Specimen label="6 tabs">
                     <Stage tabs={SIX} />
+                </Specimen>
+                <Specimen label="On Watch pages">
+                    <Stage tabs={SIX} sign />
                 </Specimen>
                 <Specimen label="5 tabs">
                     <Stage tabs={FIVE} />

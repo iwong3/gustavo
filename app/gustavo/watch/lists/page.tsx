@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect } from 'react'
 
-import { watchColors } from '@/lib/colors'
 import { queryKeys } from '@/lib/query-keys'
 import { groupLists, listName } from '@/lib/watch/data'
 import type { WatchList } from '@/lib/watch/types'
@@ -15,6 +14,7 @@ import { PullToRefresh } from 'components/pull-to-refresh'
 import { WatchListsSkeleton } from 'components/skeleton/watch-skeletons'
 import { showToast } from 'components/toast-store'
 import { ListCard } from 'components/watch/list-card'
+import { signTitle } from 'components/watch/sign-title'
 import { SectionHead } from 'components/watch/watch-bits'
 import { usePressPrefetch } from 'hooks/use-press-prefetch'
 import { useItemsByList, useWatchActions, useWatchlist } from 'hooks/use-watchlist'
@@ -47,7 +47,7 @@ export default function WatchListsPage() {
         showToast(`Watch now opens on ${listName(next)}`, 'success')
     }
 
-    const header = <HeaderTitle title="Lists" color={watchColors.tint} />
+    const header = <HeaderTitle title="Lists" look={signTitle()} />
     if (!data) {
         return (
             <>

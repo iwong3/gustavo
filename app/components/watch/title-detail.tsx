@@ -18,6 +18,7 @@ import { useToday } from 'hooks/use-today'
 
 import { TheaterScreen } from './theater'
 import { TitleActions } from './title-actions'
+import { BRASS_PLATE } from './sign-line'
 import { CheckBox, HAIRLINE, LIST_TINT, plainButtonSx, Poster, RatingsLine, SectionHead } from './watch-bits'
 import { ProviderLink } from './watch-logos'
 
@@ -222,7 +223,7 @@ function SeasonPicker({ seasons, progress, value, onPick }: {
                             'fontSize': 14,
                             'fontWeight': on ? 700 : 500,
                             'borderRadius': '4px',
-                            'backgroundColor': on ? colors.primaryYellow : colors.primaryWhite,
+                            'background': on ? BRASS_PLATE : colors.primaryWhite,
                         }}>
                         {done && <IconCheck size={14} stroke={2.6} />}S{s.number}
                     </Box>
@@ -304,7 +305,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                                 fontSize: 13,
                                 fontWeight: 700,
                                 borderRadius: '20px',
-                                backgroundColor: colors.primaryYellow,
+                                background: BRASS_PLATE,
                             }}>
                             <IconCheck size={17} stroke={2.4} />
                             Watched
@@ -357,7 +358,7 @@ function Episodes({ item, onChange }: { item: WatchItem; onChange?: (state: Watc
                                     'fontWeight': done || current ? 700 : 400,
                                     'border': HAIRLINE,
                                     'borderRadius': '4px',
-                                    'backgroundColor': done ? colors.primaryYellow : colors.primaryWhite,
+                                    'background': done ? BRASS_PLATE : colors.primaryWhite,
                                     // Just looking, there's nothing to press
                                     ...(set && { ...hardShadow, ...pressShadowSx }),
                                     '&:disabled': { cursor: 'default', color: 'inherit' },

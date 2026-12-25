@@ -11,9 +11,11 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Box, Typography } from '@mui/material'
+import { usePathname } from 'next/navigation'
 
 import { colors, pressIconSx } from '@/lib/colors'
 import { dockShellSx } from '@/lib/bottom-dock'
+import { isWatchPath, signDockSx } from 'components/watch/sign-line'
 
 type ActionBarContextValue = {
     active: boolean
@@ -61,6 +63,7 @@ export const usePageActionBarActive = () => useContext(ActionBarContext).active
  */
 export function PageActionBar({ children }: { children: React.ReactNode }) {
     const { setActive } = useContext(ActionBarContext)
+    const onWatch = isWatchPath(usePathname())
 
     // Layout effect, NOT useEffect: a passive effect runs after paint, so the
     // tab-bar swap straddled two painted frames — on unmount the browser could
@@ -88,7 +91,7 @@ export function PageActionBar({ children }: { children: React.ReactNode }) {
     // it beside the tab bar it replaces keeps it viewport-anchored everywhere.
     return createPortal(
         // Same dock shell as the tab bar, so the swap keeps the bar's shape.
-        <Box sx={dockShellSx}>{children}</Box>,
+        <Box sx={onWatch ? signDockSx : dockShellSx}>{children}</Box>,
         document.body
     )
 }
