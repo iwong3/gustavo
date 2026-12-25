@@ -17,7 +17,8 @@ import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
 import { LitFrame, Marquee } from './marquee'
-import { EmptyNote, plainButtonSx, Poster, pressRoundSx, RatingsLine, roundSx, Scores } from './watch-bits'
+import { BRASS_PLATE } from './sign-line'
+import { EmptyNote, plainButtonSx, Poster, RatingsLine, Scores } from './watch-bits'
 import { ProviderLogo } from './watch-logos'
 import { ToWatchFilterLine } from './watch-refine'
 import { useWatchViewStore } from './watch-view-store'
@@ -26,8 +27,9 @@ type OnUpdate = (item: WatchItem, state: WatchState) => void
 
 const LIT_MS = 450
 
-/** Seen the episode the row names: lights up when tapped, as the row moves on
- *  to the next one. */
+/** Seen the episode the row names: a thin brass ring, quieter than the title,
+ *  that lights like the sign's bulbs when tapped, as the row moves on to the
+ *  next one. */
 function SeenButton({ label, onClick }: { label: string; onClick: () => void }) {
     const [lit, setLit] = useState(false)
     useEffect(() => {
@@ -46,15 +48,31 @@ function SeenButton({ label, onClick }: { label: string; onClick: () => void }) 
             }}
             sx={{
                 ...plainButtonSx,
-                ...pressRoundSx,
-                alignSelf: 'stretch',
-                width: 58,
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                'alignSelf': 'stretch',
+                'width': 58,
+                'flexShrink': 0,
+                'display': 'flex',
+                'alignItems': 'center',
+                'justifyContent': 'center',
+                '&:active > div': { transform: 'scale(0.9)' },
             }}>
-            <Box sx={{ ...roundSx(lit), width: 38, height: 38 }}>
+            <Box
+                sx={{
+                    width: 38,
+                    height: 38,
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '50%',
+                    border: `1.5px solid ${watchColors.brassEdge}`,
+                    outline: `1px solid ${watchColors.brass}`,
+                    outlineOffset: '-5px',
+                    color: watchColors.sign,
+                    background: lit ? BRASS_PLATE : 'none',
+                    boxShadow: lit ? `0 0 12px 2px ${watchColors.brass}` : 'none',
+                    transition: 'transform 0.1s, box-shadow 0.2s',
+                }}>
                 <IconCheck size={19} stroke={2} />
             </Box>
         </Box>

@@ -7,6 +7,15 @@ import type { ReactNode } from 'react'
 import { colors, hardShadow, pressShadowSx } from '@/lib/colors'
 import { HeaderSlot } from 'components/header-slot'
 
+/** Dresses the chip for a section with a style of its own (Watch: signTitle). */
+export type HeaderTitleLook = {
+    /** Text and arrow. */
+    ink: string
+    /** sx for the chip, and for its text. */
+    chip: object
+    text: object
+}
+
 /**
  * A page's title as a coloured chip up in the app header, beside Gus / the
  * back button (HeaderSlot), with `right` controls at the far end (action
@@ -21,6 +30,7 @@ export function HeaderTitle({
     after,
     right,
     onTitleClick,
+    look,
 }: {
     icon?: ReactNode
     title: string
@@ -29,6 +39,7 @@ export function HeaderTitle({
     after?: ReactNode
     right?: ReactNode
     onTitleClick?: () => void
+    look?: HeaderTitleLook
 }) {
     return (
         <HeaderSlot>
@@ -51,6 +62,7 @@ export function HeaderTitle({
                         alignSelf: 'flex-start',
                         font: 'inherit',
                         ...(onTitleClick && { cursor: 'pointer', ...pressShadowSx }),
+                        ...look?.chip,
                     }}>
                     {icon}
                     <Typography
@@ -58,15 +70,16 @@ export function HeaderTitle({
                         sx={{
                             fontSize: 15,
                             fontWeight: 700,
-                            color: colors.primaryBlack,
+                            color: look?.ink ?? colors.primaryBlack,
                             textTransform: 'uppercase',
                             letterSpacing: '0.04em',
+                            ...look?.text,
                         }}>
                         {title}
                     </Typography>
                     {after}
                     {onTitleClick && (
-                        <IconChevronRight size={16} stroke={2.4} color={colors.primaryBlack} style={{ marginLeft: -4, flexShrink: 0 }} />
+                        <IconChevronRight size={16} stroke={2.4} color={look?.ink ?? colors.primaryBlack} style={{ marginLeft: -4, flexShrink: 0 }} />
                     )}
                 </Box>
                 {right && (

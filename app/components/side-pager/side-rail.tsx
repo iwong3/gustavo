@@ -15,7 +15,8 @@ import { Box } from '@mui/material'
 import type { Icon } from '@tabler/icons-react'
 import { useEffect, useRef } from 'react'
 
-import { colors, hardShadow, pressShadowSx } from '@/lib/colors'
+import { colors, hardShadow, pressShadowSx, watchColors } from '@/lib/colors'
+import { BRASS_PLATE, littleSignSx, stepped } from 'components/watch/sign-line'
 
 import type { SidePagerStore } from './side-pager-store'
 
@@ -29,11 +30,14 @@ export function SideRail<S extends string>({
     store,
     cells,
     ariaLabel,
+    sign = false,
 }: {
     store: SidePagerStore<S>
     /** The two sides, left then right (the pager's order). */
     cells: readonly [RailCell<S>, RailCell<S>]
     ariaLabel: string
+    /** Watch's: a little red sign, a brass plate on the side you're on. */
+    sign?: boolean
 }) {
     const side = store((st) => st.side) ?? cells[0].side
     const setSide = store((st) => st.setSide)
@@ -74,6 +78,7 @@ export function SideRail<S extends string>({
                 // The active fill runs to the border — no inner ring of white
                 'overflow': 'hidden',
                 'backgroundColor': colors.primaryWhite,
+                ...(sign && { ...littleSignSx, borderRadius: '4px' }),
                 'cursor': 'pointer',
                 // A tap anywhere flips sides, so the whole pill sinks into its shadow
                 ...pressShadowSx,
@@ -97,12 +102,14 @@ export function SideRail<S extends string>({
                             'position': 'relative',
                             'display': 'flex',
                             'alignItems': 'center',
-                            'paddingX': '9px',
+                            'paddingX': sign ? '10px' : '9px',
                             'border': 'none',
                             'borderRadius': 999,
                             'background': 'none',
                             'cursor': 'pointer',
-                            'color': colors.primaryBlack,
+                            'color': sign
+                                ? `color-mix(in srgb, ${colors.primaryBlack} calc(100% * ${k}), ${watchColors.signName})`
+                                : colors.primaryBlack,
                             // The fill: fades in as its side arrives
                             '&::before': {
                                 content: '""',
@@ -112,9 +119,10 @@ export function SideRail<S extends string>({
                                 backgroundColor: colors.primaryYellow,
                                 opacity: k,
                                 transition: `opacity ${EASE}`,
+                                ...(sign && { inset: '5px', borderRadius: 0, background: BRASS_PLATE, clipPath: stepped(4) }),
                             },
                             '& > *': { position: 'relative' },
-                            '& svg': { opacity: `calc(0.45 + 0.55 * ${k})`, transition: `opacity ${EASE}` },
+                            '& svg': { opacity: sign ? 1 : `calc(0.45 + 0.55 * ${k})`, transition: `opacity ${EASE}` },
                         }}>
                         <Icon size={15} stroke={2.2} />
                         <Box
@@ -129,7 +137,8 @@ export function SideRail<S extends string>({
                                 opacity: k,
                                 fontSize: 10,
                                 fontWeight: 800,
-                                letterSpacing: '0.12em',
+                                letterSpacing: sign ? '0.06em' : '0.12em',
+                                ...(sign && { fontFamily: 'var(--font-roboto), Roboto, sans-serif' }),
                                 textTransform: 'uppercase',
                                 lineHeight: 1,
                                 transition: `max-width ${EASE}, margin-left ${EASE}, opacity ${EASE}`,

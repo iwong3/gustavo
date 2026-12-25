@@ -12,7 +12,7 @@ import { Box } from '@mui/material'
 import { IconBookmark, IconCheck, IconChecks, IconDeviceTv, IconPlus } from '@tabler/icons-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 
-import { colors, hardShadow, pressRowSx, pressShadowSx } from '@/lib/colors'
+import { colors, hardShadow, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
 import { dayText, partSeenText } from '@/lib/watch/list'
 import { isAllSeen, isCaughtUp, seasonUnderway, withStatus, withStopped } from '@/lib/watch/progress'
 import type { WatchEntry, WatchItem, WatchList, WatchPerson, WatchRating, WatchState } from '@/lib/watch/types'
@@ -21,6 +21,7 @@ import { useTapOutside } from 'hooks/use-tap-outside'
 import { useToday } from 'hooks/use-today'
 
 import { ListChecks } from './list-checks'
+import { BRASS_PLATE } from './sign-line'
 import { HAIRLINE, PeopleStickers, plainButtonSx, pressRoundSx, RATING_LABELS, RatingCells, RatingIcon, roundSx } from './watch-bits'
 import { WhenWatched } from './when-watched'
 
@@ -206,9 +207,12 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
                                     'alignItems': 'center',
                                     'justifyContent': 'center',
                                     'borderRadius': '50%',
-                                    'backgroundColor': idle ? 'transparent' : colors.primaryYellow,
+                                    'background': idle ? 'none' : BRASS_PLATE,
                                     'boxShadow': idle ? 'none' : `0 0 0 1px ${colors.primaryBlack}`,
-                                    'transition': 'background-color 0.15s',
+                                    // The ring roundSx has
+                                    'outline': `1px solid ${watchColors.sign}`,
+                                    'outlineOffset': '-3px',
+                                    '&:focus-visible': { outlineWidth: 2 },
                                     '&:disabled': { cursor: 'default' },
                                     // Closed, all of it is the button
                                     ...(!opened && { '&::after': { content: '""', position: 'absolute', inset: 0 } }),

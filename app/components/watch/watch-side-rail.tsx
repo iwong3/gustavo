@@ -13,5 +13,5 @@ const CELLS: readonly [RailCell<WatchSide>, RailCell<WatchSide>] = [
 ]
 
 export function WatchSideRail() {
-    return <SideRail store={useWatchViewStore} cells={CELLS} ariaLabel="Watch page" />
+    return <SideRail store={useWatchViewStore} cells={CELLS} ariaLabel="Watch page" sign />
 }

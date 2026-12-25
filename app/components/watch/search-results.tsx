@@ -9,7 +9,7 @@ import { Box } from '@mui/material'
 import { IconBookmark, IconCheck, IconChecks, IconList, IconPlayerPlay, IconPlus } from '@tabler/icons-react'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
-import { colors, watchColors } from '@/lib/colors'
+import { colors } from '@/lib/colors'
 import { canEditTitles, listName } from '@/lib/watch/data'
 import { dayText, kindText } from '@/lib/watch/list'
 import { titleSlug } from '@/lib/watch/state'
@@ -22,6 +22,7 @@ import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
 import { ListChecks } from './list-checks'
+import { giltStubSx } from './sign-line'
 import { HAIRLINE, plainButtonSx, pressRoundSx, RatingCells, roundSx, Ticket, ticketListSx } from './watch-bits'
 import { WhenWatched } from './when-watched'
 
@@ -64,12 +65,10 @@ export function SavedTag({ Icon, text }: Tag) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 0.5,
-                padding: '2px 7px',
-                border: HAIRLINE,
-                borderRadius: '3px',
-                backgroundColor: watchColors.tint,
+                ...giltStubSx,
                 fontSize: 12,
                 fontWeight: 500,
+                lineHeight: '18px',
             }}>
             <Icon size={13} />
             {text}

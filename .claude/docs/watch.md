@@ -83,6 +83,12 @@ Games, so pages and data don't depend on it.
 
 ## Pages
 
+- **The whole app is dressed for Watch on its pages** (`isWatchPath`, `sign-line.ts`):
+  header chip, back button, switch, + and dock are little red signs with a brass
+  line, and whatever's picked or done is a brass plate (`BRASS_PLATE`), never flat
+  yellow. The corner Gus is the brass one from Now showing (`GusMedallion`). The
+  shared parts take it as a prop (`sign` on `DockTabBar` and `SideRail`, `look` on
+  `HeaderTitle`); `PageActionBar` reads the path. The page itself stays cream.
 - `/watch` and `/watch/lists/[listId]` are the same screen (`WatchListView`).
   The name in the header opens `/watch/lists` (yours, then other people's; pin,
   edit, + for a new one). The form is `list-form.tsx`; people and roles are
@@ -93,11 +99,11 @@ Games, so pages and data don't depend on it.
   Watchlist is two art deco theater signs (`Marquee`, in `marquee.tsx`): small
   hot bulbs that light what's around them, and stepped brass tops drawn as SVG
   (`sign-top.tsx`: the middle keeps its size, only the shoulders stretch). Names
-  are in Limelight (`app/fonts/watch.ts`), used otherwise only in the filter/sort menus and
-  Watched's Movies | TV sign. **Now showing** (`grand`,
+  are in Limelight (`app/fonts/watch.ts`), used otherwise only in the filter/sort menus,
+  Watched's Movies | TV sign, section names and the header chip. **Now showing** (`grand`,
   red, a brass Gustavo with searchlights at its peak; shows mid-season; every
   bar the same width; the row names the next episode, so the
-  check beside it reads as "seen that one", and a toast can undo it) and
+  check beside it reads as "seen that one", and a toast can undo it; a thin brass ring with no shadow, lit like a bulb when tapped) and
   **Coming soon** (`low`, black, the quieter one; posters in notched brass frames
   under lamps, three across, the light falling down each cover: `LitFrame`).
   Posters have no
@@ -161,7 +167,8 @@ Games, so pages and data don't depend on it.
   shown (arrows move it a week), "No date" and the calendar over the days. Search uses it too (`flush`).
 - **Search results are tickets** (`Ticket` in `watch-bits.tsx`, Watched's rows too), with a thin red line
   inside the edge and studs at the corners (`studLineSx`): the round button at the
-  end adds, looking like the ones on a title's page (`roundSx`). **Rows** have three lines: title, details, `RatingsLine` (scores,
+  end adds, looking like the ones on a title's page (`roundSx`). The tag saying where you have it
+  is a notched cream stub (`giltStubSx`). **Rows** have three lines: title, details, `RatingsLine` (scores,
   then people's ratings or the streaming service). Rows stay as tall as the
   cover. No "Movie"/"TV" once anything else is known; shows give their run
   ("2012–2016", "2012–" while running). No cards inside cards.
@@ -174,7 +181,7 @@ Games, so pages and data don't depend on it.
   (`nflx://`); Hulu and Apple TV only from the web link; Prime Video opens but never at the title
   (`aiv://`). Peacock's title links need an id Wikidata lacks. Logos elsewhere aren't links: the row or poster is.
 - **List color** (list form, `LIST_COLORS`): the holes of the film strip its
-  covers sit on (Lists page; swipe it sideways for the rest of the titles), the header chip, progress. Set once with `listTintSx`, used as `LIST_TINT`.
+  covers sit on (Lists page; swipe it sideways for the rest of the titles), the line in the header chip, progress. Set once with `listTintSx`, used as `LIST_TINT`.
 
 ## Decisions (Ivan)
 

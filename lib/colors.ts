@@ -114,6 +114,8 @@ export const watchColors = {
      *  and the line inside it. */
     signGlow: '#8a2118',
     brass: '#d9a955',
+    /** Brass in shade: a line that has to show on white. */
+    brassEdge: '#a87229',
     /** A sign's name, lit. */
     signName: '#ffe9bd',
     /** Lettering on a sign that isn't lit. */

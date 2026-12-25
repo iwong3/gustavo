@@ -8,9 +8,13 @@ import { type MouseEvent, type ReactNode, useState } from 'react'
 
 import { cardSx, colors, hardShadow, pressRowSx, watchColors } from '@/lib/colors'
 import { WATCH_RATINGS, type MediaTitle, type WatchPerson, type WatchRating } from '@/lib/watch/types'
+import { limelight } from '@/fonts/watch'
 import { InitialsIcon } from 'utils/icons'
 
+import { BRASS_PLATE, studLineSx } from './sign-line'
 import { ImdbLogo, TomatoIcon } from './watch-logos'
+
+export { LIT_LINE, littleSignSx, studLineSx } from './sign-line'
 
 export const HAIRLINE = `1px solid ${colors.primaryBlack}`
 
@@ -29,7 +33,7 @@ export const plainButtonSx = {
     background: 'none',
 } as const
 
-/** A round button's circle: white, yellow once it's on. */
+/** A round button's circle, ringed like a sign: white, brass once it's on. */
 export const roundSx = (on: boolean) => ({
     width: 44,
     height: 44,
@@ -40,43 +44,16 @@ export const roundSx = (on: boolean) => ({
     justifyContent: 'center',
     ...hardShadow,
     borderRadius: '50%',
-    backgroundColor: on ? colors.primaryYellow : colors.primaryWhite,
-    transition: 'background-color 0.15s, transform 0.1s, box-shadow 0.1s',
+    background: on ? BRASS_PLATE : colors.primaryWhite,
+    outline: `1px solid ${watchColors.sign}`,
+    outlineOffset: '-4px',
+    transition: 'transform 0.1s, box-shadow 0.1s',
 } as const)
 
 /** On the button around it: the circle presses into its shadow. */
 export const pressRoundSx = {
     '&:active > div:first-of-type': { boxShadow: 'none', transform: 'translate(2px, 2px)' },
 } as const
-
-const studLine = (color: string) => `url("data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><g fill="${color}"><path d="M0 0h3v3H0zM27 0h3v3h-3zM0 27h3v3H0zM27 27h3v3h-3z"/><path d="M.5 5.500h5v-5h19v5h5v19h-5v5h-19v-5h-5z" fill="none" stroke="${color}"/></g></svg>`,
-)}") 10 / 10px stretch`
-
-/** A thin line just inside a box's edge: notched at the corners, a stud in each. */
-const lineInside = (color: string) => ({
-    'position': 'relative',
-    '&::before': {
-        content: '""',
-        position: 'absolute',
-        inset: '3px',
-        border: '10px solid transparent',
-        borderImage: studLine(color),
-        pointerEvents: 'none',
-    },
-} as const)
-
-/** A ticket's, in red. */
-export const studLineSx = lineInside(watchColors.sign)
-
-/** The search bar: a little theater sign, its line in brass. */
-export const littleSignSx = {
-    ...lineInside(watchColors.brass),
-    background: `linear-gradient(${watchColors.signGlow}, ${watchColors.signBody})`,
-} as const
-
-/** Its line, lit while you're typing. */
-export const LIT_LINE = studLine(watchColors.signName)
 
 /** What's in it, clear of the line. */
 export const STUD_LINE_PADDING = '12px 14px'
@@ -298,6 +275,7 @@ export function PeopleStickers({ people, ratings, size = 22 }: {
     })
 }
 
+/** A little ticket, brass once it's picked. */
 export function Chip({ on, onClick, label, children }: {
     on: boolean
     onClick: (e: MouseEvent<HTMLElement>) => void
@@ -314,10 +292,11 @@ export function Chip({ on, onClick, label, children }: {
             onClick={onClick}
             sx={{
                 ...plainButtonSx,
+                ...studLineSx,
                 height: 36,
                 boxSizing: 'border-box',
                 flexShrink: 0,
-                paddingX: 1.5,
+                paddingX: 2,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 0.75,
@@ -327,7 +306,7 @@ export function Chip({ on, onClick, label, children }: {
                 border: HAIRLINE,
                 borderRadius: '4px',
                 color: colors.primaryBlack,
-                backgroundColor: on ? colors.primaryYellow : colors.primaryWhite,
+                background: on ? BRASS_PLATE : colors.primaryWhite,
                 transition: 'transform 0.1s',
                 '&:active': { transform: 'scale(0.96)' },
             }}>
@@ -339,7 +318,7 @@ export function Chip({ on, onClick, label, children }: {
 export function SectionHead({ title, right }: { title: string; right?: string }) {
     return (
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Box component="h2" sx={{ margin: 0, fontSize: 16, fontWeight: 700, lineHeight: 1.2 }}>
+            <Box component="h2" sx={{ margin: 0, fontFamily: limelight.style.fontFamily, fontSize: 17, fontWeight: 400, lineHeight: 1.2, color: watchColors.sign }}>
                 {title}
             </Box>
             {right && <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{right}</Box>}
@@ -409,7 +388,7 @@ export function CheckBox({ state }: { state: 'on' | 'some' | 'off' }) {
                 justifyContent: 'center',
                 border: HAIRLINE,
                 borderRadius: '4px',
-                backgroundColor: state === 'off' ? colors.primaryWhite : colors.primaryYellow,
+                background: state === 'off' ? colors.primaryWhite : BRASS_PLATE,
             }}>
             {state === 'on' ? <IconCheck size={17} stroke={2.6} /> : state === 'some' && <IconMinus size={15} stroke={2.6} />}
         </Box>
