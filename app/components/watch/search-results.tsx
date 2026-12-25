@@ -10,7 +10,7 @@ import { IconBookmark, IconCheck, IconChecks, IconList, IconPlayerPlay, IconPlus
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
 import { colors } from '@/lib/colors'
-import { canEditTitles, listName } from '@/lib/watch/data'
+import { canEditTitles, listName, onWatchlist } from '@/lib/watch/data'
 import { dayText, kindText } from '@/lib/watch/list'
 import { titleSlug } from '@/lib/watch/state'
 import type { TitleSearchResult, WatchEntry, WatchList, WatchRating } from '@/lib/watch/types'
@@ -161,12 +161,16 @@ export function SearchResults({ results, listId, yours, lists, onAdd, onList, lo
                 const tag = before ? elsewhereTag(before, lists) : here ? stateTag(here) : elsewhereTag(known, lists)
                 // Not on the list yet for a moment, while a show's seasons load
                 const day = here ? here.watchedOn : (known.find((e) => e.status === 'watched')?.watchedOn ?? today)
-                const listCount = saved.filter((e) => editable.some((l) => l.id === e.listId)).length
+                // From the Watchlist side, being on a list means being on its
+                // watchlist: something only watched there can still be added
+                const added = !!here && (!!log || onWatchlist(here))
+                const onLists = log ? saved : saved.filter(onWatchlist)
+                const listCount = onLists.filter((e) => editable.some((l) => l.id === e.listId)).length
                 const onButton = () => {
                     if (!logging) {
                         if (!choose || !current) return onAdd?.(t)
-                        if (!here) choose(t, current, true)
-                        return setOpen(here && opened ? null : slug)
+                        if (!added) choose(t, current, true)
+                        return setOpen(added && opened ? null : slug)
                     }
                     if (before && !opened) return setOpen(slug)
                     if (before) {
@@ -195,12 +199,12 @@ export function SearchResults({ results, listId, yours, lists, onAdd, onList, lo
                                         expanded={opened}
                                         onClick={onButton}
                                     />
-                                ) : (choose || (!here && onAdd)) && (
+                                ) : (choose || (!added && onAdd)) && (
                                     <AddButton
-                                        label={here ? `${t.title}: change lists` : `Add ${t.title}`}
-                                        on={!!here}
+                                        label={added ? `${t.title}: change lists` : `Add ${t.title}`}
+                                        on={added}
                                         Icon={IconBookmark}
-                                        text={here && listCount > 1 ? `${listCount} lists` : undefined}
+                                        text={added && listCount > 1 ? `${listCount} lists` : undefined}
                                         expanded={choose ? opened : undefined}
                                         onClick={onButton}
                                     />
@@ -210,7 +214,7 @@ export function SearchResults({ results, listId, yours, lists, onAdd, onList, lo
                                 <Reveal open={opened}>
                                     {opened && !logging && choose && (
                                         <Box role="group" aria-label="Lists" sx={{ borderTop: HAIRLINE }}>
-                                            <ListChecks lists={editable} entries={saved} onToggle={(l, on) => choose(t, l, on)} />
+                                            <ListChecks lists={editable} entries={onLists} onToggle={(l, on) => choose(t, l, on)} />
                                         </Box>
                                     )}
                                     {opened && logging && (

@@ -9,7 +9,7 @@
  * everyone's ratings with the date underneath. Open, the check takes it back.
  */
 import { Box } from '@mui/material'
-import { IconBookmark, IconCheck, IconChecks, IconDeviceTv, IconPlus } from '@tabler/icons-react'
+import { IconBookmark, IconCheck, IconChecks, IconDeviceTv, IconPlus, IconRepeat } from '@tabler/icons-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 
 import { colors, hardShadow, pressRowSx, pressShadowSx, watchColors } from '@/lib/colors'
@@ -31,7 +31,7 @@ const INNER = SIZE - 2
 const EASE = `${REVEAL_MS}ms ${REVEAL_EASE}`
 const calm = { '@media (prefers-reduced-motion: reduce)': { transition: 'none' } } as const
 /** With more than fit, one makes way for a "+2". */
-const MAX_RATINGS = 4
+const MAX_RATINGS = 3
 
 const labelSx = {
     maxWidth: 120,
@@ -72,7 +72,7 @@ function Slide({ shown, children }: { shown: boolean; children: ReactNode }) {
     )
 }
 
-export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, entries, onChange, onUnwatch, onRate, onAddTo, onRemove }: {
+export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, entries, onChange, onUnwatch, onAgain, onRate, onAddTo, onRemove }: {
     item: WatchItem
     saved: boolean
     /** The signed-in person; null while loading. */
@@ -89,6 +89,8 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
     onChange: (state: WatchState) => void
     /** Not watched after all: back to how it was. */
     onUnwatch: () => void
+    /** Seen, and on the watchlist again (or off it). */
+    onAgain: (on: boolean) => void
     /** Missing = you're not on this list and haven't rated it. */
     onRate?: (rating: WatchRating | null) => void
     onAddTo: (list: WatchList) => void
@@ -260,6 +262,20 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
                         <Box sx={{ ...labelSx, maxWidth: '100%' }}>{listLabel}</Box>
                     </Box>
                 )}
+                {canEdit && watched && (
+                    <Box
+                        component="button"
+                        type="button"
+                        aria-pressed={!!item.againAt}
+                        onClick={() => onAgain(!item.againAt)}
+                        // Beside a lot of ratings its name goes on two lines
+                        sx={{ ...plainButtonSx, ...pressRoundSx, minWidth: SIZE, flexShrink: 1000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '7px' }}>
+                        <Box sx={roundSx(!!item.againAt)}>
+                            <IconRepeat size={21} stroke={item.againAt ? 2.2 : 1.9} />
+                        </Box>
+                        <Box sx={{ ...labelSx, whiteSpace: 'normal', textAlign: 'center' }}>Watch again</Box>
+                    </Box>
+                )}
             </Box>
             <Reveal open={open === 'lists' || (opened && canEdit && (watched || !!choices))}>
                 {opened && (
@@ -267,7 +283,7 @@ export function TitleActions({ item, saved, me, people, canEdit, onList, addTo, 
                         {watched ? (
                             <WhenWatched
                                 start={day}
-                                onPick={(watchedOn) => onChange({ status: 'watched', progress: item.progress, watchedOn })}
+                                onPick={(watchedOn) => onChange({ status: 'watched', progress: item.progress, watchedOn, againAt: item.againAt })}
                             />
                         ) : (
                             <Box sx={{ ...panelSx, height: 48, boxSizing: 'border-box', display: 'flex' }}>

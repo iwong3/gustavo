@@ -3,7 +3,7 @@
 import { Box } from '@mui/material'
 import { type ComponentProps, useMemo, useState } from 'react'
 
-import { yourEntries } from '@/lib/watch/data'
+import { withAgain, yourEntries } from '@/lib/watch/data'
 
 import { withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
@@ -121,6 +121,7 @@ function Detail({ start, saved = true, shared = false, crowd = false, canEdit = 
                 entries={entries}
                 onList="Watchlist"
                 onUnwatch={() => setItem((i) => ({ ...i, ...withStatus(i, 'to_watch', null) }))}
+                onAgain={(on) => setItem((i) => ({ ...i, ...withAgain(i, on) }))}
                 onRemove={(l) => {
                     if (!l || l.id === '1') setSaved(false)
                     setEntries((e) => e.filter((x) => x.listId !== (l?.id ?? '1')))
@@ -138,6 +139,9 @@ function Detail({ start, saved = true, shared = false, crowd = false, canEdit = 
 
 function toggleList(yours: Map<string, WatchEntry[]>, slug: string, listId: string, on: boolean) {
     const others = (yours.get(slug) ?? []).filter((e) => e.listId !== listId)
+    const here = yours.get(slug)?.find((e) => e.listId === listId)
+    // Seen: only its place on the watchlist changes
+    if (here?.status === 'watched' && (on || here.againAt)) return new Map(yours).set(slug, [...others, { ...here, ...withAgain(here, on) }])
     const added: WatchEntry = { id: `${listId}:${slug}`, slug, listId, createdAt: '', status: 'to_watch', watchedOn: null, progress: null }
     return new Map(yours).set(slug, on ? [...others, added] : others)
 }

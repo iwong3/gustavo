@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { queryKeys, staleTimes } from '@/lib/query-keys'
-import { canEditTitles, draftId, listName, sameState, sharedWith, titlesOnYourLists } from '@/lib/watch/data'
+import { canEditTitles, draftId, listName, sameState, sharedWith, stateOf, titlesOnYourLists, withAgain } from '@/lib/watch/data'
 import { isToWatch } from '@/lib/watch/list'
 import { isAllSeen, withStatus } from '@/lib/watch/progress'
 import { titleSlug } from '@/lib/watch/state'
@@ -133,33 +133,53 @@ export function WatchListView({ listId }: {
             view.resetToWatch()
             toTop()
             setFresh(slug)
+            // Seen already: it goes back on, and stays in Watched as it was
+            const seen = yours.get(slug)?.find((e) => e.listId === id)
+            if (seen) {
+                update({ entry: seen, state: withAgain(seen, true), onlyHere: true })
+                showToast(`Added ${found.title}`, 'success', {
+                    label: 'Undo',
+                    onClick: () => update({ entry: seen, state: stateOf(seen), onlyHere: true }),
+                })
+                return
+            }
             save({ listId: id, title: found, state: NEW_STATE })
             const added = { id: draftId(id, slug), listId: id, slug }
             showToast(`Added ${found.title}`, 'success', { label: 'Undo', onClick: () => remove(added) })
         },
-        [id, remove, save, setFresh]
+        [id, remove, save, setFresh, update, yours]
     )
     /** With several lists, picking them stays on the results. */
     const onList = useCallback(
         (found: TitleSearchResult, to: WatchList, on: boolean) => {
             fieldRef.current?.blur()
             const entries = yours.get(titleSlug(found)) ?? []
-            if (on) {
-                // Seen it on a list of yours? Then it's watched on this one too
-                const seen = entries.find((e) => e.status === 'watched')
-                const state = seen ? { status: seen.status, watchedOn: seen.watchedOn, progress: seen.progress } : NEW_STATE
-                return save({ listId: to.id, title: found, state })
-            }
             const entry = entries.find((e) => e.listId === to.id)
+            const toWatch = side === 'to_watch'
+            if (on) {
+                if (entry) return update({ entry, state: withAgain(entry, true), onlyHere: true })
+                // Seen it on a list of yours? Then it's watched on this one too,
+                // and still to watch when that's the side it's added from
+                const seen = entries.find((e) => e.status === 'watched')
+                return save({ listId: to.id, title: found, state: seen ? withAgain(seen, toWatch) : NEW_STATE })
+            }
             if (!entry) return
+            if (toWatch && entry.againAt) {
+                // Off the watchlist only: that it's been watched stays
+                update({ entry, state: withAgain(entry, false), onlyHere: true })
+                showToast(`Removed from ${listName(to)}`, 'success', {
+                    label: 'Undo',
+                    onClick: () => update({ entry, state: stateOf(entry), onlyHere: true }),
+                })
+                return
+            }
             remove(entry)
-            const { status, watchedOn, progress } = entry
             showToast(`Removed from ${listName(to)}`, 'success', {
                 label: 'Undo',
-                onClick: () => save({ listId: to.id, title: found, state: { status, watchedOn, progress } }),
+                onClick: () => save({ listId: to.id, title: found, state: stateOf(entry) }),
             })
         },
-        [remove, save, yours]
+        [remove, save, side, update, yours]
     )
     /** Each list back to how it had a title; gone from `addedTo` if it wasn't there. */
     const putBack = useCallback(
@@ -167,8 +187,7 @@ export function WatchListView({ listId }: {
             for (const now of latestEditable.current(slug)) {
                 const old = before.find((e) => e.listId === now.listId)
                 if (old && !sameState(old, now)) {
-                    const { status, watchedOn, progress } = old
-                    update({ entry: now, state: { status, watchedOn, progress }, onlyHere: true })
+                    update({ entry: now, state: stateOf(old), onlyHere: true })
                 } else if (!old && now.listId === addedTo) remove(now)
             }
         },
@@ -213,10 +232,9 @@ export function WatchListView({ listId }: {
             } else if (state.progress) {
                 setAsking(null)
                 const { season, episode } = state.progress
-                const { status, watchedOn, progress } = item
                 showToast(`Watched S${season} E${episode} of ${item.title.title}`, 'success', {
                     label: 'Undo',
-                    onClick: () => update({ entry: item, state: { status, watchedOn, progress }, onlyHere: true }),
+                    onClick: () => update({ entry: item, state: stateOf(item), onlyHere: true }),
                 })
             }
             update({ entry: item, state })

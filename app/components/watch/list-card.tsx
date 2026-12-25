@@ -7,7 +7,7 @@ import { IconPencil, IconPin } from '@tabler/icons-react'
 import Link from 'next/link'
 
 import { cardSx, colors, pressIconSx, pressRowSx, watchColors } from '@/lib/colors'
-import { canEditTitles, canManageList, listName } from '@/lib/watch/data'
+import { canEditTitles, canManageList, listName, onWatchlist } from '@/lib/watch/data'
 import type { WatchItem, WatchList } from '@/lib/watch/types'
 import { useProgressiveCount } from 'hooks/use-progressive-count'
 
@@ -44,11 +44,11 @@ export function ListCard({ list, items, href, pinned, onPin }: {
     const watched = items.filter((i) => i.status === 'watched').length
     const counts = [
         !canEditTitles(list.role) && 'View only',
-        `${items.length - watched} to watch`,
+        `${items.filter(onWatchlist).length} to watch`,
         watched > 0 && `${watched} watched`,
     ]
     // What's next first; a list of only watched titles still gets covers
-    const covers = [...items.filter((i) => i.status !== 'watched'), ...items.filter((i) => i.status === 'watched')]
+    const covers = [...items.filter(onWatchlist), ...items.filter((i) => !onWatchlist(i))]
     const shown = covers.slice(0, useProgressiveCount(covers.length))
     return (
         <Box sx={{ ...cardSx, ...listTintSx(list.color), overflow: 'hidden' }}>

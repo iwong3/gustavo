@@ -185,6 +185,9 @@ describe('lists', () => {
         const ids = (...by: [Parameters<typeof sortToWatch>[1], ('asc' | 'desc')?]) => sortToWatch(items, ...by).map((i) => i.id)
         expect(ids('added')).toEqual(['0', '1', '2'])
         expect(ids('added', 'asc')).toEqual(['2', '1', '0'])
+        // Seen and put back on: from then, not from when it was first saved
+        const again = item({ id: 'again', status: 'watched', againAt: '2026-12-20T00:00:00.000Z' })
+        expect(sortToWatch([...items, again], 'added')[0].id).toBe('again')
         expect(ids('imdb')).toEqual(['0', '2', '1'])
         expect(ids('imdb', 'asc')).toEqual(['2', '0', '1'])
     })
@@ -419,6 +422,10 @@ describe('request parsing', () => {
             status: 'to_watch', watchedOn: null, progress: null,
         })
         expect(parseWatchState({ status: 'later' })).toBeNull()
+        const againAt = '2026-12-25T10:00:00.000Z'
+        expect(parseWatchState({ status: 'watched', againAt })).toMatchObject({ againAt })
+        expect(parseWatchState({ status: 'to_watch', againAt })).not.toHaveProperty('againAt')
+        expect(parseWatchState({ status: 'watched', againAt: 'soon' })).toBeNull()
         expect(parseWatchState({ status: 'watched', watchedOn: '2026-02-31' })).toBeNull()
         const progress = (over: object) => parseWatchState({ status: 'watching', progress: { season: 1, episode: 2, watched: { 1: [2, 1, 2] }, ...over } })
         expect(progress({})?.progress).toEqual({ season: 1, episode: 2, watched: { 1: [1, 2] } })

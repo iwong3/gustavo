@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { useMemo, useRef, useState } from 'react'
 
 import { pressIconSx, watchColors } from '@/lib/colors'
-import { canEditTitles, listName, sameState, sharedWith } from '@/lib/watch/data'
+import { canEditTitles, listName, sameState, sharedWith, stateOf, withAgain } from '@/lib/watch/data'
 import { withStatus } from '@/lib/watch/progress'
 import type { WatchEntry, WatchItem, WatchList, WatchState } from '@/lib/watch/types'
 import { ConfirmDeleteDialog } from 'components/confirm-delete-dialog'
@@ -110,19 +110,18 @@ export default function TitlePage() {
         if (!saved) return
         const before = beforeWatched.current?.slug === slug ? beforeWatched.current.entries : null
         beforeWatched.current = null
-        const { status, watchedOn, progress } = saved
         if (!before) update({ entry: saved, state: withStatus(item, 'to_watch', null) })
         for (const now of before ? entries.filter((e) => editable.some((l) => l.id === e.listId)) : []) {
             const old = before?.find((e) => e.listId === now.listId)
             if (!old && now.listId === saved.listId) remove(now)
             else if (old && !sameState(old, now)) {
-                update({ entry: now, state: { status: old.status, watchedOn: old.watchedOn, progress: old.progress }, onlyHere: true })
+                update({ entry: now, state: stateOf(old), onlyHere: true })
             }
         }
         // Saving puts it (back) on the list, whichever way it went
         showToast('Marked not watched', 'success', {
             label: 'Undo',
-            onClick: () => save({ listId: saved.listId, title, state: { status, watchedOn, progress } }),
+            onClick: () => save({ listId: saved.listId, title, state: stateOf(saved) }),
         })
     }
     // Seen it on a list of yours? Then it's watched on the next one too
@@ -139,10 +138,9 @@ export default function TitlePage() {
         const entry = entries.find((e) => e.listId === from?.id)
         if (!from || !entry) return
         remove(entry)
-        const { status, watchedOn, progress } = entry
         showToast(`Removed from ${listName(from)}`, 'success', {
             label: 'Undo',
-            onClick: () => save({ listId: from.id, title, state: { status, watchedOn, progress } }),
+            onClick: () => save({ listId: from.id, title, state: stateOf(entry) }),
         })
     }
 
@@ -164,6 +162,7 @@ export default function TitlePage() {
                     onList={!list ? 'Watchlist' : sharedWith(list).length ? list.name : listName(list)}
                     onChange={onChange}
                     onUnwatch={onUnwatch}
+                    onAgain={(on) => saved && update({ entry: saved, state: withAgain(saved, on), onlyHere: true })}
                     onRemove={onRemove}
                     onRate={(rating) => rate({ title, rating })}
                     onAddTo={onAddTo}

@@ -6,7 +6,7 @@
 import { Pool, type PoolClient } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { canDeleteList, groupLists, homeList, itemsByList, listName, withoutTitle, withRating, withState, withTitle } from '../lib/watch/data'
+import { canDeleteList, groupLists, homeList, itemsByList, listName, onWatchlist, withAgain, withoutTitle, withRating, withState, withTitle } from '../lib/watch/data'
 import {
     addTitle, createList, deleteList, fetchWatchData, pinList, removeTitle, setRating, setTitleState, updateList,
 } from '../lib/watch/lists'
@@ -73,6 +73,18 @@ describe('list rules (client)', () => {
         expect(statuses(withState(watched, '1', 'movie-9', TO_WATCH))).toEqual({ 1: 'to_watch', 2: 'watched', 3: 'to_watch', 4: 'to_watch' })
         expect(statuses(withState(everywhere, '1', 'movie-9', WATCHED, true))[2]).toBe('to_watch')
         expect(statuses(withoutTitle(watched, '1', 'movie-9'))).toEqual({ 2: 'watched', 3: 'to_watch', 4: 'to_watch' })
+    })
+
+    it('puts something seen back on one watchlist, still watched as before', () => {
+        const watched = withState(everywhere, '1', 'movie-9', WATCHED)
+        const again = withState(watched, '1', 'movie-9', withAgain(WATCHED, true), true)
+        const on = (d: WatchData, id: string) => d.entries.find((e) => e.listId === id && e.slug === 'movie-9')!
+        expect(on(again, '1')).toMatchObject(WATCHED)
+        expect([on(again, '1'), on(again, '2')].map(onWatchlist)).toEqual([true, false])
+        // A new date from another list reaches it without taking it off
+        const dated = withState(again, '2', 'movie-9', { ...WATCHED, watchedOn: '2026-12-01' })
+        expect(on(dated, '1')).toMatchObject({ watchedOn: '2026-12-01', againAt: on(again, '1').againAt })
+        expect(onWatchlist(on(withState(again, '1', 'movie-9', withAgain(WATCHED, false), true), '1'))).toBe(false)
     })
 
     it('shows your rating on every list, and keeps rows that did not change', () => {
@@ -168,6 +180,20 @@ describe('list rules (SQL)', () => {
         expect(await entry(user.editor, viewOnly)).toMatchObject(TO_WATCH)
         await setTitleState(db, user.editor, item, TO_WATCH, false)
         expect(await entry(user.editor, b)).toMatchObject(WATCHED)
+    })
+
+    it('saves something seen as wanted again, on that list only', async () => {
+        const [a, b] = [await shared(), await createList(db, user.owner, input())]
+        const item = (await addTitle(db, user.owner, a, titleId, WATCHED))!
+        const other = (await addTitle(db, user.owner, b, titleId, WATCHED))!
+        const again = withAgain(WATCHED, true)
+        await setTitleState(db, user.owner, item, again, true)
+        expect(await entry(user.owner, a)).toMatchObject(again)
+        expect((await entry(user.owner, b))?.againAt).toBeNull()
+        await setTitleState(db, user.owner, other, { ...WATCHED, watchedOn: '2026-12-01' }, false)
+        expect(await entry(user.owner, a)).toMatchObject({ ...again, watchedOn: '2026-12-01' })
+        await setTitleState(db, user.owner, item, TO_WATCH, true)
+        expect((await entry(user.owner, a))?.againAt).toBeNull()
     })
 
     it('keeps exactly which episodes were watched, on every list', async () => {

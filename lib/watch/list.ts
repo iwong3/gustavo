@@ -1,6 +1,7 @@
 // List filtering, grouping and the short lines of text on Watch rows. Pure;
 // tests/watch.test.ts.
 
+import { onWatchlist } from './data'
 import { isAllSeen, nextEpisode, seasonUnderway, totalEpisodes, watchedCount, watchedInSeason } from './progress'
 import { plainestName, serviceKey } from './services'
 import type { MediaTitle, MediaType, WatchItem, WatchRating } from './types'
@@ -8,7 +9,8 @@ import type { MediaTitle, MediaType, WatchItem, WatchRating } from './types'
 /** In the middle of a season. Shows only: a movie is watched or it isn't (older
  *  saves can still say 'watching' — they count as To watch). */
 export const isWatching = (i: WatchItem) => i.status === 'watching' && i.title.mediaType === 'tv'
-export const isToWatch = (i: WatchItem) => i.status !== 'watched' && !isWatching(i)
+/** Also what's been watched and is wanted again. */
+export const isToWatch = (i: WatchItem) => onWatchlist(i) && !isWatching(i)
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -103,10 +105,13 @@ function sortBy(items: WatchItem[], sort: Exclude<WatchedSort, 'date'>, dir: Sor
     })
 }
 
-/** `items` as they're saved: newest first. */
+/** `items` as they're saved: newest first. Something seen counts from when it
+ *  was put back. */
 export function sortToWatch(items: WatchItem[], sort: ToWatchSort, dir: SortDir = sortStart(sort)): WatchItem[] {
     if (sort !== 'added') return sortBy(items, sort, dir)
-    return dir === 'desc' ? items : [...items].reverse()
+    const addedAt = (i: WatchItem) => i.againAt ?? i.createdAt
+    const newest = [...items].sort((a, b) => addedAt(b).localeCompare(addedAt(a)))
+    return dir === 'desc' ? newest : newest.reverse()
 }
 
 /** No date goes last too. Ties: latest watched first. */

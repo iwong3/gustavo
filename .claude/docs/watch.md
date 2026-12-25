@@ -49,6 +49,12 @@ Games, so pages and data don't depend on it.
 - **Marking watched** spreads to your other lists with that title (the ones you
   can edit), but only a movie or a whole show (`reachesOtherLists`): part of one
   would overwrite a list that's further along. Any other change, and Undo (`onlyHere`), stays on one list.
+- **Seen it, want it again** (`againAt`, `watch_again_at`): something watched can go back on the
+  watchlist. It's then on both sides, its date and rating untouched; no rewatch is ever dated.
+  It's each list's own: watched, spreading, neither sets nor clears it on another. Any other
+  status clears it. "Watch again" on the title page turns it on and off; so does Add in
+  search on the Watchlist side, where a list's checkbox means its watchlist (`onWatchlist`)
+  and unticking a seen title keeps it in Watched.
 - **A Watchlist's name is by whose it is** (`listName`): run by several people
   (owner + anyone who can edit) it's "Watchlist (Ivan & Jenny)" to everyone,
   shown in the header as "Watch" + their faces (`sharedWith`). Otherwise yours is

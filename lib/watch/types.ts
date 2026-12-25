@@ -60,6 +60,9 @@ export type WatchState = {
     /** YYYY-MM-DD */
     watchedOn: string | null
     progress: Progress
+    /** Watched, but back on the watchlist since then (ISO time): it's on both
+     *  sides. This list's own; no rewatch is ever dated. */
+    againAt?: string | null
 }
 
 export const LIST_ROLES = ['owner', 'admin', 'editor', 'viewer'] as const

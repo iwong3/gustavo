@@ -31,13 +31,16 @@ function parseProgress(v: unknown): Progress {
     return clean[season]?.includes(episode) ? { season, episode, watched: clean } : null
 }
 
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
+
 /** The whole state, or null when any part of it isn't valid. */
 export function parseWatchState(body: unknown): WatchState | null {
     if (!body || typeof body !== 'object') return null
-    const { status, watchedOn = null, progress = null } = body as Record<string, unknown>
+    const { status, watchedOn = null, progress = null, againAt = null } = body as Record<string, unknown>
     if (!WATCH_STATUSES.includes(status as WatchStatus)) return null
     if (watchedOn !== null && !isDate(watchedOn)) return null
-    const state = { status: status as WatchStatus, watchedOn }
+    if (againAt !== null && (typeof againAt !== 'string' || !ISO_TIME.test(againAt) || Number.isNaN(Date.parse(againAt)))) return null
+    const state = { status: status as WatchStatus, watchedOn, ...(status === 'watched' && againAt && { againAt }) }
     if (progress === null) return { ...state, progress: null }
     const parsed = parseProgress(progress)
     return parsed && { ...state, progress: parsed }

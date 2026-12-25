@@ -116,10 +116,18 @@ export function yourEntries(data: WatchData): Map<string, WatchEntry[]> {
 
 // ── Optimistic changes (the API does the same: lib/watch/lists.ts) ──
 
-const stateOf = ({ status, watchedOn, progress }: WatchState): WatchState => ({ status, watchedOn, progress })
+export const stateOf = ({ status, watchedOn, progress, againAt }: WatchState): WatchState =>
+    ({ status, watchedOn, progress, againAt: againAt ?? null })
+
+/** Still to watch, or seen and wanted again. */
+export const onWatchlist = (s: Pick<WatchState, 'status' | 'againAt'>) => s.status !== 'watched' || !!s.againAt
+
+/** Something watched, put back on the watchlist or taken off it. */
+export const withAgain = (state: WatchState, on: boolean): WatchState =>
+    ({ ...stateOf(state), againAt: on ? new Date().toISOString() : null })
 
 export const sameState = (a: WatchState, b: WatchState) =>
-    a.status === b.status && a.watchedOn === b.watchedOn &&
+    a.status === b.status && a.watchedOn === b.watchedOn && (a.againAt ?? null) === (b.againAt ?? null) &&
     a.progress?.season === b.progress?.season && a.progress?.episode === b.progress?.episode &&
     // Season keys always come out in number order, and episodes are kept sorted
     JSON.stringify(a.progress?.watched) === JSON.stringify(b.progress?.watched)
@@ -135,11 +143,12 @@ export function withState(data: WatchData, listId: string, slug: string, state: 
     const spread = !onlyHere && reachesOtherLists(state, data.titles[slug])
     return {
         ...data,
-        entries: data.entries.map((e) =>
-            e.slug === slug && (e.listId === listId || (spread && editable.has(e.listId))) && !sameState(e, state)
-                ? { ...e, ...stateOf(state) }
-                : e
-        ),
+        entries: data.entries.map((e) => {
+            if (e.slug !== slug || (e.listId !== listId && !(spread && editable.has(e.listId)))) return e
+            // Wanting it again is each list's own
+            const next = e.listId === listId ? stateOf(state) : { ...stateOf(state), againAt: e.againAt }
+            return sameState(e, next) ? e : { ...e, ...next }
+        }),
     }
 }
 

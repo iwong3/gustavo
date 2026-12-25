@@ -16,7 +16,7 @@ import type { ListInput, ListRole, WatchData, WatchEntry, WatchRating, WatchStat
 type Queryable = Pick<PoolClient, 'query'>
 
 const ENTRY_COLUMNS = `i.id, i.list_id, i.status, to_char(i.watched_on, 'YYYY-MM-DD') AS watched_on,
-    i.progress_season, i.progress_episode, i.watched_episodes, i.created_at`
+    i.progress_season, i.progress_episode, i.watched_episodes, i.watch_again_at, i.created_at`
 
 const EDIT_ROLES = `('owner', 'admin', 'editor')`
 
@@ -31,6 +31,7 @@ const mapEntry = (r: any, slug: string): WatchEntry => ({
         r.progress_season !== null && r.progress_episode !== null && r.watched_episodes !== null
             ? { season: r.progress_season, episode: r.progress_episode, watched: r.watched_episodes }
             : null,
+    againAt: r.watch_again_at && new Date(r.watch_again_at).toISOString(),
     createdAt: new Date(r.created_at).toISOString(),
 })
 
@@ -151,8 +152,12 @@ const stateValues = ({ status, watchedOn, progress: p }: WatchState) => [
     status, watchedOn, p?.season ?? null, p?.episode ?? null, p && JSON.stringify(p.watched),
 ]
 
+/** Only something watched can be wanted again. */
+const againValue = ({ status, againAt }: WatchState) => (status === 'watched' && againAt) || null
+
 /** A title is watched once, with one date: put it on the other lists this
- *  person can edit too, unless it's only part of a show. */
+ *  person can edit too, unless it's only part of a show. Wanting it again
+ *  stays each list's own. */
 async function spreadWatched(client: Queryable, userId: number, titleId: string, state: WatchState) {
     const { rows } = await client.query(`SELECT ${TITLE_COLUMNS} FROM media_titles t WHERE t.id = $1`, [titleId])
     if (!reachesOtherLists(state, mapTitle(rows[0]))) return
@@ -177,16 +182,17 @@ export async function addTitle(
     if (!access || !canEditTitles(access.role)) return null
     const res = await client.query(
         `INSERT INTO watchlist_items
-            (list_id, title_id, added_by, status, watched_on, progress_season, progress_episode, watched_episodes)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            (list_id, title_id, added_by, status, watched_on, progress_season, progress_episode, watched_episodes, watch_again_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (list_id, title_id) WHERE deleted_at IS NULL DO UPDATE SET
             status = EXCLUDED.status,
             watched_on = EXCLUDED.watched_on,
             progress_season = EXCLUDED.progress_season,
             progress_episode = EXCLUDED.progress_episode,
-            watched_episodes = EXCLUDED.watched_episodes
+            watched_episodes = EXCLUDED.watched_episodes,
+            watch_again_at = EXCLUDED.watch_again_at
          RETURNING id`,
-        [listId, titleId, userId, ...stateValues(state)]
+        [listId, titleId, userId, ...stateValues(state), againValue(state)]
     )
     if (state.status === 'watched') await spreadWatched(client, userId, titleId, state)
     return String(res.rows[0].id)
@@ -214,9 +220,10 @@ export async function setTitleState(
 ): Promise<boolean> {
     const res = await client.query(
         `UPDATE watchlist_items i
-         SET status = $3, watched_on = $4, progress_season = $5, progress_episode = $6, watched_episodes = $7
+         SET status = $3, watched_on = $4, progress_season = $5, progress_episode = $6, watched_episodes = $7,
+             watch_again_at = $8
          WHERE ${MAY_EDIT_ITEM} RETURNING i.title_id`,
-        [itemId, userId, ...stateValues(state)]
+        [itemId, userId, ...stateValues(state), againValue(state)]
     )
     if (!res.rows[0]) return false
     if (state.status === 'watched' && !onlyHere) await spreadWatched(client, userId, res.rows[0].title_id, state)
