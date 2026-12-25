@@ -48,6 +48,15 @@ export const theme = createTheme({
                 },
             },
         },
+        MuiDialog: {
+            styleOverrides: {
+                // Centered in what's clear of the notch, home bar and Duo strip
+                container: {
+                    boxSizing: 'border-box',
+                    padding: 'var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)',
+                },
+            },
+        },
         MuiFab: {
             styleOverrides: {
                 root: {

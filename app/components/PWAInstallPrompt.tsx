@@ -147,9 +147,9 @@ export default function PWAInstallPrompt() {
                 .pwa-install-prompt {
                     position: fixed;
                     /* above the bottom dock — DOCK_SPACE (lib/bottom-dock.ts) + 12px */
-                    bottom: calc(60px + max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px)) + 12px);
-                    left: 20px;
-                    right: 20px;
+                    bottom: calc(60px + max(10px, calc(var(--safe-bottom) - 14px)) + 12px);
+                    left: calc(var(--safe-left) + 20px);
+                    right: calc(var(--safe-right) + 20px);
                     z-index: 1000;
                     pointer-events: none;
                 }
@@ -254,7 +254,7 @@ export default function PWAInstallPrompt() {
                     align-items: center;
                     justify-content: center;
                     z-index: 1001;
-                    padding: 20px;
+                    padding: calc(var(--safe-top) + 20px) calc(var(--safe-right) + 20px) calc(var(--safe-bottom) + 20px) calc(var(--safe-left) + 20px);
                 }
 
                 .pwa-ios-modal {

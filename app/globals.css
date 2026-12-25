@@ -1,3 +1,13 @@
+/* What the phone keeps for itself at each edge (notch, home bar, the iPhone
+   Duo's side strip): the app paints under it, controls stay out of it.
+   Always read these, never env() directly, so a test can set them. */
+:root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+}
+
 body {
     margin: 0;
     font-family: var(--font-roboto), Roboto, sans-serif;

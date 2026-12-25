@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { cardSx, colors, pressTextSx } from '@/lib/colors'
+import { safeSide } from '@/lib/layout'
 import type { WatchRating } from '@/lib/watch/types'
 
 import { plainButtonSx, RatingCells, studLineSx } from './watch-bits'
@@ -75,8 +76,8 @@ export function RatePrompt({ askKey, onClose, ...bar }: {
         <Box
             sx={{
                 position: 'fixed',
-                left: 16,
-                right: 16,
+                left: safeSide('left', 16),
+                right: safeSide('right', 16),
                 bottom: `calc(${DOCK_SPACE} + 12px)`,
                 maxWidth: 450,
                 marginX: 'auto',

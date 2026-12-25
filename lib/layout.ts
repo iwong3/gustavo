@@ -15,16 +15,25 @@ export const APP_MAX_WIDTH = 520
  */
 export const FAB_INSET = 24
 
+/** `px` in from the screen's side, clear of what the phone keeps there. For
+ *  the left/right of fixed UI. */
+export const safeSide = (side: 'left' | 'right', px = 0) => `calc(var(--safe-${side}) + ${px}px)`
+
 /**
- * Horizontal padding that centers a full-width element's content in the
- * APP_MAX_WIDTH column, plus `inset` px of edge padding inside the column.
- * Use as `paddingX`/`paddingInline` on viewport-wide `position: fixed` boxes
- * (#main-scroll, header, bottom bars): percentage padding resolves against
- * the containing block's width, which for a fixed element is the viewport.
+ * Side padding that centers a full-width element's content in the
+ * APP_MAX_WIDTH column, plus `inset` px of edge padding inside the column,
+ * clear of the phone's own edges (the Duo's strip is on one side only, so the
+ * two sides differ). Spread it on viewport-wide `position: fixed` boxes
+ * (#main-scroll, header): percentage padding resolves against the containing
+ * block's width, which for a fixed element is the viewport.
  * Padding (not a max-width wrapper) keeps children as direct children of the
  * scroller, so their `height/minHeight: 100%` and `position: sticky` still
  * resolve against #main-scroll, and the scrollbar stays at the screen edge.
  */
-export function columnPaddingX(inset = 0): string {
-    return `max(${inset}px, calc((100% - ${APP_MAX_WIDTH}px) / 2 + ${inset}px))`
+export function columnPaddingSx(inset = 0) {
+    const gutter = `max(0px, (100% - var(--safe-left) - var(--safe-right) - ${APP_MAX_WIDTH}px) / 2)`
+    return {
+        paddingLeft: `calc(var(--safe-left) + ${gutter} + ${inset}px)`,
+        paddingRight: `calc(var(--safe-right) + ${gutter} + ${inset}px)`,
+    }
 }

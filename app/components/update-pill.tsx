@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors, pressIconSx } from '@/lib/colors'
+import { safeSide } from '@/lib/layout'
 
 // Taps pass through for this long after the pill appears, so one that pops up
 // under your finger mid-tap doesn't take the tap (same as ToastHost)
@@ -41,8 +42,8 @@ export function UpdatePill({
         <Box
             sx={{
                 position: 'fixed',
-                left: 0,
-                right: 0,
+                left: safeSide('left'),
+                right: safeSide('right'),
                 bottom: `calc(${DOCK_SPACE} + 12px)`,
                 zIndex: 1400,
                 display: 'flex',
