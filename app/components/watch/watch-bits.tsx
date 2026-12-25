@@ -42,6 +42,7 @@ export const roundSx = (on: boolean) => ({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    color: colors.primaryBlack,
     ...hardShadow,
     borderRadius: '50%',
     background: on ? BRASS_PLATE : colors.primaryWhite,
@@ -108,6 +109,17 @@ export function Ticket({ href, title, aside, action, below, children }: {
     )
 }
 
+/** A cream playbill on the dark wall: what a form is on. */
+export const playbillSx = {
+    ...cardSx,
+    ...studLineSx,
+    backgroundColor: '#fdf3d7',
+    boxSizing: 'border-box',
+    width: 'calc(100% - 32px)',
+    maxWidth: 418,
+    marginY: 2,
+} as const
+
 /** Tickets one under another. */
 export const ticketListSx = { display: 'flex', flexDirection: 'column', gap: 1.25 } as const
 
@@ -172,7 +184,7 @@ export function Poster({ title, width, look }: {
 }
 
 /** IMDb and Rotten Tomatoes, whichever exist; nothing when neither does. */
-export function Scores({ title, small = false, color = colors.primaryBlack }: { title: MediaTitle; small?: boolean; color?: string }) {
+export function Scores({ title, small = false, color = `var(--watch-ink, ${colors.primaryBlack})` }: { title: MediaTitle; small?: boolean; color?: string }) {
     const { imdbRating, rtScore } = title
     if (imdbRating === null && rtScore === null) return null
     const scoreSx = { display: 'flex', alignItems: 'center', gap: small ? '3px' : 0.5 } as const
@@ -192,7 +204,7 @@ export function RatingsLine({ title, children }: { title: MediaTitle; children?:
     return (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 7px', minHeight: 22 }}>
             <Scores title={title} />
-            {scored && children && <Box aria-hidden sx={{ width: '1px', height: 16, backgroundColor: colors.primaryBrown, opacity: 0.4 }} />}
+            {scored && children && <Box aria-hidden sx={{ width: '1px', height: 16, backgroundColor: `var(--watch-soft, ${colors.primaryBrown})`, opacity: 0.4 }} />}
             {children}
         </Box>
     )
@@ -318,10 +330,10 @@ export function Chip({ on, onClick, label, children }: {
 export function SectionHead({ title, right }: { title: string; right?: string }) {
     return (
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Box component="h2" sx={{ margin: 0, fontFamily: limelight.style.fontFamily, fontSize: 17, fontWeight: 400, lineHeight: 1.2, color: watchColors.sign }}>
+            <Box component="h2" sx={{ margin: 0, fontFamily: limelight.style.fontFamily, fontSize: 17, fontWeight: 400, lineHeight: 1.2, color: watchColors.signName }}>
                 {title}
             </Box>
-            {right && <Box sx={{ fontSize: 13, color: colors.primaryBrown }}>{right}</Box>}
+            {right && <Box sx={{ fontSize: 13, color: watchColors.wallSoft }}>{right}</Box>}
         </Box>
     )
 }
@@ -329,7 +341,7 @@ export function SectionHead({ title, right }: { title: string; right?: string })
 /** An empty side: one line, plus an optional way forward. */
 export function EmptyNote({ children }: { children: ReactNode }) {
     return (
-        <Box sx={{ paddingY: 3, textAlign: 'center', fontSize: 14, color: colors.primaryBrown }}>
+        <Box sx={{ paddingY: 3, textAlign: 'center', fontSize: 14, color: watchColors.wallText }}>
             {children}
         </Box>
     )
@@ -386,6 +398,7 @@ export function CheckBox({ state }: { state: 'on' | 'some' | 'off' }) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                color: colors.primaryBlack,
                 border: HAIRLINE,
                 borderRadius: '4px',
                 background: state === 'off' ? colors.primaryWhite : BRASS_PLATE,

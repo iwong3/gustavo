@@ -14,6 +14,7 @@ import { ConfirmDeleteDialog } from 'components/confirm-delete-dialog'
 import { GoneState } from 'components/gone-state'
 import { FormSkeleton } from 'components/skeleton/form-skeleton'
 import { ListForm } from 'components/watch/list-form'
+import { playbillSx } from 'components/watch/watch-bits'
 import { useExitTo } from 'hooks/use-exit-to'
 import { useWatchlist } from 'hooks/use-watchlist'
 import { deleteWatchList } from 'utils/api'
@@ -32,7 +33,7 @@ export default function EditWatchListPage() {
     }
     const deletion = useMutation({ mutationFn: () => deleteWatchList(listId), onSuccess: leave })
 
-    if (isPending) return <FormSkeleton fields={['field', { block: 132 }, 'field', { block: 120 }]} />
+    if (isPending) return <Box sx={playbillSx}><FormSkeleton fields={['field', { block: 132 }, 'field', { block: 120 }]} /></Box>
     // While leaving after a delete, the list is already gone
     if (deletion.isSuccess || (deletion.isPending && !list)) return null
     if (!list || !canManageList(list.role)) {
@@ -44,7 +45,7 @@ export default function EditWatchListPage() {
         )
     }
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 450 }}>
+        <Box sx={playbillSx}>
             <ListForm
                 key={list.id}
                 list={list}

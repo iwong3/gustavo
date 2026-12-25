@@ -13,6 +13,7 @@ import { useState } from 'react'
 
 import { colors } from '@/lib/colors'
 import { DockTabBar, type DockTab } from 'components/dock-tab-bar'
+import { roomBackground } from 'components/watch/room'
 import { UpdatePill } from 'components/update-pill'
 
 import { GalleryPage, Specimen, SpecimenGroup } from '../gallery-ui'
@@ -38,7 +39,7 @@ function Stage({ tabs, sign }: { tabs: DockTab[]; sign?: boolean }) {
                 position: 'relative',
                 transform: 'translateZ(0)',
                 height: 96,
-                backgroundColor: colors.secondaryYellow,
+                background: sign ? roomBackground(700) : colors.secondaryYellow,
             }}>
             <DockTabBar
                 tabs={tabs}

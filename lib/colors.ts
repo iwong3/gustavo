@@ -118,6 +118,11 @@ export const watchColors = {
     brassEdge: '#a87229',
     /** A sign's name, lit. */
     signName: '#ffe9bd',
+    /** Text straight on Watch's dark walls, and its quieter kind. */
+    wallText: '#fff3dc',
+    wallSoft: '#e6c9ae',
+    /** The dock's tabs away from its lamp. */
+    dockName: '#e6bfa3',
     /** Lettering on a sign that isn't lit. */
     unlit: '#9a8f80',
     film: '#2b1d12',

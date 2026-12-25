@@ -42,7 +42,7 @@ export type RefineLook = {
     /** Its ✓ is drawn only without a look. */
     check: (checked: boolean) => PartSx
     clear: PartSx
-    /** The line's words, on a dark page. */
+    /** Words straight on the page, when it's dark. */
     ink?: { strong: string; quiet: string }
 }
 
@@ -146,6 +146,7 @@ export function RefineShell({ closing = false, children }: {
     closing?: boolean
     children: ReactNode
 }) {
+    const look = useContext(RefineLookContext)
     return (
         <Box
             sx={{
@@ -156,7 +157,8 @@ export function RefineShell({ closing = false, children }: {
                 // Opaque, matching the page: while closing, the page renders the
                 // rows underneath and this panel fades out OVER them — the fade
                 // is a crossfade to the rows, not a fade to a blank screen.
-                backgroundColor: colors.secondaryYellow,
+                // (Watch's dark pages have no plain colour, and no exit.)
+                backgroundColor: look?.ink ? 'transparent' : colors.secondaryYellow,
                 // Enter slides WITHOUT an opacity ramp: the rows hide the
                 // same frame this appears, so any transparent moment shows the
                 // bare page background as a blank flash — opaque throughout,
@@ -266,7 +268,7 @@ export function SortSection<F extends string>({ options, field, dir, hint, isDef
                         minWidth: 0,
                         fontSize: 12,
                         fontWeight: 600,
-                        color: isDefault ? colors.primaryBrown : colors.primaryBlack,
+                        color: isDefault ? (look?.ink?.quiet ?? colors.primaryBrown) : (look?.ink?.strong ?? colors.primaryBlack),
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -401,7 +403,7 @@ export function RefineSection({
                         textAlign: 'right',
                         fontSize: 12,
                         fontWeight: 600,
-                        color: isSet ? colors.primaryBlack : colors.primaryBrown,
+                        color: isSet ? (look?.ink?.strong ?? colors.primaryBlack) : (look?.ink?.quiet ?? colors.primaryBrown),
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -413,7 +415,7 @@ export function RefineSection({
                     stroke={2.5}
                     style={{
                         flexShrink: 0,
-                        color: colors.primaryBrown,
+                        color: look?.ink?.quiet ?? colors.primaryBrown,
                         transform: open ? 'rotate(180deg)' : 'none',
                         transition: 'transform 120ms cubic-bezier(0.2, 0, 0, 1)',
                     }}

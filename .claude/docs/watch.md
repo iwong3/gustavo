@@ -84,11 +84,21 @@ Games, so pages and data don't depend on it.
 ## Pages
 
 - **The whole app is dressed for Watch on its pages** (`isWatchPath`, `sign-line.ts`):
-  header chip, back button, switch, + and dock are little red signs with a brass
-  line, and whatever's picked or done is a brass plate (`BRASS_PLATE`), never flat
-  yellow. The corner Gus is the brass one from Now showing (`GusMedallion`). The
-  shared parts take it as a prop (`sign` on `DockTabBar` and `SideRail`, `look` on
-  `HeaderTitle`); `PageActionBar` reads the path. The page itself stays cream.
+  search bar, filter button, + and dock are little red signs with a brass
+  line (the dock has a lamp shining on the tab you're on), and whatever's picked or done is a brass plate (`BRASS_PLATE`), never flat
+  yellow. The header chip, back button and switch are plaques (`plaqueSx`: cut corners,
+  a double line, the chip's inner one in the list's color), all as tall as Gus; the switch
+  underlines the side you're on (`DIAMOND_LINE`) and shows the other as an icon.
+  The corner Gus is the brass one from Now showing (`GusMedallion`). The
+  shared parts take it as a prop (`sign` on `DockTabBar`, `signFont` on `SideRail`, `look` on
+  `HeaderTitle`); `PageActionBar` reads the path.
+- **The room** (`room.tsx`): the page is a dark theater, walls with faint fans and
+  two spotlights. It's one fixed layer in the app shell (`Room`), and the header and
+  `#main-scroll` are see-through over it, so it fades in only on the way into Watch.
+  `ROOM` picks how dark it is (`LEVELS`). Text straight on the walls is `wallText` /
+  `wallSoft` (`onWallsSx`); tickets, buttons and forms (`playbillSx`) stay light with
+  black text, so a white button inside `onWallsSx` sets its own color. A page lifted
+  by `SwipeBack` paints its own piece of wall.
 - `/watch` and `/watch/lists/[listId]` are the same screen (`WatchListView`).
   The name in the header opens `/watch/lists` (yours, then other people's; pin,
   edit, + for a new one). The form is `list-form.tsx`; people and roles are

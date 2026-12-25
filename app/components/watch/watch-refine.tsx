@@ -61,7 +61,7 @@ const LOOK: RefineLook = {
         lineHeight: 1,
         letterSpacing: '0.02em',
         textTransform: 'none',
-        color: watchColors.sign,
+        color: watchColors.signName,
     },
     sort: (active) => ({ height: 40, opacity: 1, ...(active ? litSignSx : studLineSx) }),
     // The rows stay inside the line and its corners
@@ -79,6 +79,7 @@ const LOOK: RefineLook = {
         backgroundColor: checked ? watchColors.sign : colors.primaryWhite,
     }),
     clear: { backgroundColor: watchColors.sign, color: watchColors.signName },
+    ink: { strong: watchColors.wallText, quiet: watchColors.wallSoft },
 }
 
 /** For the line on Coming soon's sign. */

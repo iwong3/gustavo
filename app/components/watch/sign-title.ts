@@ -1,18 +1,19 @@
-/** A Watch page's name in the header (HeaderTitle's `look`): a little sign,
- *  its line in the list's color. */
+/** A Watch page's name in the header (HeaderTitle's `look`): a plaque,
+ *  its inner line in the list's color. */
 import { limelight } from '@/fonts/watch'
 import { watchColors } from '@/lib/colors'
 
-import { signSx } from './sign-line'
+import { plaqueSx } from './sign-line'
 
-export const signTitle = (line: string = watchColors.tint) => ({
+export const signTitle = (line?: string) => ({
     ink: watchColors.signName,
-    chip: { ...signSx(line), height: 34, boxSizing: 'border-box', px: '11px', gap: '6px' },
+    chip: { ...plaqueSx(line), px: '13px', gap: '8px' },
     text: {
         fontFamily: limelight.style.fontFamily,
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: 400,
         letterSpacing: 0,
+        textTransform: 'none',
         lineHeight: 1.2,
     },
 } as const)

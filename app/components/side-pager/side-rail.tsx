@@ -16,7 +16,7 @@ import type { Icon } from '@tabler/icons-react'
 import { useEffect, useRef } from 'react'
 
 import { colors, hardShadow, pressShadowSx, watchColors } from '@/lib/colors'
-import { BRASS_PLATE, littleSignSx, stepped } from 'components/watch/sign-line'
+import { DIAMOND_LINE, plaqueSx } from 'components/watch/sign-line'
 
 import type { SidePagerStore } from './side-pager-store'
 
@@ -30,15 +30,17 @@ export function SideRail<S extends string>({
     store,
     cells,
     ariaLabel,
-    sign = false,
+    signFont,
 }: {
     store: SidePagerStore<S>
     /** The two sides, left then right (the pager's order). */
     cells: readonly [RailCell<S>, RailCell<S>]
     ariaLabel: string
-    /** Watch's: a little red sign, a brass plate on the side you're on. */
-    sign?: boolean
+    /** Watch's lettering: the switch is a red plaque, a brass line under the
+     *  name of the side you're on, and the other side just its icon. */
+    signFont?: string
 }) {
+    const sign = signFont !== undefined
     const side = store((st) => st.side) ?? cells[0].side
     const setSide = store((st) => st.setSide)
     const rootRef = useRef<HTMLDivElement>(null)
@@ -78,7 +80,7 @@ export function SideRail<S extends string>({
                 // The active fill runs to the border — no inner ring of white
                 'overflow': 'hidden',
                 'backgroundColor': colors.primaryWhite,
-                ...(sign && { ...littleSignSx, borderRadius: '4px' }),
+                ...(sign && { ...plaqueSx(), paddingX: '6px', marginLeft: '14px' }),
                 'cursor': 'pointer',
                 // A tap anywhere flips sides, so the whole pill sinks into its shadow
                 ...pressShadowSx,
@@ -102,14 +104,12 @@ export function SideRail<S extends string>({
                             'position': 'relative',
                             'display': 'flex',
                             'alignItems': 'center',
-                            'paddingX': sign ? '10px' : '9px',
+                            'paddingX': sign ? '7px' : '9px',
                             'border': 'none',
                             'borderRadius': 999,
                             'background': 'none',
                             'cursor': 'pointer',
-                            'color': sign
-                                ? `color-mix(in srgb, ${colors.primaryBlack} calc(100% * ${k}), ${watchColors.signName})`
-                                : colors.primaryBlack,
+                            'color': sign ? watchColors.signName : colors.primaryBlack,
                             // The fill: fades in as its side arrives
                             '&::before': {
                                 content: '""',
@@ -119,12 +119,21 @@ export function SideRail<S extends string>({
                                 backgroundColor: colors.primaryYellow,
                                 opacity: k,
                                 transition: `opacity ${EASE}`,
-                                ...(sign && { inset: '5px', borderRadius: 0, background: BRASS_PLATE, clipPath: stepped(4) }),
+                                ...(sign && { inset: 'auto 7px 6px', height: 7, borderRadius: 0, background: DIAMOND_LINE }),
                             },
                             '& > *': { position: 'relative' },
-                            '& svg': { opacity: sign ? 1 : `calc(0.45 + 0.55 * ${k})`, transition: `opacity ${EASE}` },
+                            '& svg': sign
+                                // The name takes the icon's place, one mostly gone before the other shows
+                                ? {
+                                    flexShrink: 0,
+                                    color: watchColors.dockName,
+                                    opacity: `calc(1 - 1.7 * ${k})`,
+                                    marginRight: `calc(${k} * -17px)`,
+                                    transition: `opacity ${EASE}, margin-right ${EASE}`,
+                                }
+                                : { opacity: `calc(0.45 + 0.55 * ${k})`, transition: `opacity ${EASE}` },
                         }}>
-                        <Icon size={15} stroke={2.2} />
+                        <Icon size={sign ? 17 : 15} stroke={sign ? 2 : 2.2} />
                         <Box
                             component="span"
                             data-rail-label
@@ -133,14 +142,24 @@ export function SideRail<S extends string>({
                                 overflow: 'hidden',
                                 whiteSpace: 'nowrap',
                                 maxWidth: `calc(${k} * var(--w, 48px))`,
-                                marginLeft: `calc(${k} * 5px)`,
+                                marginLeft: sign ? 0 : `calc(${k} * 5px)`,
                                 opacity: k,
                                 fontSize: 10,
                                 fontWeight: 800,
-                                letterSpacing: sign ? '0.06em' : '0.12em',
-                                ...(sign && { fontFamily: 'var(--font-roboto), Roboto, sans-serif' }),
+                                letterSpacing: '0.12em',
                                 textTransform: 'uppercase',
                                 lineHeight: 1,
+                                ...(sign && {
+                                    fontFamily: signFont,
+                                    opacity: `calc(1.7 * ${k} - 0.7)`,
+                                    fontSize: 13,
+                                    fontWeight: 400,
+                                    letterSpacing: 0,
+                                    textTransform: 'none',
+                                    lineHeight: 1.3,
+                                    // Room for the line under it
+                                    paddingBottom: '5px',
+                                }),
                                 transition: `max-width ${EASE}, margin-left ${EASE}, opacity ${EASE}`,
                             }}>
                             {label}

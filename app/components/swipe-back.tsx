@@ -27,6 +27,8 @@ import { createPortal } from 'react-dom'
 import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors } from '@/lib/colors'
 import { columnPaddingX } from '@/lib/layout'
+import { roomBackground } from 'components/watch/room'
+import { isWatchPath } from 'components/watch/sign-line'
 import { sidewaysScroller } from 'utils/sideways-scroller'
 
 /** The system's own back swipe starts within this of the left edge. */
@@ -73,9 +75,12 @@ export function SwipeBack({ pathname, onBack }: { pathname: string; onBack: () =
     const dimRef = useRef<HTMLDivElement>(null)
     /** Puts the page back in place at once. */
     const resetRef = useRef<() => void>(() => {})
+    const onWatch = isWatchPath(pathname)
+    const onWatchRef = useRef(onWatch)
     const onBackRef = useRef(onBack)
     useEffect(() => {
         onBackRef.current = onBack
+        onWatchRef.current = onWatch
     })
 
     // The next page renders into the boxes that slid away: put them back in the
@@ -120,8 +125,11 @@ export function SwipeBack({ pathname, onBack }: { pathname: string; onBack: () =
             for (const el of page) {
                 // Over the page behind, with a hard edge down its left side
                 if (el === area) el.style.zIndex = '3'
-                if (el.dataset.swipePage === 'edge')
+                if (el.dataset.swipePage === 'edge') {
                     el.style.boxShadow = `-1px 0 0 ${colors.primaryBlack}`
+                    // On Watch the walls are behind the page: it takes its piece along
+                    if (onWatchRef.current) el.style.background = roomBackground(el.getBoundingClientRect().top)
+                }
             }
             behind.style.visibility = 'visible'
         }
@@ -132,6 +140,7 @@ export function SwipeBack({ pathname, onBack }: { pathname: string; onBack: () =
                 el.style.transform = ''
                 el.style.zIndex = ''
                 el.style.boxShadow = ''
+                el.style.background = ''
             }
             page = []
             behind.style.visibility = 'hidden'
@@ -268,6 +277,7 @@ export function SwipeBack({ pathname, onBack }: { pathname: string; onBack: () =
                 paddingTop: 'env(safe-area-inset-top, 0px)',
                 paddingX: columnPaddingX(16),
                 backgroundColor: colors.secondaryYellow,
+                ...(onWatch && { background: roomBackground(), '& > div > div': { opacity: 0.18 } }),
             }}>
             <Box sx={{ height: 56, display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <Box sx={{ ...outlineSx, width: 34, height: 34 }} />

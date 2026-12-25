@@ -36,7 +36,8 @@ import { SwipeBack } from 'components/swipe-back'
 import { HomeSideRail } from 'components/home/home-side-rail'
 import { TripHeaderControls } from 'components/trip-header-controls'
 import { TripsListHeaderControls } from 'components/trips-page/trips-list-header-controls'
-import { isWatchPath, littleSignSx, signFabSx } from 'components/watch/sign-line'
+import { isWatchPath, PLAQUE_HEIGHT, plaqueSx, signFabSx } from 'components/watch/sign-line'
+import { Room, ROOM } from 'components/watch/room'
 import { GusMedallion } from 'components/watch/sign-top'
 import { WatchSideRail } from 'components/watch/watch-side-rail'
 import { useResetWatchSide } from 'components/watch/watch-view-store'
@@ -101,6 +102,7 @@ const FAB_CLEARANCE = '64px'
 
 function MainScroll({ children }: { children: React.ReactNode }) {
     const fabShown = useFabClick() !== null
+    const onWatch = isWatchPath(usePathname())
     return (
         <Box
             id="main-scroll"
@@ -129,6 +131,8 @@ function MainScroll({ children }: { children: React.ReactNode }) {
                 // transparent fixed scroller invites a wrong
                 // (gray) sample. Same color → no visual change.
                 backgroundColor: colors.secondaryYellow,
+                // Watch's room shows through, and this scrolls over it
+                ...(onWatch && { backgroundColor: 'transparent', zIndex: 1, scrollbarColor: `${watchColors.brassEdge} transparent` }),
                 display: 'flex',
                 justifyContent: 'center',
                 alignItems: 'flex-start',
@@ -268,7 +272,7 @@ function HeaderCornerButton({ pathname }: { pathname: string }) {
                     boxShadow: 'none',
                     transform: 'translate(2px, 2px)',
                 },
-                ...(isWatchPath(pathname) && { ...littleSignSx, color: watchColors.signName }),
+                ...(isWatchPath(pathname) && { ...plaqueSx(), width: PLAQUE_HEIGHT, color: watchColors.signName }),
             }}>
             <IconArrowLeft
                 size={18}
@@ -337,6 +341,7 @@ export default function AppShell({
     // Removed from the allowlist / session expired → sign out + wipe cache
     useAccessGuard()
     const isHome = pathname === '/gustavo'
+    const onWatch = isWatchPath(pathname)
     // Home's greeting lives up here while the page is in compact mode
     const homeCompact = useHomeHeaderStore((st) => st.compact)
     const homeInHeader = isHome && homeCompact
@@ -484,10 +489,11 @@ export default function AppShell({
                     left: 0,
                     right: 0,
                     height: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
-                    backgroundColor: colors.secondaryYellow,
+                    backgroundColor: onWatch ? ROOM.top : colors.secondaryYellow,
                     zIndex: 1,
                 }}
             />
+            <Room on={onWatch} />
         <ClientOnly>
             <FabProvider>
                 <PageActionBarProvider>
@@ -518,7 +524,7 @@ export default function AppShell({
                                 paddingX: columnPaddingX(16),
                                 position: 'fixed',
                                 top: 0,
-                                backgroundColor: colors.secondaryYellow,
+                                backgroundColor: onWatch ? 'transparent' : colors.secondaryYellow,
                                 zIndex: 10,
                             }}>
                             {/* Top-left corner — Gus on tab roots, back arrow
