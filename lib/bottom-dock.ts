@@ -1,5 +1,5 @@
 import { colors } from '@/lib/colors'
-import { APP_MAX_WIDTH } from '@/lib/layout'
+import { APP_MAX_WIDTH, safeSide } from '@/lib/layout'
 
 // ── Bottom dock ─────────────────────────────────────────────────────────────
 // The floating bar at the bottom of the app: the tab bar on tab pages, a
@@ -27,7 +27,7 @@ export const DOCK_INSET = 10
 export const DOCK_RADIUS = 999
 
 /** Gap between the dock's bottom edge and the screen's. */
-export const DOCK_BOTTOM = 'max(10px, calc(env(safe-area-inset-bottom, 0px) - 14px))'
+export const DOCK_BOTTOM = 'max(10px, calc(var(--safe-bottom) - 14px))'
 
 /** Room the dock takes at the bottom of the screen — where #main-scroll ends. */
 export const DOCK_SPACE = `calc(${DOCK_HEIGHT}px + ${DOCK_BOTTOM})`
@@ -35,8 +35,8 @@ export const DOCK_SPACE = `calc(${DOCK_HEIGHT}px + ${DOCK_BOTTOM})`
 /** The dock's own box. Children are flex: 1 items (tabs / action buttons). */
 export const dockShellSx = {
     position: 'fixed',
-    left: DOCK_INSET,
-    right: DOCK_INSET,
+    left: safeSide('left', DOCK_INSET),
+    right: safeSide('right', DOCK_INSET),
     bottom: DOCK_BOTTOM,
     // Inside the app column, keeping the same inset on wide screens
     maxWidth: APP_MAX_WIDTH - 2 * DOCK_INSET,

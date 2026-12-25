@@ -16,7 +16,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors, hardShadow, watchColors } from '@/lib/colors'
-import { FAB_INSET, columnPaddingX } from '@/lib/layout'
+import { columnPaddingSx, FAB_INSET } from '@/lib/layout'
 import { Fab } from '@mui/material'
 import { IconPlus } from '@tabler/icons-react'
 import { ClientOnly } from 'components/client-only'
@@ -53,7 +53,7 @@ function ContentFab() {
             data-swipe-page=""
             sx={{
                 position: 'fixed',
-                top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
+                top: `calc(${HEADER_HEIGHT}px + var(--safe-top))`,
                 bottom: DOCK_SPACE,
                 left: 0,
                 right: 0,
@@ -63,7 +63,7 @@ function ContentFab() {
                 justifyContent: 'flex-end',
                 // Sits at the content column's corner, not the screen's
                 paddingY: 2,
-                paddingX: columnPaddingX(FAB_INSET),
+                ...columnPaddingSx(FAB_INSET),
                 zIndex: 5,
             }}>
             <Fab
@@ -109,7 +109,7 @@ function MainScroll({ children }: { children: React.ReactNode }) {
             data-swipe-page="edge"
             sx={{
                 position: 'fixed',
-                top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
+                top: `calc(${HEADER_HEIGHT}px + var(--safe-top))`,
                 bottom: DOCK_SPACE,
                 left: 0,
                 right: 0,
@@ -138,7 +138,7 @@ function MainScroll({ children }: { children: React.ReactNode }) {
                 alignItems: 'flex-start',
                 // Caps page width on wide screens (Duo inner
                 // display, tablets) — see lib/layout.ts
-                paddingX: columnPaddingX(),
+                ...columnPaddingSx(),
                 // Room to scroll the last row out from under the FAB
                 paddingBottom: fabShown ? FAB_CLEARANCE : 0,
             }}>
@@ -410,13 +410,14 @@ export default function AppShell({
             // The big home avatar is already unmounted; fly the header Gus in
             // from where it sat — centered, 8px below the scroll area's top
             // (paddingTop: 1), half of its 96px height down.
-            const mainTop =
-                document
-                    .getElementById('main-scroll')
-                    ?.getBoundingClientRect().top ?? HEADER_HEIGHT
+            const main = document.getElementById('main-scroll')
+            const mainTop = main?.getBoundingClientRect().top ?? HEADER_HEIGHT
+            // The column's middle: off the screen's own beside the Duo's strip
+            const pad = main && getComputedStyle(main)
+            const shift = pad ? (parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight)) / 2 : 0
             fly(
                 btn,
-                { x: window.innerWidth / 2, y: mainTop + 8 + 48, scale: 96 / 36 },
+                { x: window.innerWidth / 2 + shift, y: mainTop + 8 + 48, scale: 96 / 36 },
                 btnCenter
             )
         } else {
@@ -488,7 +489,7 @@ export default function AppShell({
                     top: 0,
                     left: 0,
                     right: 0,
-                    height: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
+                    height: `calc(${HEADER_HEIGHT}px + var(--safe-top))`,
                     backgroundColor: onWatch ? ROOM.top : colors.secondaryYellow,
                     zIndex: 1,
                 }}
@@ -517,11 +518,11 @@ export default function AppShell({
                                 display: 'flex',
                                 alignItems: 'center',
                                 width: '100%',
-                                height: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))`,
-                                paddingTop: 'env(safe-area-inset-top, 0px)',
+                                height: `calc(${HEADER_HEIGHT}px + var(--safe-top))`,
+                                paddingTop: 'var(--safe-top)',
                                 // Match the body content's 16px edge inset
                                 // (paddingX: 2), inside the app column
-                                paddingX: columnPaddingX(16),
+                                ...columnPaddingSx(16),
                                 position: 'fixed',
                                 top: 0,
                                 backgroundColor: onWatch ? 'transparent' : colors.secondaryYellow,

@@ -2786,7 +2786,7 @@ function DietDrawer({
                         px: 2.5,
                         py: 2,
                         borderTop: `1px solid ${colors.primaryBlack}20`,
-                        paddingBottom: `calc(16px + env(safe-area-inset-bottom, 0px))`,
+                        paddingBottom: `calc(16px + var(--safe-bottom))`,
                     }}>
                     {mode === 'log' ? (
                         <>
@@ -3413,7 +3413,7 @@ function DietPresetDrawer({
                         px: 2.5,
                         py: 2,
                         borderTop: `1px solid ${colors.primaryBlack}20`,
-                        paddingBottom: `calc(16px + env(safe-area-inset-bottom, 0px))`,
+                        paddingBottom: `calc(16px + var(--safe-bottom))`,
                     }}>
                     {view === 'form' ? (
                         <>

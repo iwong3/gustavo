@@ -37,10 +37,13 @@ const BEAMS = svgUrl(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 520"><linearGradient id="g" x2="0" y2="1"><stop stop-color="#ffc566" stop-opacity=".68"/><stop offset=".4" stop-color="#ffb347" stop-opacity=".34"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></linearGradient><filter id="s" x="-30%" y="-10%" width="160%" height="120%"><feGaussianBlur stdDeviation="3"/></filter><g filter="url(#s)" fill="url(#g)" opacity="${ROOM.beams}"><path d="M14-30H52L330 520H130z"/><path d="M361-30H323L45 520H245z"/></g></svg>`
 )
 
+/** The beams cross over the page's column, beside the iPhone Duo's strip too. */
+const COLUMN_MIDDLE = 'calc(50% + (var(--safe-left) - var(--safe-right)) / 2)'
+
 /** The room, for something whose top edge is `top` px down the screen. */
 export const roomBackground = (top = 0) =>
     [
-        `${BEAMS} center ${-top}px / min(100%, 560px) auto no-repeat`,
+        `${BEAMS} ${COLUMN_MIDDLE} ${-top}px / min(100%, 560px) auto no-repeat`,
         `${FANS} center ${-top}px`,
         `linear-gradient(${ROOM.top} ${-top}px, ${ROOM.foot} ${620 - top}px)`,
     ].join(', ')

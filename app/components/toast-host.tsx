@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors, toneColors } from '@/lib/colors'
+import { safeSide } from '@/lib/layout'
 import { useToastStore, type Toast } from 'components/toast-store'
 
 const DURATION_MS = 4000
@@ -61,8 +62,8 @@ function ToastView({ toast, dismiss }: { toast: Toast; dismiss: () => void }) {
             sx={{
                 'pointerEvents': armed ? 'auto' : 'none',
                 'position': 'fixed',
-                'left': 16,
-                'right': 16,
+                'left': safeSide('left', 16),
+                'right': safeSide('right', 16),
                 'bottom': `calc(${DOCK_SPACE} + 12px)`,
                 'maxWidth': 450,
                 'mx': 'auto',

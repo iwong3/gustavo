@@ -25,7 +25,7 @@
   z-index: 1250;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   -webkit-text-size-adjust: 100%;
   background:
     radial-gradient(1px 1px at 12% 22%, #fff9, transparent 60%),
@@ -386,10 +386,10 @@
 .ff-root .sel-name { font-weight: 700; width: 100%; text-align: center; }
 
 /* Sheets (menu, log) and full-screen modals; fixed layers clear the notch */
-.ff-root .narrow .overlay { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.ff-root .narrow .overlay { padding: var(--safe-top) 0 var(--safe-bottom); }
 .ff-root .sheet-overlay { align-items: flex-end; }
 .ff-root .narrow .sheet-overlay { padding-bottom: 0; }
-.ff-root .sheet { width: 100%; max-height: 80%; overflow-y: auto; background: #0b1022; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -20px 60px #000a; animation: ff-sheet-up 0.18s ease-out; }
+.ff-root .sheet { width: 100%; max-height: 80%; overflow-y: auto; background: #0b1022; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 14px 16px calc(16px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -20px 60px #000a; animation: ff-sheet-up 0.18s ease-out; }
 @keyframes ff-sheet-up { from { transform: translateY(40px); opacity: 0.4; } }
 .ff-root .sheet .panel-title { margin: 0; }
 .ff-root .sheet .pace { display: flex; }

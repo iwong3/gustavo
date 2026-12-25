@@ -1,7 +1,7 @@
 'use client'
 
 import { colors } from '@/lib/colors'
-import { APP_MAX_WIDTH } from '@/lib/layout'
+import { APP_MAX_WIDTH, safeSide } from '@/lib/layout'
 import { Box } from '@mui/material'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -104,9 +104,9 @@ export default function FormDrawer({ open, onClose, children }: Props) {
                 data-form-open=""
                 sx={{
                     position: 'fixed',
-                    top: `calc(${HEADER_HEIGHT}px + env(safe-area-inset-top, 0px) + 8px)`,
-                    left: 0,
-                    right: 0,
+                    top: `calc(${HEADER_HEIGHT}px + var(--safe-top) + 8px)`,
+                    left: safeSide('left'),
+                    right: safeSide('right'),
                     bottom: 0,
                     // Centered sheet in the app column on wide screens
                     maxWidth: APP_MAX_WIDTH,

@@ -26,7 +26,7 @@ import { createPortal } from 'react-dom'
 
 import { DOCK_SPACE } from '@/lib/bottom-dock'
 import { colors } from '@/lib/colors'
-import { columnPaddingX } from '@/lib/layout'
+import { columnPaddingSx } from '@/lib/layout'
 import { roomBackground } from 'components/watch/room'
 import { isWatchPath } from 'components/watch/sign-line'
 import { sidewaysScroller } from 'utils/sideways-scroller'
@@ -274,8 +274,8 @@ export function SwipeBack({ pathname, onBack }: { pathname: string; onBack: () =
                 visibility: 'hidden',
                 boxSizing: 'border-box',
                 overflow: 'hidden',
-                paddingTop: 'env(safe-area-inset-top, 0px)',
-                paddingX: columnPaddingX(16),
+                paddingTop: 'var(--safe-top)',
+                ...columnPaddingSx(16),
                 backgroundColor: colors.secondaryYellow,
                 ...(onWatch && { background: roomBackground(), '& > div > div': { opacity: 0.18 } }),
             }}>

@@ -277,9 +277,9 @@ There is no nav drawer — tabs + the header corner are the whole navigation.
 - **App column width**: on wide screens (iPhone Duo inner display, tablets)
   everything centers in an `APP_MAX_WIDTH` column (`lib/layout.ts`).
   `#main-scroll` and the header keep full-width backgrounds and use
-  `columnPaddingX()` to pad their content into the column. The bottom bars
+  `...columnPaddingSx()` to pad their content into the column. The bottom bars
   (tab bar, `PageActionBar`) are themselves the column's width
-  (`left: 0, right: 0, maxWidth: APP_MAX_WIDTH, mx: 'auto'`). New
+  (`safeSide()` left and right, `maxWidth: APP_MAX_WIDTH`, `mx: 'auto'`). New
   viewport-wide fixed UI should do one or the other. Phones are narrower
   than the cap, so nothing changes there.
 
@@ -524,7 +524,12 @@ everything except the worker swap (pill specimen: `/dev/gallery/dock`).
 
 - `manifest.json` — app name, icons, display mode, theme color
 - Apple-specific tags for iOS home screen install
-- `viewportFit: 'cover'` — draws behind iPhone notch and home indicator
+- `viewportFit: 'cover'` — the app paints the whole screen: behind the iPhone
+  notch, the home indicator and the Duo's side strip (one side only). Keep
+  controls out of them with the `--safe-top/right/bottom/left` variables
+  (`globals.css`), never `env()` directly: fixed UI's `left`/`right` use
+  `safeSide()`, full-width bars `columnPaddingSx()` (`lib/layout.ts`). To test
+  without the phone, set the variables on `<html>` in the browser
 
 `usePWAInstall` hook captures the browser's `beforeinstallprompt` event so the
 app can show a custom install button instead of the browser's default banner.
