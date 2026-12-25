@@ -12,6 +12,7 @@ import { useProgressiveCount } from 'hooks/use-progressive-count'
 import { useTitleHref } from 'hooks/use-watchlist'
 import { localDateString } from 'utils/time'
 
+import { smallPlaqueSx } from './sign-line'
 import { EmptyNote, PeopleStickers, RATING_LABELS, RatingIcon, RatingsLine, SectionHead, Ticket, ticketListSx } from './watch-bits'
 import { useWatchViewStore } from './watch-view-store'
 import { WatchedFilterLine } from './watch-refine'
@@ -34,10 +35,23 @@ function Rated({ item, people }: { item: WatchItem; people: WatchPerson[] | null
     return <Box role="img" aria-label={RATING_LABELS[item.rating]} sx={{ display: 'flex' }}><RatingIcon rating={item.rating} size={17} /></Box>
 }
 
-/** "Thu 3", under its month's name. */
-function MonthDay({ date }: { date: string }) {
+/** The day it was watched, on a little red plaque: "Thu 3" under its month's
+ *  name, else the full date. */
+function DatePlaque({ date, inMonth }: { date: string; inMonth: boolean }) {
     const day = new Date(`${date}T12:00:00`)
-    return <>{day.toLocaleDateString('en-US', { weekday: 'short' })} <b>{day.getDate()}</b></>
+    return (
+        <Box
+            sx={{
+                ...smallPlaqueSx,
+                padding: '2px 10px',
+                // Taller than the name beside it, without making the row taller
+                marginY: '-2px',
+                fontSize: 12,
+                lineHeight: '18px',
+            }}>
+            {inMonth ? <>{day.toLocaleDateString('en-US', { weekday: 'short' })} <b>{day.getDate()}</b></> : dayText(date, localDateString())}
+        </Box>
+    )
 }
 
 const WatchedRow = memo(function WatchedRow({ item, people, inMonth }: {
@@ -52,7 +66,7 @@ const WatchedRow = memo(function WatchedRow({ item, people, inMonth }: {
     const meta = [yearsText(title), partSeenText(item) ?? seasonsText(title)].filter(Boolean).join(' · ') || kindText(title.mediaType)
     const rated = people ? item.ratings.length > 0 : rating
     return (
-        <Ticket href={href} title={title} aside={watchedOn && (inMonth ? <MonthDay date={watchedOn} /> : dayText(watchedOn, localDateString()))}>
+        <Ticket href={href} title={title} aside={watchedOn && <DatePlaque date={watchedOn} inMonth={inMonth} />}>
             <Box sx={{ fontSize: 12, color: colors.primaryBrown }}>{meta}</Box>
             <RatingsLine title={title}>{rated && <Rated item={item} people={people} />}</RatingsLine>
         </Ticket>

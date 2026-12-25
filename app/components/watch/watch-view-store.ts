@@ -42,6 +42,9 @@ type WatchViewStore = SidePagerState<WatchSide> & {
     /** What's typed in the page's search field; '' = the lists show. */
     search: string
     setSearch: (search: string) => void
+    /** A search left by switching sides: its results stay up until they've slid away. */
+    leaving: { side: WatchSide; search: string } | null
+    endLeaving: () => void
     /** Search only your lists, not everything there is. */
     onlyMine: boolean
     setOnlyMine: (onlyMine: boolean) => void
@@ -69,7 +72,11 @@ const picked = <S extends ToWatchSort | WatchedSort>(now: { sort: S; dir: SortDi
 export const useWatchViewStore = create<WatchViewStore>((set) => ({
     ...sidePagerSlice<WatchSide>(set),
     // Switching sides mid-search means you want to see that side
-    setSide: (side) => set((s) => (s.side === side ? s : { side, search: '', refining: false })),
+    setSide: (side) => set((s) => {
+        const from = s.side ?? 'to_watch'
+        if (s.side === side) return s
+        return { side, search: '', refining: false, leaving: s.search.trim() && from !== side ? { side: from, search: s.search } : null }
+    }),
     ...NO_FILTERS,
     setToWatch: (filters) => set((s) => ({ toWatch: { ...s.toWatch, ...filters } })),
     setWatched: (filters) => set((s) => ({ watched: { ...s.watched, ...filters } })),
@@ -82,6 +89,8 @@ export const useWatchViewStore = create<WatchViewStore>((set) => ({
     search: '',
     // Results take the menu's place too
     setSearch: (search) => set(search.trim() ? { search, refining: false } : { search }),
+    leaving: null,
+    endLeaving: () => set({ leaving: null }),
     onlyMine: false,
     setOnlyMine: (onlyMine) => set({ onlyMine }),
     fresh: null,

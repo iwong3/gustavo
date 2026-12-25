@@ -3,7 +3,7 @@
 import { Box } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { queryKeys, staleTimes } from '@/lib/query-keys'
 import { canEditTitles, draftId, listName, sameState, sharedWith, stateOf, titlesOnYourLists, withAgain } from '@/lib/watch/data'
@@ -15,7 +15,7 @@ import { GoneState } from 'components/gone-state'
 import { HeaderTitle } from 'components/header-title'
 import { RefineActions } from 'components/menu/refine-parts'
 import { PullToRefresh } from 'components/pull-to-refresh'
-import SidePager from 'components/side-pager/side-pager'
+import SidePager, { SETTLE_MS } from 'components/side-pager/side-pager'
 import { WatchListSkeleton } from 'components/skeleton/watch-skeletons'
 import { showToast, useToastStore } from 'components/toast-store'
 import { useExitTo } from 'hooks/use-exit-to'
@@ -72,6 +72,8 @@ export function WatchListView({ listId }: {
     const side = useWatchViewStore((s) => s.side) ?? 'to_watch'
     const searching = useWatchViewStore((s) => s.search.trim() !== '')
     const setSearch = useWatchViewStore((s) => s.setSearch)
+    const leaving = useWatchViewStore((s) => s.leaving)
+    const endLeaving = useWatchViewStore((s) => s.endLeaving)
     const setOnlyMine = useWatchViewStore((s) => s.setOnlyMine)
     const fresh = useWatchViewStore((s) => s.fresh)
     const setFresh = useWatchViewStore((s) => s.setFresh)
@@ -106,6 +108,14 @@ export function WatchListView({ listId }: {
         },
         [setAsking, setRefining, setSearch, setOnlyMine]
     )
+    useEffect(() => {
+        if (!leaving) return
+        // The keyboard would cover the side you went to
+        fieldRef.current?.blur()
+        // A little after the slide, so they're hidden by then
+        const t = setTimeout(endLeaving, SETTLE_MS + 50)
+        return () => clearTimeout(t)
+    }, [leaving, endLeaving])
     useEffect(() => {
         if (!fresh) return
         const t = setTimeout(() => setFresh(null), FRESH_MS)
@@ -262,8 +272,8 @@ export function WatchListView({ listId }: {
 
     // For search's "On your lists": this list's own copy of a title first
     const yourItems = useMemo(
-        () => (data && searching ? titlesOnYourLists(data, id) : []),
-        [data, id, searching]
+        () => (data && (searching || leaving) ? titlesOnYourLists(data, id) : []),
+        [data, id, searching, leaving]
     )
     const people = useMemo(
         () => (list && (list.participants.length > 1 || !list.role) ? list.participants : null),
@@ -302,6 +312,30 @@ export function WatchListView({ listId }: {
         )
     }
 
+    /** Search results take the place of the side they're searched from, so a
+     *  swipe still goes to the other one. */
+    const resultsOr = (on: WatchSide, page: ReactNode) => {
+        const left = leaving?.side === on ? leaving.search : undefined
+        if (left === undefined && !(searching && side === on)) return page
+        const watched = on === 'watched'
+        return (
+            <WatchSearchResults
+                key={`search-${on}`}
+                items={items}
+                yourItems={yourItems}
+                several={several}
+                choose={watched}
+                leaving={left}
+                listId={list.id}
+                yours={yours}
+                lists={lists}
+                onAdd={canEdit ? onAdd : undefined}
+                onList={canEdit ? onList : undefined}
+                log={canEdit && watched ? log : undefined}
+            />
+        )
+    }
+
     return (
         <>
             {header}
@@ -321,28 +355,15 @@ export function WatchListView({ listId }: {
                             />
                         }
                     />
-                    {searching ? (
-                        <WatchSearchResults
-                            items={items}
-                            yourItems={yourItems}
-                            several={several}
-                            choose={side === 'watched'}
-                            listId={list.id}
-                            yours={yours}
-                            lists={lists}
-                            onAdd={canEdit ? onAdd : undefined}
-                            onList={canEdit ? onList : undefined}
-                            log={canEdit && side === 'watched' ? log : undefined}
-                        />
-                    ) : refining ? (
+                    {refining ? (
                         side === 'watched' ? <WatchedRefinePanel items={items} /> : <ToWatchRefinePanel items={items} />
                     ) : (
                         <SidePager
                             store={useWatchViewStore}
                             sides={SIDES}
                             pages={[
-                                <ToWatchSide key="to_watch" items={items} onUpdate={canEdit ? onUpdate : undefined} />,
-                                <WatchedSide key="watched" items={items} people={people} />,
+                                resultsOr('to_watch', <ToWatchSide key="to_watch" items={items} onUpdate={canEdit ? onUpdate : undefined} />),
+                                resultsOr('watched', <WatchedSide key="watched" items={items} people={people} />),
                             ]}
                             padX={PAD_X}
                             topGap={PAD_TOP}

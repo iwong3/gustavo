@@ -73,6 +73,15 @@ export const plaqueSx = (line: string = watchColors.brass) => ({
     '&:focus-visible': { outline: 'none', filter: 'brightness(1.3)' },
 } as const)
 
+/** A plaque small enough for a label: one brass line, smaller cuts. */
+export const smallPlaqueSx = {
+    'position': 'relative',
+    'color': watchColors.signName,
+    'background': `linear-gradient(${watchColors.signGlow}, ${watchColors.signBody})`,
+    'clipPath': 'polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px)',
+    '&::before': cutLineSx(watchColors.brass, 0, 5.2, 1.2),
+} as const
+
 /** Under the word you're on: a fine brass line with a diamond in the middle. */
 export const DIAMOND_LINE = `url("data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="7" height="7"><path d="M3.5 0 7 3.5 3.5 7 0 3.5z" fill="${watchColors.signName}"/></svg>`,

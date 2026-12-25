@@ -30,7 +30,7 @@ import { sidewaysScroller } from 'utils/sideways-scroller'
 
 import type { SidePagerStore } from './side-pager-store'
 
-const SETTLE_MS = 280
+export const SETTLE_MS = 280
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 /** Travel before deciding whether a drag is sideways (house convention). */
 const LOCK_PX = 5
@@ -172,7 +172,7 @@ export default function SidePager<S extends string>({
         }
         controlRef.current = { settle, rest }
         // The side can change with no pager here (the rail tapped while the page
-        // loads, or over Watch's search): tell the rail where this one starts
+        // loads, or over Watch's filters): tell the rail where this one starts
         state().setProgress(shownRef.current, false)
 
         // ── Touch ───────────────────────────────────────────────────────────

@@ -127,7 +127,7 @@ Games, so pages and data don't depend on it.
   never both (`WatchedKindSwitch`, a sign whose other half is unlit; opens on
   movies unless only shows are watched, `watchedKind`; clearing the filters
   keeps it, search ignores it), in a list by month,
-  each title the same card as a search result, with the day beside its name.
+  each title the same card as a search result, with the day on a little red plaque beside its name (`smallPlaqueSx`: one brass line, plain lettering; a double-lined stub was too much).
   Both sides filter and sort with the Expenses menu (`watch-refine.tsx`, from
   `components/menu/refine-parts.tsx`): the button beside the search field swaps
   the side for its panel, with Reset and Done in the tab bar's place; a line on
@@ -154,7 +154,8 @@ Games, so pages and data don't depend on it.
   Watched button and stays on the results, for logging several: it saves today,
   the plus becomes a check with the date, and the ratings and week open in the
   ticket (`LogWatched`).
-  The text lives in `watch-view-store` and survives opening a title, not
+  The text lives in `watch-view-store`; results sit in the pager as the side you searched from, so a swipe
+  still switches sides, which ends the search (`leaving` keeps them up for the slide). It survives opening a title, not
   leaving Watch. On a list you can't edit it only searches that list.
 - `/watch/[id]` — id is `movie-<tmdb id>` / `tv-<tmdb id>`, not our row id, so
   unsaved titles open too; marking one watched saves it. `?list=` says which

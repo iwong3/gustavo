@@ -21,7 +21,8 @@ import { Chip, EmptyNote, LIT_LINE, littleSignSx, plainButtonSx } from './watch-
 import { useWatchViewStore } from './watch-view-store'
 
 const DEBOUNCE_MS = 250
-/** Long enough for the tap that left the field to land before things move up. */
+/** Things move up once the tap that left the field lands, or after this long
+ *  when there's no tap (keyboard put away, a drag). */
 const CLOSE_MS = 200
 
 /** Tapping a button beside the field leaves you typing, keyboard up. */
@@ -54,17 +55,31 @@ export function WatchSearchField({ inputRef, canAdd, several, choose = false, be
     const setSearch = useWatchViewStore((s) => s.setSearch)
     const onlyMine = useWatchViewStore((s) => s.onlyMine) && choose
     const setOnlyMine = useWatchViewStore((s) => s.setOnlyMine)
+    const [focused, setFocused] = useState(false)
+    // Outlasts focus: the choices fade at once, but hold their space until the tap lands
     const [open, setOpen] = useState(false)
-    const closing = useRef<ReturnType<typeof setTimeout>>(undefined)
-    useEffect(() => () => clearTimeout(closing.current), [])
+    const cancelClose = useRef<() => void>(undefined)
+    useEffect(() => () => cancelClose.current?.(), [])
     const onFocus = () => {
-        clearTimeout(closing.current)
+        cancelClose.current?.()
+        setFocused(true)
         setOpen(true)
     }
     const onBlur = () => {
-        clearTimeout(closing.current)
-        closing.current = setTimeout(() => setOpen(false), CLOSE_MS)
+        cancelClose.current?.()
+        setFocused(false)
+        const close = () => {
+            cancelClose.current?.()
+            setOpen(false)
+        }
+        const timer = setTimeout(close, CLOSE_MS)
+        document.addEventListener('click', close, true)
+        cancelClose.current = () => {
+            clearTimeout(timer)
+            document.removeEventListener('click', close, true)
+        }
     }
+    const searching = search.trim() !== ''
     const label = !canAdd ? 'Search this list' : !onlyMine ? 'Search or add a title' : several ? 'Search your lists' : 'Search your list'
     const field = (
         <TextField
@@ -110,8 +125,12 @@ export function WatchSearchField({ inputRef, canAdd, several, choose = false, be
                 {beside}
             </Box>
             <AnimatedHeight>
-                {canAdd && choose && (open || search.trim() !== '') && (
-                    <Box role="group" aria-label="Where to search" onMouseDown={keepFocus} sx={{ paddingTop: 1.5, display: 'flex', gap: 0.75 }}>
+                {canAdd && choose && (open || searching) && (
+                    <Box
+                        role="group"
+                        aria-label="Where to search"
+                        onMouseDown={keepFocus}
+                        sx={{ paddingTop: 1.5, display: 'flex', gap: 0.75, opacity: focused || searching ? 1 : 0, transition: 'opacity 80ms' }}>
                         <Chip on={!onlyMine} onClick={() => setOnlyMine(false)}>All titles</Chip>
                         <Chip on={onlyMine} onClick={() => setOnlyMine(true)}>{several ? 'On your lists' : 'On your list'}</Chip>
                     </Box>
@@ -122,7 +141,7 @@ export function WatchSearchField({ inputRef, canAdd, several, choose = false, be
 }
 
 /** Takes the lists' place while there's something typed. */
-export function WatchSearchResults({ items, yourItems, several, choose, onAdd, log, ...where }: {
+export function WatchSearchResults({ items, yourItems, several, choose, leaving, onAdd, log, ...where }: {
     /** This list's. */
     items: WatchItem[]
     /** Everything on lists you're on, each title once. */
@@ -131,6 +150,8 @@ export function WatchSearchResults({ items, yourItems, several, choose, onAdd, l
     several: boolean
     /** The field offers your own lists. */
     choose: boolean
+    /** The search these are for, once the field has moved on from it. */
+    leaving?: string
     listId: string
     yours: Map<string, WatchEntry[]>
     lists: WatchList[]
@@ -143,7 +164,7 @@ export function WatchSearchResults({ items, yourItems, several, choose, onAdd, l
 }) {
     const canAdd = !!onAdd
     const ratings = useMemo(() => new Map(yourItems.map((i) => [i.slug, i.rating])), [yourItems])
-    const text = useWatchViewStore((s) => s.search).trim()
+    const text = useWatchViewStore((s) => leaving ?? s.search).trim()
     const onlyMine = useWatchViewStore((s) => s.onlyMine) && choose
     const mine = onlyMine || !canAdd
     const [query, setQuery] = useState(text)
