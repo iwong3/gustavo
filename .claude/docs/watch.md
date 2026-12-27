@@ -135,7 +135,7 @@ Games, so pages and data don't depend on it.
   for Watch (`LOOK`): the button and the sort in use are little signs, the lists
   have the tickets' red line, each pick is a stud. Pick any number of each.
   Watchlist: type, genre, streaming service (one filter however TMDB names it,
-  `serviceKey`); it touches only Coming soon. Watched: rating. There's no
+  `serviceKey`; A–Z with logos, while genres go most common first); it touches only Coming soon. Watched: rating. There's no
   minimum score: IMDb is a sort. Tap a sort again to flip it (`sortToWatch`,
   `sortWatched`); no score or year goes last either way. Sorting Watched by
   anything but date drops the months for one list with full dates. The button is away while search results

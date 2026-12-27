@@ -48,22 +48,25 @@ function useProviderLogos() {
 }
 
 /** A streaming service's logo; its name until there's one to show. */
-export function ProviderLogo({ name, size = 20, onCover = false }: {
+export function ProviderLogo({ name, size = 20, onCover = false, besideName = false }: {
     name: string
     size?: number
     /** Its name needs a label behind it to be read. */
     onCover?: boolean
+    /** Its name is written next to it: a gap until there's a logo. */
+    besideName?: boolean
 }) {
     const path = useProviderLogos()?.[name]
     const [failed, setFailed] = useState(false)
     if (!path || failed) {
+        if (besideName) return <Box component="span" sx={{ width: size, height: size }} />
         const labelSx = { display: 'block', padding: '0 5px', fontSize: 10, lineHeight: '16px', borderRadius: '2px', color: colors.primaryWhite, backgroundColor: 'rgb(9 4 1 / 0.78)' }
         return <Box component="span" sx={{ fontSize: 12, color: `var(--watch-soft, ${colors.primaryBrown})`, whiteSpace: 'nowrap', ...(onCover && labelSx) }}>{name}</Box>
     }
     return (
         <img
             src={`https://image.tmdb.org/t/p/w92${path}`}
-            alt={name}
+            alt={besideName ? '' : name}
             width={size}
             height={size}
             loading="lazy"

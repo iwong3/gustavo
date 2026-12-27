@@ -175,8 +175,8 @@ describe('lists', () => {
         expect(ids({})).toEqual(['1', '2', '3'])
         expect(ids({ genres: ['Crime', 'Comedy'] })).toEqual(['1', '2'])
         expect(ids({ kinds: ['movie'], genres: ['Drama'] })).toEqual([])
-        // One service, however each title names it
-        expect(servicesOf(items)).toEqual([{ key: 'paramount plus', name: 'Paramount Plus' }, { key: 'hulu', name: 'Hulu' }])
+        // One service, however each title names it; A–Z, not most common first
+        expect(servicesOf(items)).toEqual([{ key: 'hulu', name: 'Hulu' }, { key: 'paramount plus', name: 'Paramount Plus' }])
         expect(ids({ services: ['paramount plus'] })).toEqual(['1', '2'])
     })
 

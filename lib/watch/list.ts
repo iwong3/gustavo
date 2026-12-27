@@ -57,22 +57,20 @@ export function filterWatched(items: WatchItem[], f: WatchedPicks): WatchItem[] 
     )
 }
 
-/** Most common first. */
-const byCount = <T>(counts: Map<string, T>, countOf: (value: T) => number) =>
-    Array.from(counts.entries()).sort((a, b) => countOf(b[1]) - countOf(a[1]) || a[0].localeCompare(b[0]))
-
 /** Genres present in these items, most common first. */
 export function genresOf(items: WatchItem[]): string[] {
     const counts = new Map<string, number>()
     for (const i of items) for (const g of i.title.genres) counts.set(g, (counts.get(g) ?? 0) + 1)
-    return byCount(counts, (n) => n).map(([g]) => g)
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([g]) => g)
 }
 
-/** Streaming services these items are on, most common first. */
+/** Streaming services these items are on, A–Z. */
 export function servicesOf(items: WatchItem[]): { key: string; name: string }[] {
     const names = new Map<string, string[]>()
     for (const i of items) for (const p of i.title.providers) names.set(serviceKey(p), [...(names.get(serviceKey(p)) ?? []), p])
-    return byCount(names, (n) => n.length).map(([key, n]) => ({ key, name: plainestName(n) }))
+    return Array.from(names.entries())
+        .map(([key, n]) => ({ key, name: plainestName(n) }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true }))
 }
 
 export const WATCHED_SORTS = ['date', 'title', 'imdb', 'rt', 'year'] as const

@@ -15,7 +15,7 @@ import { AnimatedHeight } from 'components/animated-height'
 import { FilterLine, type FilterPart, OptionCard, OptionRow, RefineButton, type RefineLook, RefineLookContext, RefineSection, RefineShell, SortSection } from 'components/menu/refine-parts'
 
 import { LIT_LINE, littleSignSx, RATING_LABELS, RatingIcon, studLineSx } from './watch-bits'
-import { ImdbLogo, TomatoIcon } from './watch-logos'
+import { ImdbLogo, ProviderLogo, TomatoIcon } from './watch-logos'
 import { useRefineCount, useWatchViewStore, type WatchSide } from './watch-view-store'
 
 const KINDS: MediaType[] = ['movie', 'tv']
@@ -174,6 +174,7 @@ export function ToWatchRefinePanel({ items }: { items: WatchItem[] }) {
     const pickSort = useWatchViewStore((s) => s.pickToWatchSort)
     const saved = items.filter(isToWatch)
     const services = servicesOf(saved)
+    const serviceName = (key: string) => services.find((s) => s.key === key)?.name ?? key
     const countOf = (over: Partial<typeof picks>) => filterToWatch(saved, { ...picks, ...over }).length
     // One from a link, or whose last title has gone, can still be turned off
     const withPicked = (options: string[], picked: string[]) => [...options, ...picked.filter((p) => !options.includes(p))]
@@ -210,10 +211,10 @@ export function ToWatchRefinePanel({ items }: { items: WatchItem[] }) {
                     label="Streaming on"
                     options={withPicked(services.map((s) => s.key), picks.services)}
                     picked={picks.services}
-                    nameOf={(key) => services.find((s) => s.key === key)?.name ?? key}
+                    nameOf={serviceName}
+                    leadOf={(key) => <ProviderLogo name={serviceName(key)} size={18} besideName />}
                     countOf={(key) => countOf({ services: [key] })}
                     onPick={(picked) => setToWatch({ services: picked })}
-                    columns
                 />
             </RefineShell>
         </RefineLookContext>
